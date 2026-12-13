@@ -7,7 +7,7 @@ paradigm: 'Monolithe modulaire à cœur hexagonal (ports & adaptateurs) + lakeho
 scope: 'Application de course à pied personnelle v1 — système complet (PWA, backend, pipeline de données, déploiement, exploitation)'
 status: final
 created: '2026-11-22'
-updated: '2026-12-13'
+updated: '2026-12-14'
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-24, NFR-1, NFR-2, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7, NFR-8, NFR-9, NFR-10]
 sources:
   - ../../prds/prd-running-2026-11-20/prd.md
@@ -169,13 +169,16 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 ### AD-5 — Publication via une outbox transactionnelle
 
 - **Binds:** FR-7, FR-9, FR-10, FR-17, FR-19, FR-22, FR-23, NFR-7, SM-7
-- **Prevents:** une modification perdue quand intervals.icu échoue ; des doublons dans le calendrier ; une Séance déplacée supprimée par erreur ; deux chemins d'écriture vers intervals.icu.
+- **Prevents:** une modification perdue quand intervals.icu échoue ; des doublons dans le calendrier ; une Séance déplacée supprimée par erreur ; deux chemins d'écriture vers intervals.icu ; un Plan d'essai publié sur le vrai compte avant le lancement.
 - **Rule:**
   - **Enregistrement.** Un cas d'usage qui crée, modifie, déplace, annule ou résout à nouveau des Séances publiées écrit dans la **même transaction** une ligne `publication_outbox`. Cette ligne contient une **référence** (`workout_id`, opération `upsert` ou `delete`), jamais une copie du contenu.
   - **Publication.** Le worker regroupe les lignes en attente de chaque Séance, relit son état courant et le publie, une Séance à la fois. La tâche de publication est mise en file dans la même transaction, sur la file `interactive`, avec un verrou `publication` ; la synchro vide la même outbox sous le même verrou. Un **déplacement est un simple upsert** : la Séance garde son `external_id`, qui est son UUID stable. Une Séance annulée, ou les Séances à venir d'un Plan annulé ou suspendu, produisent un `delete`.
   - **Échec.** Un échec n'annule jamais la modification. Il passe le volet publication de `sync_status` à ⚠️, avec un code de cause.
   - **« Resynchroniser ».** Ce bouton remet en file toutes les Séances à venir du Plan actif.
-  - **Exclusivité.** La Publication est la **seule** écriture vers intervals.icu, et elle ne passe que par l'outbox. Elle ne porte que sur les Séances : le Seuil d'allure et les réglages de sport ne sont **jamais** écrits (AD-27). Toute écriture ajoutée plus tard passera par cette même outbox. Le mécanisme exact d'upsert et de suppression (clé API ou OAuth, `external_id` ou `icu_event_id` stocké) est fixé par le spike OQ-1.
+  - **Interrupteur.** `PUBLICATION_ENABLED` est un réglage de **déploiement** (variable d'environnement, jamais `parameter_set`), **faux par défaut** : vrai sur le Mac, avec le compte de test ; faux sur le VPS jusqu'au lancement (AD-19). Seule la tâche de publication le lit.
+    - Quand il est faux, les cas d'usage écrivent l'outbox comme d'habitude, mais aucune ligne n'est envoyée ni marquée comme publiée. Le volet publication de `sync_status` porte `PUBLICATION_DISABLED`, une information sans ⚠️, et « Resynchroniser » est refusé avec ce même code.
+    - Au lancement, l'état d'essai est effacé, **outbox comprise**, avant de passer le réglage à vrai.
+  - **Exclusivité.** La Publication est la **seule** écriture vers intervals.icu, et elle ne passe que par l'outbox. Seule exception, temporaire : l'outil d'essai de l'epic 1 appelle l'adaptateur directement, pour la seule Séance de test (AD-19) ; il est retiré dès que l'outbox existe (epic 3). La Publication ne porte que sur les Séances : le Seuil d'allure et les réglages de sport ne sont **jamais** écrits (AD-27). Toute écriture ajoutée plus tard passera par cette même outbox. Le mécanisme exact d'upsert et de suppression (clé API ou OAuth, `external_id` ou `icu_event_id` stocké) est fixé par le spike OQ-1.
 
 ### AD-6 — Tâches longues, deux files, sérialisation du lake
 
@@ -231,7 +234,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
   - **Résolution d'une référence d'allure.** Le domaine utilise la **version de seuil épinglée sur le Plan** (`plan.pace_threshold_id`) et la table de pourcentages de AD-11 :
     - pour un Plan *actif*, c'est la version en vigueur (AD-27) ;
     - pour un Plan *proposé* ou une `plan_revision`, c'est la version candidate qui lui est attachée, éventuellement *estimée* si son origine est `recovery` (AD-28).
-  - **Résolution de `GOAL`.** C'est le chrono visé divisé par la distance, élargi en plage par un paramètre. Si l'alerte de AD-13 est active, c'est le chrono réaliste qui sert, et la raison du Plan le dit. La valeur est figée sur le Plan à la génération : un changement du Seuil d'allure ne la modifie pas. Dans la bande d'intensité, elle est classée d'après l'allure obtenue, comparée aux zones, sans branche par distance (AD-10). Elle est interdite en Mode Reprise.
+  - **Résolution de `GOAL`.** C'est le chrono visé divisé par la distance, élargi en plage par un paramètre. Si l'alerte de AD-13 est active, c'est le chrono réaliste qui sert, et la raison du Plan le dit. La valeur est figée sur le Plan à la génération : un changement du Seuil d'allure ne la modifie pas. Dans la bande d'intensité, elle est classée d'après l'allure obtenue, comparée aux zones, sans branche par distance (AD-10). En Mode Reprise, elle est interdite dans toute Séance datée **avant `recovery_end_on`**, la fin estimée du mode (AD-28), et permise à partir de cette date. La Séance `race` la garde toujours. La règle est vérifiée par `check` (AD-12).
   - **Résolution d'une référence FC.** Elle utilise les **zones FC d'intervals.icu** lues dans `gold`, à la construction ou à la reconstruction du `step`, puis reste figée. Une synchro qui constate un changement des zones FC le signale dans `sync_status`, sans effet bloquant (« appliqué au prochain Plan »). Aucune résolution n'est refaite automatiquement.
   - **Allure approximative d'un Bloc ciblé en FC.** Une seule fonction du domaine, `approx_pace(intensity_ref, pace_threshold)`, renvoie la plage de la zone d'allure de même numéro que la zone FC, pour le seuil du `resolved_settings_snapshot` de la Séance. Une nouvelle résolution met ce snapshot à jour pour tous les Blocs des Séances concernées, ceux en FC compris, sans changer leur plage FC. Elle sert à l'indication « ≈ » du Détail Séance et à `planned_distance` (AD-12). Elle est calculée à la lecture, jamais publiée, et n'entre jamais dans la Conformité. L'API renvoie aussi la valeur unique à afficher, le milieu de la plage arrondi à 5 s/km.
   - **Cinq zones, bornes finies.** Les zones d'allure de AD-11 ont toutes deux bornes finies. Les zones FC sont vérifiées **dès l'import** et à chaque génération. Plus de cinq zones : une table de regroupement paramétrée les ramène à cinq. Moins de cinq : la génération est refusée avec une cause claire ; un éventuel repli reste à décider avec Badr, si OQ-4 montre que le cas existe.
@@ -299,6 +302,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
     - `always` : distance d'une Séance, sortie longue comprise, ≤ 110 % de la plus longue Course réalisée ou Séance à venir sur `[d − 30, d − 1]`, où d est la date de la Séance. **Seule exception : la Séance `race`**, qui n'est jamais contrôlée et n'entre jamais dans la référence, ni elle ni la Course qui lui est rattachée.
     - `always` : pendant 7 jours après un Ajustement de surmenage, **toute hausse manuelle** d'une Séance qu'il a allégée est refusée. La Séance porte l'`adjustment_id` qui l'a allégée.
     - `always` : en Mode Reprise, volume de la première semaine ≤ 50 % de `last_normal_week_volume_m`, et première Séance ≤ `last_normal_week_longest_m` (AD-28).
+    - `always` : en Mode Reprise, aucun Bloc `GOAL` dans une Séance datée avant `recovery_end_on`, hors Séance `race` (AD-8). Avancer une Séance `GOAL` avant cette date compte comme une hausse de risque.
     - `generation_only` : une semaine allégée toutes les 3 ou 4 semaines. Elle est définie par un volume ≤ 75 % de celui de la dernière semaine non allégée.
     - `generation_only` : bande d'intensité de la Méthode, mesurée par semaine ISO, en temps prévu (`planned_duration`) par catégorie, **hors affûtage** et hors Séance `race`. Le domaine donne au LLM, avant la génération, le temps d'intensité permis par semaine. Chaque référence est classée par une table de AD-11 : une référence Daniels compte dans sa catégorie, et une zone compte dans la catégorie correspondante. Pour le polarisé, la Z1 du modèle à trois zones correspond à Z1-Z2 des cinq zones.
       - Polarisé : Z1-Z2 ≥ 75 %, Z3 ≤ 10 %, Z4-Z5 ≥ 10 %.
@@ -397,23 +401,30 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 
     Le front affiche une seule sheet à la fois, dans cet ordre, et n'ouvre seul que les actions `auto_open`.
   - **« Décider plus tard ».** Ce choix enregistre `dismissed_at` **côté serveur** et passe `auto_open` à faux. La proposition reste dans la réponse, pour la ligne « Proposition en attente ». Fermer la recommandation de révision est au contraire une réponse définitive (AD-30). Un Plan *proposé* n'est pas une proposition : il est signalé par l'état du Plan.
-  - **`sync_status`.** Il a trois volets, publication, réception des Courses et sauvegarde, chacun avec un code de cause, plus des messages informatifs non bloquants (zones FC modifiées, activité sans GAP).
+  - **`sync_status`.** Il a trois volets, publication, réception des Courses et sauvegarde, chacun avec un code de cause, plus des messages informatifs non bloquants (zones FC modifiées, activité sans GAP, publication désactivée — AD-5).
   - **Erreurs.** Elles suivent RFC 9457 avec un `code` stable.
   - **Hors ligne.** Le front affiche la dernière réponse GET en cache, avec sa date, **en lecture seule**. Aucune mutation n'est mise en file, et aucune sheet bloquante ne s'ouvre depuis le cache.
 
 ### AD-19 — Porte de mise en usage
 
-- **Binds:** NFR-8, FR-16, SM-1..SM-6
+- **Binds:** NFR-8, FR-1, FR-9, FR-16, SM-1..SM-6
 - **Prevents:** une version instable en usage ; un chiffre affiché sans test ; un test de contrat qui pollue le vrai calendrier ; un budget de latence jamais mesuré ; un détecteur de surmenage non calibré qui propose des Ajustements.
 - **Rule:** les conditions suivantes doivent toutes être remplies.
   - **Déploiement.** Seul un **tag avec une CI verte** est déployé.
   - **Stories.** Une story n'est terminée qu'avec ses tests, et chaque chiffre affiché a un test qui le recalcule.
-  - **Contrats intervals.icu.** Chaque appel a un test de contrat (fixtures en CI) et un **aller-retour réel sur le compte intervals.icu de test**. Le compte réel ne sert qu'à l'usage réel, sur le VPS. Deux exceptions, pendant les essais de la tranche 1 : le **lire** pour OQ-4 à OQ-6, et y **créer puis supprimer une seule Séance de test**, depuis la version déployée sur le VPS et après OQ-1. Aucun fichier FIT réel n'entre dans le dépôt.
+  - **Contrats intervals.icu.** Chaque appel a un test de contrat (fixtures en CI) et un **aller-retour réel sur le compte intervals.icu de test**. Aucun fichier FIT réel n'entre dans le dépôt.
+  - **Compte intervals.icu réel.** Avant le lancement, il ne sert qu'à ceci :
+    - **lecture** : pour OQ-4 à OQ-6, puis, dès l'epic 2, pour l'import de l'historique et les synchros, depuis le VPS. Rien n'y est écrit ;
+    - **écriture** : **une seule Séance de test**, depuis la version déployée sur le VPS et après OQ-1. Elle peut être **republiée**, sous le même `external_id`, pour les trois cas de seuil d'OQ-4, puis elle est supprimée. Badr change lui-même le seuil d'intervals.icu, un jour sans autre séance prévue à la montre, puis remet sa valeur d'origine : l'app ne l'écrit jamais (AD-27).
+
+    Toute autre écriture attend le lancement (`PUBLICATION_ENABLED`, AD-5).
   - **LLM en CI.** Aucun appel réel : un faux adaptateur à réponses enregistrées le remplace.
   - **Avant la première mise en usage**, c'est-à-dire avant de courir le premier Plan, squelette compris :
     - une restauration de sauvegarde réussie ;
     - les budgets NFR-9 mesurés sur le VPS : première tentative (Feedback < 30 s, Plan < 2 min), délai total (90 s et 5 min), et 30 s entre l'ouverture de l'app et la question du Ressenti, à recaler après OQ-2 ;
     - pour le surmenage, **soit** un rapport de `tools/calibrate` qui atteint le critère de FR-16, **soit** `overload_observation_only = true` vérifié en prod.
+
+    `PUBLICATION_ENABLED` ne passe à vrai sur le VPS qu'une fois ces conditions remplies et l'état d'essai effacé (AD-5).
 
 ### AD-20 — Horloge et transitions temporelles
 
@@ -582,7 +593,8 @@ L'app propose alors de régénérer, jamais d'office. Un changement du Seuil d'a
   - **Première semaine.** C'est la première semaine ISO complète commençant le jour même ou après `recovery_started_on`. Les jours qui précèdent ce lundi suivent le même plafond, au prorata.
   - **Plafond par sortie.** Le calendrier unifié est tronqué à `recovery_started_on` : il compte le réalisé depuis la reprise et le prévu à venir. Quand il est vide, c'est la règle de la première Séance qui borne.
   - **Allures.** Le facteur de désentraînement, pris dans la table de AD-11 selon la durée de l'arrêt, s'applique au seuil en vigueur (CS × facteur). Il crée une version `recovery` du Seuil d'allure, *estimée* et épinglée sur le Plan *proposé* ou sur la `plan_revision`, qui sert à résoudre ses cibles (AD-8). Elle est confirmée par l'acceptation. Le facteur ne touche jamais le volume ni le plafond par sortie.
-  - **Sortie.** `post_sync_reviews`, et lui seul, sort du mode, avec la version de paramètres épinglée par le Plan, au premier jour local D tel que `D − 30 jours > last_run_before_break_on` **et** `D ≥ recovery_started_on + 14 jours` (paramètre). Le Seuil d'allure est alors réestimé une fois, dans la même exécution, sur la fenêtre de AD-27.
+  - **Fin du mode.** Une seule fonction du domaine, `recovery_end_on`, la calcule à partir des repères figés et de la version de paramètres épinglée par le Plan : c'est le premier jour local D tel que `D − 30 jours > last_run_before_break_on` **et** `D ≥ recovery_started_on + 14 jours` (paramètre). Elle sert à la génération et à `check` comme date estimée (AD-8, AD-12), et à la sortie.
+  - **Sortie.** `post_sync_reviews`, et lui seul, sort du mode, à la première exécution où le jour local atteint `recovery_end_on`. Le Seuil d'allure est alors réestimé une fois, dans la même exécution, sur la fenêtre de AD-27.
 
 ### AD-29 — Détecteur de surmenage unique et calibrage par rejeu
 
@@ -744,7 +756,7 @@ flowchart LR
   DEV -->|tag de version| GH
   GH -->|script manuel via Tailscale SSH| PROD
   DEV -->|tests aller-retour réels| ICUT
-  PROD --> ICUP
+  PROD -->|lecture dès l'epic 2, publication au lancement| ICUP
 ```
 
 - **Irremplaçable** : `app` et `lake`. **Reconstructible** : bronze (en réingérant) et silver/gold (par `dbt build`).
@@ -845,12 +857,12 @@ OQ-1, OQ-2, OQ-4, OQ-5 et OQ-7 se font au début de la tranche 1 (PRD §9.1), av
 
   AD-5 sera ajusté en conséquence.
 - **OQ-2 — DuckLake et dbt-duckdb sur DuckDB 1.5.6 (spike d'une demi-journée, en tête de la tranche 1).** Le spike tourne sur arm64 et Python 3.14. Il couvre : un attach `ducklake:postgres:`, l'installation des extensions au build de l'image, un `dbt build` avec `threads: 1`, et le chemin physique d'un modèle table après deux builds (bug `__dbt_tmp`, dbt-duckdb #617, corrigé sur `main` mais pas encore publié). L'attach se déclare avec le préfixe `ducklake:` ou `is_ducklake: true`, sinon la deuxième exécution d'un modèle table échoue. Le spike mesure aussi la durée de démarrage de `dbt build`, ajoutée à chaque synchro et à chaque lot d'import. Repli : catalogue DuckLake en SQLite, ou montée en DuckDB 2.0.x avec un `pg_dump lake` préalable.
-- **OQ-4 — Comportements d'intervals.icu (PRD Q4), à faire avec OQ-1.** Écritures sur le compte de test ; lectures sur le compte réel, en lecture seule (AD-19). Le spike vérifie :
+- **OQ-4 — Comportements d'intervals.icu (PRD Q4), à faire avec OQ-1.** Écritures sur le compte de test ; sur le compte réel, lectures, plus la seule Séance de test (AD-19). Le spike vérifie :
   - le **nombre de zones FC** du compte réel (AD-8). Moins de cinq : repli à décider avec Badr ;
   - l'existence du **stream GAP**, la GAP par lap et la valeur de `gap_model`. Sans stream GAP, toute la série des meilleurs efforts passe en allure brute (AD-3) ;
   - la température météo moyenne de l'activité. Si elle est absente, elle n'est pas affichée, et l'app le dit ;
   - la source de la charge d'une Course (allure, FC ou puissance) et la Form. Les deux restent descriptives (AD-26) ;
-  - l'arrivée sur la montre, via HealthFit, d'une Séance à cibles d'allure **absolues**, avec un `threshold_pace` renseigné, vide ou périmé. Si les cibles se perdent, on rouvre l'écriture du seuil **par l'outbox** (AD-5), jamais par une manipulation manuelle.
+  - l'arrivée sur la montre, via HealthFit, d'une Séance à cibles d'allure **absolues**, avec un `threshold_pace` renseigné, vide, puis périmé : la même Séance de test est republiée sur le compte réel pour chaque cas (AD-19). Si les cibles se perdent, on rouvre l'écriture du seuil **par l'outbox** (AD-5), jamais par une manipulation manuelle à l'usage.
 - **OQ-5 — Contenu du FIT HealthFit (PRD Q9), test d'une soirée au début de la tranche 1.** Il se fait sur une Course réelle, dont le fichier reste hors du dépôt. On vérifie la fréquence de la FC, les laps et l'altitude, et on ajuste la durée minimale d'un Bloc jugé en FC (AD-11). Si les laps ne suivent pas les Blocs, ou si la FC est trop peu échantillonnée, la Conformité est `not_evaluable` (AD-22) et le Feedback est global.
 - **OQ-6 — Durée de sommeil (PRD Q11), avant la tranche 3.** On vérifie qu'elle arrive dans le wellness d'intervals.icu (`sleepSecs`) via HealthFit. Sinon, le signal sommeil de AD-29 reste ignoré et signalé.
 - **OQ-7 — Générateur du client TypeScript, au début de la tranche 1.** `openapi-typescript` est en maintenance depuis le 29/11/2026 et ne prend pas en charge TypeScript 7. Un court essai compare `orval` et `@hey-api/openapi-ts`. À défaut d'un candidat convaincant, on garde 7.13.0 et TypeScript 5.9.3 en v1. La règle de AD-18 (client généré, sans diff) ne change pas.
