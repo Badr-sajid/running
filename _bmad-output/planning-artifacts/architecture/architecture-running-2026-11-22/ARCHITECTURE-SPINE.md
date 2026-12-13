@@ -7,7 +7,7 @@ paradigm: 'Monolithe modulaire à cœur hexagonal (ports & adaptateurs) + lakeho
 scope: 'Application de course à pied personnelle v1 — système complet (PWA, backend, pipeline de données, déploiement, exploitation)'
 status: final
 created: '2026-11-22'
-updated: '2026-11-25'
+updated: '2026-12-13'
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-24, NFR-1, NFR-2, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7, NFR-8, NFR-9, NFR-10]
 sources:
   - ../../prds/prd-running-2026-11-20/prd.md
@@ -33,7 +33,7 @@ companions: [.memlog.md, reviews/]
 
 | Couche | Répertoire | Contenu |
 | --- | --- | --- |
-| Domaine | `backend/src/running/domain/` | Machines à états, garde-fous, choix de la Méthode, Conformité, Matrice, détecteur de surmenage, Imprévus, rattachement, Seuil d'allure et zones d'allure, Mode Reprise, VDOT, constructeur de Blocs et sensations attendues, Bilan, gabarits de raisons, validateur et extracteur de nombres des sorties LLM |
+| Domaine | `backend/src/running/domain/` | Machines à états, garde-fous, choix de la Méthode, Conformité, Matrice, détecteur de surmenage, Imprévus, rattachement, Seuil d'allure et zones d'allure, allure approximative, Mode Reprise, révision recommandée, VDOT, constructeur de Blocs et sensations attendues, Bilan, gabarits de raisons, validateur et extracteur de nombres des sorties LLM |
 | Application | `backend/src/running/application/` | Cas d'usage (commandes et requêtes), définitions des ports (`Calendar`, `Facts`, `Llm`, `Repository`, `Credentials`, `Clock`) |
 | Adaptateurs | `backend/src/running/adapters/` | `intervals/` (publication et ingestion EL), `llm/`, `persistence/` (base `app`), `facts/` (lecture de `gold`), `credentials/`, `clock/` |
 | Entrées | `backend/src/running/api/`, `backend/src/running/worker/`, `backend/tools/` | Routeurs FastAPI, tâches Procrastinate, outil `calibrate` |
@@ -96,7 +96,11 @@ flowchart LR
     - les réglages de sport : **zones FC**, FC seuil et `gap_model`. Le seuil et les zones d'allure d'intervals.icu ne sont jamais lus (AD-27).
 
     Ce que `silver` et `gold` n'extraient jamais est fixé par AD-26.
-  - **Profondeur de l'import initial.** Tout l'historique disponible pour les activités et le wellness. Les streams sont limités à une profondeur paramétrée. L'import peut s'étaler sur plusieurs jours pour respecter les quotas : la progression reste visible, et `sync_status` ne passe pas en ⚠️ pour autant.
+  - **Import initial.** Il couvre tout l'historique disponible pour les activités et le wellness, **du plus récent au plus ancien**. Les streams sont limités à une profondeur paramétrée, d'au moins 12 mois.
+    - **`history_import`** (`app`) enregistre les lots : période, statut, erreur. Leur liste est fixée au départ, à partir de la première activité connue d'intervals.icu. Un lot est terminé quand son `dbt build` a réussi.
+    - **`history_ready`** autorise « Continuer ». Il est vrai quand les lots des 12 derniers mois, ou de tout l'historique s'il est plus court, sont terminés. `history_ready` et la progression se lisent sur `history_import`, jamais sur `bronze` ou `gold`, par `GET /history-import`. Son passage à vrai déclenche l'amorçage du Seuil d'allure (AD-27).
+    - Le reste arrive en arrière-plan, par lots (AD-6). La synchro n'ingère que ce qui est postérieur au début de l'import, et remet en file le premier lot non terminé si aucun ne l'est déjà.
+    - Les records portent sur la période couverte par les streams. L'API renvoie la date de début de cette période avec chaque record. L'import peut durer plusieurs jours : la progression reste visible, et `sync_status` ne passe pas en ⚠️ pour autant. Après une erreur, il reprend au premier lot non terminé.
   - **Lectures croisées** :
     - l'app lit uniquement les modèles `gold` marqués comme interface, via le port `Facts` ;
     - dbt lit `app` en lecture seule, **en un seul instantané par exécution**, et seulement des faits saisis (`feeling`, `run_attachment`, Séances prévues) ;
@@ -111,10 +115,10 @@ flowchart LR
 | `pace_threshold` (Seuil d'allure versionné — AD-27) | `app` |
 | `goal` (inclut `race_event`), `plan` (seuil épinglé, repères du Mode Reprise — AD-28), `workout`, `step`, `instruction` (Consigne) | `app` |
 | `proposal` (athlète, Plan facultatif — AD-4), `disruption` (Imprévu), `adjustment`, `user_modification` | `app` |
-| `run_attachment` (une ligne par Course éligible, `workout_id` facultatif), `feeling`, `compliance`, `feedback`, `workout_note` (exclue de dbt et du LLM) | `app` |
-| `overload_episode`, `calibration_episode` (AD-29) | `app` |
+| `run_attachment` (une ligne par Course éligible, `workout_id` facultatif), `feeling`, `compliance`, `feedback`, `run_note` (« Mes notes », portée par la Course, exclue de dbt et du LLM) | `app` |
+| `overload_episode`, `calibration_episode` (AD-29), `revision_episode` (AD-30) | `app` |
 | `plan_review` (Bilan de fin de Plan, figé — AD-24) | `app` |
-| `parameter_set`, `llm_call`, `publication_outbox`, `sync_status`, `resolved_settings_snapshot` | `app` |
+| `parameter_set`, `llm_call`, `publication_outbox`, `sync_status`, `history_import`, `resolved_settings_snapshot` | `app` |
 | Courses, laps, streams, FC au repos, durée de sommeil, charge, CTL, Form, zones FC, séries journalières (plus longue Course, volume, meilleur effort par distance en temps réel et en GAP) | lake (`gold`) |
 
 La `method` est une liste fermée définie dans le code ; le Plan la référence par son code.
@@ -128,7 +132,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
     - Conformité (temps en zone contre la plage résolue stockée, sur la fraction paramétrée), « Tes données », FC à allure comparable, découplage allure / FC, dérive cardiaque ;
     - Matrice, Seuil de surmenage, Lignes de base ;
     - garde-fous FR-5 et FR-22, choix de la Méthode, `planned_distance` ;
-    - Seuil d'allure et zones d'allure (AD-27), Mode Reprise (AD-28) ;
+    - Seuil d'allure et zones d'allure (AD-27), allure approximative (AD-8), Mode Reprise (AD-28), signaux de révision (AD-30) ;
     - VDOT et chrono irréaliste, Bilan de fin de Plan.
   - **GAP** : une seule source, la GAP d'intervals.icu. Une activité sans GAP est jugée en allure brute, ce qui est signalé, et elle n'entre pas dans la série des meilleurs efforts en GAP. L'app ne calcule jamais sa propre GAP.
   - **dbt (`gold`)** : uniquement des **faits et séries brutes, sans aucun paramètre métier**. Par exemple :
@@ -143,19 +147,23 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 ### AD-4 — Un seul chemin pour modifier l'état
 
 - **Binds:** FR-5, FR-6, FR-7, FR-11, FR-16, FR-17, FR-18, FR-19, FR-22, FR-23, FR-24
-- **Prevents:** un écran ou une tâche qui écrit directement en base et contourne les garde-fous ; une proposition confirmée sur un Plan qui a changé entre-temps ; deux écritures concurrentes sur le même Plan ; une proposition qui réécrit des allures périmées.
+- **Prevents:** un écran ou une tâche qui écrit directement en base et contourne les garde-fous ; une proposition confirmée sur un Plan qui a changé entre-temps ; deux écritures concurrentes sur le même Plan ; une proposition qui réécrit des allures périmées ; une version jamais montrée, appliquée en silence.
 - **Rule:** toute modification de `app` passe par un cas d'usage de `application/`, dans **une transaction Postgres**.
   - **Verrou.** Un cas d'usage qui touche un Plan ou ses Séances commence par `SELECT … FOR UPDATE` sur la ligne `plan`, incrémente `plan.version`, puis revérifie les garde-fous (AD-12) **avant** le commit. Toute écriture dans `pace_threshold` prend en plus un verrou consultatif par athlète (`pg_advisory_xact_lock`).
   - **Forme d'une `proposal`.**
     - `kind` : `disruption`, `overload`, `ai_edit`, `pace_threshold` ou `plan_revision` ;
     - `scope` : `plan` ou `athlete` ;
     - `base_plan_version` (nul si `scope = athlete`) ;
-    - `payload` : une **intention en références** (Séances visées, opérations, références d'intensité), **jamais une valeur résolue**. La résolution (AD-8) a lieu à l'application.
+    - `payload` : une **intention en références** (Séances visées, opérations, références d'intensité), **jamais une valeur résolue**. La résolution (AD-8) a lieu à l'application ;
+    - exception : le `payload` d'une `plan_revision` contient le squelette validé (AD-9), `plan_rationale`, la date de génération, `pace_threshold_id`, `parameter_set_id` et, s'il y a lieu, les repères du Mode Reprise (AD-28). Rien n'est écrit dans `plan`, `workout` ou `step` avant l'acceptation ;
+    - `dismissed_at` : date de « Décider plus tard ». La proposition reste ouverte, mais ne s'ouvre plus seule (AD-18).
   - **Confirmation.** Un seul cas d'usage, `confirm_proposal`, sous le verrou du Plan :
-    - toute Séance visée doit encore être *à venir* et ne pas avoir été modifiée depuis `base_plan_version` (`workout.revision`), sinon le cas d'usage renvoie `409 PROPOSAL_STALE` ;
-    - une proposition déterministe (`disruption`, `overload`, `pace_threshold`) est **recalculée** sur l'état courant, jamais rejouée ;
-    - les garde-fous sont revérifiés par la fonction `check(before, after, moment)` de AD-12, avec `before` égal au Plan courant.
-  - **Expiration.** Une proposition de `scope = plan` expire à la fin du jour local où elle a été faite. Une proposition `pace_threshold` n'expire pas : elle reste ouverte jusqu'à sa confirmation, son refus ou son remplacement (AD-27).
+    - pour un `ai_edit`, toute Séance visée doit encore être *à venir* et ne pas avoir été modifiée depuis `base_plan_version`. `workout.revision` augmente à toute modification d'une Séance, nouvelle résolution comprise. Sinon, la réponse est `409 PROPOSAL_STALE` sans `replacement` : la demande est à refaire ;
+    - une proposition déterministe (`disruption`, `overload`, `pace_threshold`) est **recalculée** sur l'état courant, jamais rejouée. Le front envoie l'empreinte de l'effet affiché (`effect_digest`, fournie par l'API). Si l'effet recalculé diffère, rien n'est appliqué : la réponse est `409 PROPOSAL_STALE` avec la nouvelle version dans `replacement`, à confirmer avec sa propre empreinte. Une seule fonction du domaine calcule l'effet et l'empreinte, pour l'affichage comme pour la confirmation ;
+    - pour `pace_threshold`, la valeur estimée n'est jamais recalculée à la confirmation. L'empreinte porte sur la version proposée et la version en vigueur, pas sur la liste des Séances ;
+    - une `plan_revision` suit la vérification d'acceptation de AD-21 (`409 PLAN_STALE`) ;
+    - les garde-fous sont revérifiés par la fonction `check(before, after, moment)` de AD-12, selon sa matrice : `before` est le Plan courant, ou vide pour une `plan_revision` (vérification absolue).
+  - **Expiration.** `disruption` et `ai_edit`, que l'utilisateur a lui-même demandés, expirent à la fin du jour local où ils ont été proposés. `confirm_proposal` le vérifie lui-même avec le port `Clock` et répond `409 PROPOSAL_EXPIRED`, sans attendre `advance_calendar`. `overload`, `pace_threshold` et `plan_revision` n'expirent pas : ils restent ouverts jusqu'à une autre transition de AD-21.
   - **Transitions.** Les transitions d'état passent uniquement par les machines à états de AD-21.
 
 ### AD-5 — Publication via une outbox transactionnelle
@@ -164,7 +172,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 - **Prevents:** une modification perdue quand intervals.icu échoue ; des doublons dans le calendrier ; une Séance déplacée supprimée par erreur ; deux chemins d'écriture vers intervals.icu.
 - **Rule:**
   - **Enregistrement.** Un cas d'usage qui crée, modifie, déplace, annule ou résout à nouveau des Séances publiées écrit dans la **même transaction** une ligne `publication_outbox`. Cette ligne contient une **référence** (`workout_id`, opération `upsert` ou `delete`), jamais une copie du contenu.
-  - **Publication.** Le worker regroupe les lignes en attente de chaque Séance, relit son état courant et le publie, une Séance à la fois. Un **déplacement est un simple upsert** : la Séance garde son `external_id`, qui est son UUID stable. Une Séance annulée, ou les Séances à venir d'un Plan annulé ou suspendu, produisent un `delete`.
+  - **Publication.** Le worker regroupe les lignes en attente de chaque Séance, relit son état courant et le publie, une Séance à la fois. La tâche de publication est mise en file dans la même transaction, sur la file `interactive`, avec un verrou `publication` ; la synchro vide la même outbox sous le même verrou. Un **déplacement est un simple upsert** : la Séance garde son `external_id`, qui est son UUID stable. Une Séance annulée, ou les Séances à venir d'un Plan annulé ou suspendu, produisent un `delete`.
   - **Échec.** Un échec n'annule jamais la modification. Il passe le volet publication de `sync_status` à ⚠️, avec un code de cause.
   - **« Resynchroniser ».** Ce bouton remet en file toutes les Séances à venir du Plan actif.
   - **Exclusivité.** La Publication est la **seule** écriture vers intervals.icu, et elle ne passe que par l'outbox. Elle ne porte que sur les Séances : le Seuil d'allure et les réglages de sport ne sont **jamais** écrits (AD-27). Toute écriture ajoutée plus tard passera par cette même outbox. Le mécanisme exact d'upsert et de suppression (clé API ou OAuth, `external_id` ou `icu_event_id` stocké) est fixé par le spike OQ-1.
@@ -172,20 +180,24 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 ### AD-6 — Tâches longues, deux files, sérialisation du lake
 
 - **Binds:** FR-1, FR-5, FR-11, FR-14, FR-16, FR-23, FR-24, NFR-9
-- **Prevents:** une génération de 2 min qui meurt avec une requête HTTP ; deux écritures DuckLake concurrentes ; un Feedback coincé derrière un `dbt build` ou une génération de Plan ; une pile de synchros lancées par des tirer-pour-rafraîchir successifs ; une revue décidée sur les faits d'hier.
+- **Prevents:** une génération de 2 min qui meurt avec une requête HTTP ; deux écritures DuckLake concurrentes ; un Feedback coincé derrière un `dbt build` ou une génération de Plan ; une pile de synchros lancées par des tirer-pour-rafraîchir successifs ; une revue décidée sur les faits d'hier ; la Course du jour bloquée derrière des années d'historique.
 - **Rule:** toute opération qui peut durer plus d'environ 1 s est une tâche **Procrastinate**, exécutée par le `worker`. L'`api` répond `202` + `job_id`, puis `GET /jobs/:job_id` renvoie le statut, les **étapes à progression monotone** et le résultat. Deux files :
   - **`lake`** (concurrence 1, verrou `lake`) : la synchro complète, dans cet ordre fixe :
-    1. `advance_calendar` (AD-20) ;
-    2. ingestion incrémentale ;
-    3. `dbt build` limité aux modèles touchés ;
-    4. détection et rattachement (AD-22), avec la Conformité ;
-    5. `post_sync_reviews` : réestimation du Seuil d'allure (AD-27), Mode Reprise (AD-28) et `evaluate_overload` (AD-29) ;
+    1. ingestion incrémentale ;
+    2. `dbt build` limité aux modèles touchés ;
+    3. détection et rattachement (AD-22), avec la Conformité ;
+    4. `advance_calendar` (AD-20), seulement si les étapes précédentes ont réussi ;
+    5. `post_sync_reviews` : réestimation du Seuil d'allure (AD-27), sortie du Mode Reprise (AD-28), `evaluate_overload` (AD-29) et `evaluate_revision_need` (AD-30). Rien ne tourne tant que le Profil n'est pas validé ;
     6. publications.
 
-    `POST /sync` est **idempotent** (`queueing_lock`) : il renvoie le `job_id` de la synchro en cours ou en attente. La tâche quotidienne (AD-20) est cette même synchro, avec le même `queueing_lock`.
+    `POST /sync` est **idempotent** : le cas d'usage cherche d'abord une synchro en cours ou en attente et renvoie son `job_id`. Le `queueing_lock` ne couvre que les tâches en attente, et sert de garde-fou en cas de requêtes simultanées. La tâche quotidienne (AD-20) est cette même synchro, avec le même `queueing_lock`.
+
+    L'**import initial** passe par la même file, découpé en tâches d'**un lot** chacune (ingestion, puis `dbt build` limité), de durée bornée par un paramètre. Chaque lot libère le verrou `lake` et met le suivant en file avec une priorité **inférieure** à celle de la synchro. Un lot ne lance ni rattachement, ni `post_sync_reviews`, ni publication.
   - **`interactive`** (concurrence ≥ 2, ne prend jamais le verrou `lake`, lit `gold` en lecture seule) : Feedback, génération et révision de Plan, demande à l'IA.
 
-  Pas de websocket ni de push : le front interroge l'état. Les tâches LLM ne sont pas relancées automatiquement par Procrastinate. Leurs tentatives sont gérées par le domaine (AD-7). Une tâche interrompue repart de sa dernière étape enregistrée.
+  **Réglages Procrastinate.** Les tâches `lake` utilisent `lock_mode="mutex"`. Une tâche périodique relance les tâches restées *en cours* après un arrêt brutal (`retry_stalled_jobs`), sans prendre le verrou `lake`. La concurrence se règle par worker : elle laisse toujours au moins deux places à `interactive` pendant qu'une tâche `lake` tourne.
+
+  Pas de websocket ni de push : le front interroge l'état. Les tâches LLM ne sont pas relancées automatiquement par Procrastinate. Leurs tentatives sont gérées par le domaine (AD-7). Une tâche interrompue repart de sa dernière étape enregistrée. L'état du Plan, d'un Feedback et de l'import expose `active_job_id` et la dernière erreur, pour que le front retrouve une tâche après une fermeture de l'app.
 
 ### AD-7 — Le LLM propose, le domaine valide
 
@@ -206,13 +218,13 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
   - **Faits transmis.** Les faits `decision` sont transmis tels quels. Les faits `descriptive` (AD-26) ne sont transmis qu'étiquetés « contexte, ne fonde aucun chiffre ni aucun choix ».
   - **Tentatives.** 3 au plus par cycle, et un refus du modèle compte comme une tentative échouée.
   - **Journal.** Chaque appel écrit une ligne `llm_call` : usage, modèle, effort, tokens, coût, tentative et `job_id`.
-  - **Données exclues du prompt.** Les **`workout_note` n'entrent jamais dans un prompt**. Les **blessures** sont transmises avec l'obligation de justifier chaque Séance concernée (AD-12), sans formulation diagnostique.
+  - **Données exclues du prompt.** Les **`run_note` n'entrent jamais dans un prompt**. Les **blessures** sont transmises avec l'obligation de justifier chaque Séance concernée (AD-12), sans formulation diagnostique.
   - **Réglages par usage** (`plan`, `feedback`, `ai_edit`) : modèle, effort (**toujours explicite**) et budget de temps. Valeur par défaut : `claude-opus-5-5`.
 
 ### AD-8 — Les cibles sont des plages résolues par le code
 
 - **Binds:** FR-5, FR-9, FR-13, FR-22, FR-23, FR-24
-- **Prevents:** des allures « hallucinées » ; une Conformité calculée contre une cible impossible à reproduire ; deux sources pour la même allure ; un Plan de reprise construit avec les allures d'avant l'arrêt ; des cibles FC qui changent en silence.
+- **Prevents:** des allures « hallucinées » ; une Conformité calculée contre une cible impossible à reproduire ; deux sources pour la même allure ; un Plan de reprise construit avec les allures d'avant l'arrêt ; des cibles FC qui changent en silence ; deux allures différentes affichées et comptées pour le même footing.
 - **Rule:**
   - **Référence.** Une cible de Bloc est une **référence** : une zone parmi 5 (allure ou FC), ou une allure Daniels E, T, I, R ou M.
   - **Valeur résolue.** C'est toujours une plage `{low, high}`, en s/km pour l'allure et en bpm pour la FC. La Publication envoie exactement cette plage, en valeurs absolues, jamais en pourcentage d'un seuil d'intervals.icu.
@@ -220,6 +232,8 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
     - pour un Plan *actif*, c'est la version en vigueur (AD-27) ;
     - pour un Plan *proposé* ou une `plan_revision`, c'est la version candidate qui lui est attachée, éventuellement *estimée* si son origine est `recovery` (AD-28).
   - **Résolution d'une référence FC.** Elle utilise les **zones FC d'intervals.icu** lues dans `gold`, à la construction ou à la reconstruction du `step`, puis reste figée. Une synchro qui constate un changement des zones FC le signale dans `sync_status`, sans effet bloquant (« appliqué au prochain Plan »). Aucune résolution n'est refaite automatiquement.
+  - **Allure approximative d'un Bloc ciblé en FC.** Une seule fonction du domaine, `approx_pace(intensity_ref, pace_threshold)`, renvoie la plage de la zone d'allure de même numéro que la zone FC, pour le seuil du `resolved_settings_snapshot` de la Séance. Une nouvelle résolution met ce snapshot à jour pour tous les Blocs des Séances concernées, ceux en FC compris, sans changer leur plage FC. Elle sert à l'indication « ≈ » du Détail Séance et à `planned_distance` (AD-12). Elle est calculée à la lecture, jamais publiée, et n'entre jamais dans la Conformité. L'API renvoie aussi la valeur unique à afficher, le milieu de la plage arrondi à 5 s/km.
+  - **Cinq zones, bornes finies.** Les zones d'allure de AD-11 ont toutes deux bornes finies. Si les réglages d'intervals.icu n'ont pas cinq zones FC, la génération est refusée avec une cause claire.
   - **Instantané.** Chaque résolution enregistre le `resolved_settings_snapshot` utilisé : `parameter_set_id`, `pace_threshold_id` et zones FC.
   - **Conformité.** Elle compare toujours le réalisé à la plage stockée sur le `step`, élargie de la tolérance : `[low − tol, high + tol]`.
   - **VDOT.** Elle ne sert qu'à l'alerte de chrono (AD-13).
@@ -253,7 +267,9 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
     - Seuil de surmenage (multiple de la variabilité, Ligne de base minimale), ampleur des allègements, drapeau `overload_observation_only` (**défaut : `true`**) ;
     - Seuil d'allure : distances retenues pour la régression, nombre minimal de distances (2), fenêtre (16 semaines), fenêtre d'amorçage (12 mois), période de revue, écart minimal pour proposer, table des pourcentages des zones d'allure et des allures Daniels ;
     - Mode Reprise : 14 jours sans Course, durée minimale (14 jours), table des facteurs de désentraînement, 50 % du volume ;
+    - révision recommandée (AD-30) : 14 jours sans Course, fenêtre de 14 jours, part de Séances manquées (50 %), nombre minimal de Séances prévues (3 `[ASSUMPTION]`), nombre de Séances *non respectées* d'affilée (3) ;
     - protocoles Malade et Blessé (durées, paliers) ;
+    - import : profondeur des streams, durée maximale d'un lot ;
     - heuristique VDOT ;
     - modèle, effort et budget de temps du LLM ;
     - budget IA, seuil d'alerte à 80 % et taux €/$.
@@ -269,7 +285,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 - **Rule:** chaque garde-fou a un `id` stable, une famille et un **moment** : `always` ou `generation_only` (garde-fous qui imposent un minimum). Une seule fonction, `check(before, after, moment)`, les évalue tous. C'est elle qui sert au `dry_run` et à la confirmation.
   - **Calendrier évalué.** Une seule fonction, `unified_calendar(as_of)`, le construit en mémoire :
     - semaines **ISO, du lundi au dimanche, dans le fuseau de l'athlète** ;
-    - volume en **distance (m)**, obtenu par une seule fonction `planned_distance(workout)`, qui convertit un Bloc en durée avec la borne lente de sa plage résolue ;
+    - volume en **distance (m)**, obtenu par une seule fonction `planned_distance(workout)`, qui convertit un Bloc en durée avec la borne lente de sa plage d'allure résolue, ou de son `approx_pace` (AD-8) s'il est ciblé en FC ;
     - le réalisé (séries `gold`) pour les jours passés, et le prévu (Plan candidat) pour les jours à venir ;
     - le jour J (`Clock`) compte les Courses réalisées de J **et** les Séances de J encore *à venir* ;
     - les Séances *manquées* et *annulées* n'y figurent pas ;
@@ -286,12 +302,13 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
       - Daniels : la majorité du temps en allure E, avec T ≤ 10 %, I ≤ 8 % et R ≤ 5 %.
     - `generation_only` : affûtage final quand l'Objectif vise une Épreuve. Durée et réduction de volume sont des paramètres par plage de distance (AD-10). Intensité et fréquence sont maintenues.
   - **Secondaire** : volume hebdomadaire ≤ +10 % par rapport à la **dernière semaine non allégée**. Le message nomme la semaine de référence. En Mode Reprise, la référence est la semaine précédente du Plan.
-  - **Préférences du Profil** : disponibilités, jour de la sortie longue et périodes d'indisponibilité. Elles sont toujours respectées par les Plans générés, et contournables ponctuellement par une modification de l'utilisateur, sans changer le Profil.
+  - **Préférences du Profil** : disponibilités, jour de la sortie longue et périodes d'indisponibilité. Les disponibilités et le jour de sortie longue saisis avec un Objectif sont stockés sur `goal` et priment pour ses Plans, sans modifier le Profil. Elles sont toujours respectées par les Plans générés, et contournables ponctuellement par une modification de l'utilisateur, sans changer le Profil.
   - **Matrice des moments.** Elle est fermée : un nouveau cas d'usage doit s'y ranger.
 
     | Cas d'usage | `always` | `generation_only` | Secondaire | Préférences |
     | --- | --- | --- | --- | --- |
-    | Génération, refus avec Consigne, `plan_revision` (« Reprendre », reprise) | oui, absolu | oui, sur les semaines générées | refus | respectées |
+    | Génération, refus avec Consigne, `plan_revision` (« Reprendre », « Revoir le plan », recommandation acceptée) | oui, absolu | oui, sur les semaines générées | refus | respectées |
+    | Acceptation d'un Plan *proposé* ou d'une `plan_revision` (AD-21) | oui, absolu | non | rien | — |
     | Modification à la main, déplacement, demande à l'IA | oui, avant / après | non | avertissement persisté sur `user_modification` | contournables |
     | Ajustement déterministe (Imprévu, surmenage, Blessé « adapté ») | oui, avant / après | non | rien | contournables |
     | Nouvelle résolution après un changement de seuil, `advance_calendar` | non | non | rien | — |
@@ -358,17 +375,18 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 ### AD-18 — Contrat front / back
 
 - **Binds:** FR-10, FR-12, FR-16, FR-17, FR-20, FR-21, FR-23, all UI
-- **Prevents:** des types d'API recopiés à la main ; une règle métier dupliquée dans le front ; un format d'erreur différent selon l'écran ; une sheet ouverte deux fois ou dans le désordre.
+- **Prevents:** des types d'API recopiés à la main ; une règle métier dupliquée dans le front ; un format d'erreur différent selon l'écran ; une sheet ouverte deux fois ou dans le désordre ; une proposition fermée qui se rouvre seule à chaque ouverture de l'app.
 - **Rule:**
   - **Client généré.** OpenAPI (FastAPI) est l'unique source du contrat. Le client TypeScript est **généré** et vérifié en CI : une régénération ne doit produire aucun diff.
   - **Front sans règles.** Il ne contient aucune règle métier. Chaque Séance arrive avec un **`display_state` calculé par le domaine** (à venir, en attente de la course, réalisée, manquée, annulée), accompagné des actions permises et des jours sélectionnables.
-  - **`GET /pending-actions`.** Il renvoie, **dans cet ordre**, les actions qui bloquent l'écran :
-    1. Ressentis, dans l'ordre de `started_at` ;
-    2. confirmations de rattachement ;
-    3. propositions, dans l'ordre `disruption` > `plan_revision` > `overload` > `pace_threshold` > `ai_edit`.
+  - **`GET /pending-actions`.** Il renvoie les actions en attente **dans cet ordre**, chacune avec `blocking` et `auto_open` :
+    1. Ressentis des Courses au rattachement déjà tranché, dans l'ordre de `started_at` (`blocking`) ;
+    2. confirmations de rattachement, chacune suivie du Ressenti de sa Course (`blocking`) ;
+    3. propositions et recommandation de révision, dans l'ordre `disruption` > recommandation de révision (AD-30) > `plan_revision` > `overload` > `pace_threshold` > `ai_edit`. Elles ne sont renvoyées que s'il ne reste aucune action `blocking`, et jamais si elles sont expirées au sens de `Clock`.
 
-    Le front affiche une seule sheet à la fois, dans cet ordre.
-  - **`sync_status`.** Il a deux volets, publication et ingestion, chacun avec un code de cause, plus des messages informatifs non bloquants (zones FC modifiées, activité sans GAP).
+    Le front affiche une seule sheet à la fois, dans cet ordre, et n'ouvre seul que les actions `auto_open`.
+  - **« Décider plus tard ».** Ce choix enregistre `dismissed_at` **côté serveur** et passe `auto_open` à faux. La proposition reste dans la réponse, pour la ligne « Proposition en attente ». Fermer la recommandation de révision est au contraire une réponse définitive (AD-30). Un Plan *proposé* n'est pas une proposition : il est signalé par l'état du Plan.
+  - **`sync_status`.** Il a trois volets, publication, réception des Courses et sauvegarde, chacun avec un code de cause, plus des messages informatifs non bloquants (zones FC modifiées, activité sans GAP).
   - **Erreurs.** Elles suivent RFC 9457 avec un `code` stable.
   - **Hors ligne.** Le front affiche la dernière réponse GET en cache, avec sa date, **en lecture seule**. Aucune mutation n'est mise en file, et aucune sheet bloquante ne s'ouvre depuis le cache.
 
@@ -389,31 +407,48 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 ### AD-20 — Horloge et transitions temporelles
 
 - **Binds:** FR-7, FR-8, FR-11, FR-18, FR-23, FR-24, SM-6
-- **Prevents:** une epic qui marque « manquée » par une tâche nocturne pendant qu'une autre la calcule à la lecture ; l'heure UTC du serveur utilisée à la place du fuseau ; un Plan terminé dont le Bilan n'existe pas ; une tâche quotidienne qui tourne en même temps qu'une synchro.
+- **Prevents:** une epic qui marque « manquée » par une tâche nocturne pendant qu'une autre la calcule à la lecture ; l'heure UTC du serveur utilisée à la place du fuseau ; un Plan terminé dont le Bilan n'existe pas ; une Séance marquée *manquée*, ou un Bilan figé, avant l'arrivée de la Course du jour ; une tâche quotidienne qui tourne en même temps qu'une synchro.
 - **Rule:**
   - **Port `Clock`.** C'est la seule source de l'instant et du jour local. Tout appel à `now()` ou `today()` en dehors de ce port est interdit, et la CI le vérifie.
-  - **`advance_calendar`.** Ce cas d'usage unique et idempotent applique les transitions dues au seul passage du temps, en passant par AD-21 : Séance *manquée*, Plan *terminé*, expiration des propositions de `scope = plan`. Il tourne en tête de chaque synchro (AD-6). Les revues qui lisent des faits (seuil, Mode Reprise, surmenage) tournent après `dbt build`, dans `post_sync_reviews`.
+  - **`advance_calendar`.** Ce cas d'usage unique et idempotent applique les transitions dues au seul passage du temps, en passant par AD-21 : Séance *manquée*, Plan *terminé*, expiration des propositions datées (AD-4). Il tourne dans chaque synchro **après le rattachement** (AD-6). Si l'ingestion échoue, ses transitions attendent la synchro suivante. Les revues qui lisent des faits (seuil, Mode Reprise, surmenage, révision recommandée) tournent ensuite, dans `post_sync_reviews`.
   - **Tâche quotidienne.** À 03:00 heure locale de l'athlète, elle met en file une **synchro complète** sur la file `lake`, avec le même `queueing_lock` que `POST /sync`.
   - **États stockés et état affiché.** Les états *manquée* et *terminé* sont **stockés**. « En attente de la course » est un état d'affichage, déduit de la date.
 
 ### AD-21 — Machines à états normatives
 
 - **Binds:** FR-5, FR-6, FR-7, FR-12, FR-14, FR-17, FR-18, FR-19, FR-23, FR-24
-- **Prevents:** des transitions inventées séparément par chaque epic, par exemple un « Reprendre » qui crée un nouveau Plan et laisse des doublons dans intervals.icu, ou un seuil de reprise jamais confirmé.
-- **Rule:** seules les transitions ci-dessous existent. Leurs effets se produisent dans la même transaction (AD-4, AD-5). Des index uniques garantissent, par athlète, **au plus un Plan *actif* ou *suspendu***, **au plus un Plan *proposé*** et **au plus un Seuil d'allure *estimé***.
+- **Prevents:** des transitions inventées séparément par chaque epic, par exemple un « Reprendre » qui crée un nouveau Plan et laisse des doublons dans intervals.icu, ou un seuil de reprise jamais confirmé ; un Plan activé avec des Séances déjà passées ou des garde-fous calculés sur des faits périmés.
+- **Rule:** seules les transitions ci-dessous existent. Leurs effets se produisent dans la même transaction (AD-4, AD-5). Des index uniques garantissent, par athlète, **au plus un Plan *actif* ou *suspendu***, **au plus un Plan *proposé***, **au plus une `proposal` *ouverte* par `kind`**, au plus un Seuil d'allure *estimé* hors origine `recovery`, et au plus un *estimé* `recovery` par Plan *proposé* ou `plan_revision` qui l'épingle. Un *estimé* ne remplace qu'un *estimé* de la même portée.
+
+**Vérification d'acceptation.** Une seule fonction du domaine, `acceptance_check`, s'applique à un Plan *proposé* et à une `plan_revision`. Elle est appelée à la lecture, pour prévenir, et à l'acceptation, sous verrou. L'acceptation est refusée avec `409 PLAN_STALE` et ses raisons si :
+
+- une Séance proposée est datée d'avant aujourd'hui ;
+- un garde-fou `always` n'est plus respecté sur le calendrier courant ;
+- le constat d'arrêt, `recent_break` (AD-28), n'est plus le même qu'à la génération ;
+- une Séance proposée tombe un jour où le Plan a déjà une Séance *réalisée* ;
+- pour une `plan_revision`, un Imprévu ou un Ajustement a été confirmé depuis la génération, ou une Séance à venir a été modifiée, déplacée ou annulée. Une nouvelle résolution d'allure et `advance_calendar` ne comptent pas.
+
+L'app propose alors de régénérer, jamais d'office. Un changement du Seuil d'allure ne rend pas le Plan périmé : ses allures sont résolues à nouveau (AD-27), et `acceptance_check` calcule `planned_distance` avec le seuil épinglé à la génération. Toute génération de révision reçoit les protocoles encore en cours (Malade, Blessé, surmenage) comme contraintes.
 
 | Machine | Source → cible | Déclencheur | Effets |
 | --- | --- | --- | --- |
 | Plan | — → *proposé* | génération validée | remplace le *proposé* précédent (supprimé, sa version de seuil `recovery` passe *rejeté*) |
 | Plan | *proposé* → *proposé* | refus avec Consigne | nouvelle version régénérée ; la Consigne est conservée |
-| Plan | *proposé* → *actif* | acceptation | l'ancien Plan *actif* ou *suspendu* passe *annulé* ; seuil épinglé confirmé s'il est *estimé* (AD-28) ; outbox `upsert` de toutes les Séances |
+| Plan | *proposé* → *proposé* | « Régénérer » après `PLAN_STALE` | nouvelle version générée sur les faits du jour ; les Consignes sont conservées |
+| Plan | *proposé* → *actif* | acceptation, `acceptance_check` réussi | l'ancien Plan *actif* ou *suspendu* passe *annulé* ; seuil épinglé confirmé s'il est *estimé* (AD-28) ; outbox `upsert` de toutes les Séances |
 | Plan | *actif* → *actif* | Imprévu « Malade », ou « Blessé » douleur légère, confirmé | Ajustement déterministe de réduction (FR-19) : Séances allégées ou annulées selon le protocole paramétré, à partir d'aujourd'hui seulement ; outbox `upsert` / `delete` ; aucune régénération |
-| Plan | *actif* → *actif* | `plan_revision` confirmée (reprise après ≥ 14 jours sans Course, AD-28) | Séances à venir remplacées ; Mode Reprise entré ; seuil `recovery` confirmé ; outbox `upsert` / `delete` |
+| Plan | *actif* → *actif* | « Revoir le plan », ou recommandation acceptée (AD-30) | régénération mise en file (`interactive`) ; son résultat est une `plan_revision` du **même Plan**, présentée en relecture ; le Plan courant continue |
+| Plan | *actif* → *actif* | `plan_revision` acceptée, `acceptance_check` réussi | Séances à venir remplacées ; Mode Reprise entré et seuil `recovery` confirmé si l'arrêt dure depuis au moins 14 jours (AD-28) ; outbox `upsert` / `delete` |
+| Plan | *actif* ou *suspendu*, inchangé | `plan_revision` refusée, ou « Régénérer » après `PLAN_STALE` | avec Consigne ou « Régénérer » : nouvelle `plan_revision` ; sans Consigne (« Ne pas reprendre maintenant ») : la révision est abandonnée |
 | Plan | *actif* → *suspendu* | Imprévu « Blessé » (douleur sérieuse, ou « Autre » → suspendre) | Séances à venir → *annulée* ; outbox `delete` |
 | Plan | *suspendu* → *suspendu* | « Reprendre » | régénération mise en file (`interactive`) ; son résultat est une `plan_revision` du **même Plan**, présentée en relecture |
-| Plan | *suspendu* → *actif* | `plan_revision` acceptée | Séances régénérées à partir de la date du jour ; Mode Reprise évalué et seuil `recovery` confirmé (AD-28) ; outbox `upsert`. Un refus laisse le Plan *suspendu* |
+| Plan | *suspendu* → *actif* | `plan_revision` acceptée, `acceptance_check` réussi | Séances régénérées à partir de la date du jour ; Mode Reprise évalué et seuil `recovery` confirmé (AD-28) ; outbox `upsert` |
 | Plan | *actif* ou *suspendu* → *annulé* | « Arrêter », Imprévu « Blessé » → « Autre » → annuler, ou nouveau Plan accepté | Séances à venir → *annulée* ; outbox `delete` ; Bilan figé (AD-24) |
 | Plan | *actif* → *terminé* | `advance_calendar`, lendemain de la dernière Séance | Bilan figé (AD-24) |
+| Proposition | — → *ouverte* | création | la précédente *ouverte* du même `kind` passe *remplacée*. Le résultat d'une génération de révision est abandonné si l'état du Plan a changé depuis la demande ; `request_plan_revision` renvoie la tâche en cours s'il y en a une |
+| Proposition | *ouverte* → *confirmée*, *refusée* ou *expirée* | `confirm_proposal`, refus, fin du jour (AD-4) | la ligne est conservée ; un refus ou une expiration laisse le Plan inchangé ; le seuil `recovery` épinglé par une `plan_revision` refusée passe *rejeté* |
+| Proposition | *ouverte* → *caduque* | son Plan passe *suspendu*, *annulé* ou *terminé* ; seuil proposé remplacé ; signaux de surmenage retombés (AD-29) | même transaction ; un seuil `recovery` épinglé passe *rejeté* ; une `pace_threshold` reste ouverte quand le Plan change d'état |
+| Épisode de révision | — → *en cours* → *terminé* | `evaluate_revision_need`, révision acceptée, ou fin du Plan (AD-30) | réponse `accepted` ou `dismissed`, au plus une |
 | Séance | *à venir* → *réalisée* | `attach_run` (AD-22) | Conformité calculée |
 | Séance | *à venir* → *manquée* | `advance_calendar`, lendemain, Plan *actif* | — ; une Séance *manquée* le reste, même après un Imprévu déclaré plus tard |
 | Séance | *manquée* → *réalisée* | rattachement tardif, tant que le Plan est *actif* | Conformité calculée |
@@ -421,10 +456,11 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 | Imprévu | — → *actif* | déclaration confirmée | au plus un Imprévu actif par type et par Plan ; une nouvelle déclaration du même type **remplace** le protocole en cours, sans empiler |
 | Feedback | — → *en attente du Ressenti* | détection d'une Course éligible (AD-15), rattachée ou non | — |
 | Feedback | *en attente du Ressenti* → *en génération* | `record_feeling` | tâche Feedback mise en file dans la même transaction ; `evaluate_overload` (AD-29) |
-| Feedback | *en génération* → *prêt* ou *en erreur* | fin du cycle de 3 tentatives | — |
+| Feedback | *en génération* → *prêt* ou *en erreur* | fin du cycle de 3 tentatives | *en erreur* porte `failure_cause`, celle de la dernière tentative : `rejected` (sortie rejetée ou refus du modèle, affiché « avis indisponible ») ou `technical` (panne, affiché « erreur d'analyse ») |
 | Feedback | *en erreur* → *arrêté* | « Arrêter l'analyse » | état « avis indisponible » |
 | Feedback | *en erreur* ou *arrêté* → *en génération* | « Relancer », `relaunch_count < 2`, Plan *actif* | `relaunch_count` + 1 |
 | Seuil d'allure | — → *confirmé* | validation du Profil (origine `initial`, ou `manual` si corrigé) | amorçage (AD-27) |
+| Seuil d'allure | — → *confirmé* | « Corriger », à tout moment après l'amorçage (origine `manual`) | l'*estimé* ouvert passe *rejeté* (`superseded`) ; mêmes effets qu'une confirmation, sans `proposal` (AD-27) |
 | Seuil d'allure | — → *estimé* | réestimation (AD-27) dont l'écart dépasse le minimum, ou génération en Mode Reprise (origine `recovery`) | l'*estimé* précédent passe *rejeté* (`superseded`) ; `proposal` `pace_threshold` créée, sauf pour l'origine `recovery` |
 | Seuil d'allure | *estimé* → *confirmé* | `confirm_proposal`, ou acceptation du Plan ou de la `plan_revision` qui l'épingle | `effective_from` = date locale de confirmation ; Séances à venir à partir de demain résolues à nouveau (AD-27) ; outbox `upsert` |
 | Seuil d'allure | *estimé* → *rejeté* | refus, remplacement, ou Plan / révision qui l'épinglait refusé ou remplacé | l'estimation reste dans l'historique |
@@ -437,6 +473,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
   - **Cas d'usage unique.** Le seul cas d'usage qui écrit `run_attachment` est `attach_run`, sous le verrou du Plan (AD-4). **Toute Course éligible** (AD-15) a une ligne `run_attachment`, avec un `workout_id` nul si elle n'est pas planifiée.
   - **Unicité.** Une contrainte d'unicité porte sur l'identifiant d'activité, et une unicité partielle sur `workout_id`.
   - **Statuts.** Un rattachement est `proposed`, `confirmed`, `rejected` ou `unplanned`. Les cas veille et lendemain sont `proposed`, et se tranchent **avant** que le Ressenti soit demandé.
+  - **« Mes notes ».** `run_note` est portée par `run_attachment` : une note par Course, planifiée ou libre, modifiable à tout moment.
   - **Immuabilité.** Un rattachement devient immuable dès que le Ressenti est posé.
   - **Conformité.** Elle est calculée **une seule fois**, au passage à `confirmed`, et persistée avec une contrainte d'unicité. Son statut vaut `evaluated` ou `not_evaluable` (codes `LAP_MISMATCH`, `UNPLANNED`). Une Conformité `not_evaluable` n'a pas de ligne dans la Matrice (lecture « Ressenti seul »), et elle est exclue de la Conformité moyenne du Bilan, qui en affiche le nombre.
 
@@ -446,6 +483,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 - **Prevents:** des chiffres de la Course visibles avant le Ressenti, sur n'importe quel écran ; un Ressenti modifié ; une tâche Feedback perdue.
 - **Rule:**
   - **Porte côté API.** Tant qu'une Course éligible n'a pas de `feeling`, **aucun endpoint** ne renvoie ses chiffres (Conformité, Tes données, laps, streams) : ils répondent `409 FEELING_REQUIRED`. Un test d'intégration couvre tous les GET concernés.
+  - **Listes et agrégats.** Un endpoint qui couvre plusieurs Courses répond normalement : la Course en attente y figure sans chiffres (`figures_hidden: true`), et les records, volumes et tendances affichés l'ignorent. Restent visibles : date, heure de départ et Séance rattachée. Les séries déjà agrégées par intervals.icu (charge, CTL, Form) s'arrêtent à la veille de la première Course en attente. Le Bilan est figé avec toutes les Courses, mais répond `409 FEELING_REQUIRED` tant que l'une d'elles attend son Ressenti. Un message de garde-fou qui s'appuie sur une Course en attente nomme la règle sans donner le chiffre. Ce filtre est appliqué par les cas d'usage de lecture, jamais par `gold`. Les calculs internes (garde-fous, revues) la comptent.
   - **Ressenti.** `feeling` est indexé par l'activité, en insertion seule et idempotent (une seule ligne par activité). Il vaut pour toute Course éligible, planifiée ou non, avec ou sans Plan actif.
   - **Feedback.** `record_feeling` met en file la tâche Feedback **dans la même transaction** que l'enregistrement du Ressenti. Sans Séance ou sans Plan actif, le Feedback est global, sans les niveaux « rôle dans le Plan » et « Objectif ».
 
@@ -459,7 +497,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
     - `decision_facts` : volumes prévu et réalisé, Conformité moyenne, Séances manquées, records, répartition des Ressentis ;
     - `descriptive_facts` : évolution de la CTL.
   - **Écriture.** Il est écrit en ligne **immuable** `plan_review`, dans la transaction qui fait passer le Plan à *terminé* ou *annulé*. Cette ligne enregistre aussi `parameter_set_id` et l'horodatage des faits utilisés.
-  - **Synchro préalable.** La transition est toujours précédée d'une synchro (`advance_calendar` en tête de synchro). Pour une annulation demandée par l'utilisateur, la synchro est d'abord mise en file.
+  - **Synchro préalable.** Le passage à *terminé* a lieu dans la synchro, après l'ingestion et le rattachement (AD-6, AD-20). Pour une annulation demandée par l'utilisateur, la synchro est d'abord mise en file. Si elle échoue, l'annulation a lieu quand même, et le Bilan porte sur les faits déjà reçus.
   - **Génération du Plan suivant.** Elle lit **obligatoirement** le dernier `plan_review` et le cite dans sa raison (AD-7). Les fonctions du domaine ne lisent que `decision_facts`. Le prompt ne reçoit `descriptive_facts` qu'étiqueté comme contexte. Si le Plan est remplacé alors qu'il était encore *actif*, le Bilan est calculé à la date du jour (`as_of`).
 
 ### AD-25 — Opérations
@@ -467,12 +505,12 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 - **Binds:** NFR-1, NFR-7, NFR-8
 - **Prevents:** un accès à la prod coupé sans prévenir ; un lake qui grossit sans limite ; une sauvegarde incohérente ; une migration impossible à annuler.
 - **Rule:**
-  - **Tailscale.** La clé du nœud VPS est **sans expiration** (tag de serveur), et l'état de `tailscaled` est persistant.
-  - **Sauvegarde.** Elle se fait chaque nuit **sous le verrou `lake`**, ce qui garantit un lot cohérent (base `app`, base `lake` et Parquet). Elle est chiffrée (AD-17) et conservée 30 jours. Un échec est visible dans `sync_status`. La version de restic est épinglée dans l'image.
-  - **Maintenance DuckLake.** Chaque semaine, sous le verrou `lake`, on compacte et on expire les instantanés.
+  - **Tailscale.** La clé du nœud VPS est **sans expiration** (tag de serveur), et l'état de `tailscaled` est persistant. Le client est en mise à jour automatique.
+  - **Sauvegarde.** Elle se fait chaque nuit **sous le verrou `lake`**, ce qui garantit un lot cohérent (base `app`, base `lake` et Parquet). Elle est chiffrée (AD-17) et conservée 30 jours. Un échec est visible dans le volet sauvegarde de `sync_status`. La version de restic est épinglée dans l'image.
+  - **Maintenance DuckLake.** Chaque semaine, sous le verrou `lake`, dans cet ordre : vider les données en attente dans le catalogue (`ducklake_flush_inlined_data`), compacter, expirer les instantanés, puis supprimer les fichiers qui ne sont plus référencés (`ducklake_cleanup_old_files`).
   - **Rétention.** `bronze` est conservé sans limite. Les tâches terminées et les logs sont gardés 90 jours, et `llm_call` sans limite.
   - **Migrations.** Alembic, uniquement vers l'avant. Un `pg_dump` précède chaque déploiement.
-  - **Images.** Elles sont construites pour **arm64** et publiées sur GHCR. Les extensions DuckDB sont installées au moment de la construction.
+  - **Images.** Elles sont construites pour **arm64 et amd64**, pour ne pas dépendre de la disponibilité des VPS ARM, et publiées sur GHCR. Les extensions DuckDB sont installées au moment de la construction.
 
 ### AD-26 — Hiérarchie des données imposée par le code
 
@@ -483,7 +521,7 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
   - **Un usage par modèle.** Chaque modèle `gold` d'interface porte `config.meta.usage` : `decision` ou `descriptive`. La CI refuse un modèle qui mélange les deux (par exemple `gold_run_streams` pour la décision, et la température dans un modèle `descriptive` distinct). Sont `descriptive` : charge, CTL, Form, température.
   - **Sorties du domaine typées.** Les résultats du domaine portent aussi un usage. Sont `descriptive` en v1 : la dérive cardiaque, le découplage allure / FC et la FC à allure comparable. Ils peuvent être affichés, y compris dans « Tes données », mais n'alimentent jamais un verdict, la Matrice, le Seuil de surmenage, un garde-fou ou un choix de Plan.
   - **Consommateurs.**
-    - Fonctions de décision du domaine (garde-fous, Méthode, Conformité, Matrice, surmenage, Seuil d'allure, Mode Reprise, chrono) : faits `decision` seulement.
+    - Fonctions de décision du domaine (garde-fous, Méthode, Conformité, Matrice, surmenage, Seuil d'allure, Mode Reprise, révision recommandée, chrono) : faits `decision` seulement.
     - Prompts LLM : faits `decision`, plus les faits `descriptive` étiquetés comme contexte (AD-7).
     - Affichage et Bilan : tout.
 
@@ -493,20 +531,21 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 ### AD-27 — Seuil d'allure possédé par l'app
 
 - **Binds:** FR-2, FR-3, FR-9, FR-13, FR-19, FR-23, FR-24
-- **Prevents:** deux vérités sur la même allure (app et intervals.icu) ; une boucle app → intervals.icu → `gold` → app ; un seuil réestimé à deux endroits ; des cibles qui changent en silence ; une proposition répétée chaque nuit ; un facteur de désentraînement effacé par les efforts d'avant l'arrêt.
+- **Prevents:** deux vérités sur la même allure (app et intervals.icu) ; une boucle app → intervals.icu → `gold` → app ; un seuil réestimé à deux endroits ; des cibles qui changent en silence ; une proposition répétée chaque nuit ; un facteur de désentraînement effacé par les efforts d'avant l'arrêt ; une correction manuelle contestée dès la synchro suivante.
 - **Rule:**
   - **Calcul.** Une fonction pure du domaine calcule la vitesse critique par régression distance / temps (`statistics.linear_regression`), à partir de la série `gold` des meilleurs efforts en GAP, sur les distances de AD-11. La correction des efforts non maximaux n'est pas appliquée.
   - **Fenêtre d'estimation.** `[max(aujourd'hui − 16 semaines, recovery_started_on du dernier Plan entré en Mode Reprise), aujourd'hui]`. Sous le nombre minimal de distances, aucune estimation n'est produite, et la raison est journalisée.
-  - **Amorçage.** Le premier seuil est estimé à l'import, affiché à la validation du Profil (FR-2), puis confirmé (origine `initial`) ou corrigé (origine `manual`) dans la même transaction. Si 16 semaines ne suffisent pas, la fenêtre d'amorçage (12 mois) est utilisée, et sinon la saisie manuelle est obligatoire. La génération d'un Plan est refusée tant qu'aucun seuil n'est confirmé.
+  - **Amorçage.** Le premier seuil est estimé par le cas d'usage `bootstrap_threshold`, quand `history_ready` devient vrai (AD-2), affiché à la validation du Profil (FR-2), puis confirmé (origine `initial`) ou corrigé (origine `manual`) dans la même transaction. Si 16 semaines ne suffisent pas, la fenêtre d'amorçage (12 mois) est utilisée, et sinon la saisie manuelle est obligatoire. La génération d'un Plan est refusée tant qu'aucun seuil n'est confirmé.
   - **Stockage.** `app.pace_threshold` contient des versions immuables : valeur (s/km), date d'estimation, `effective_from`, raison en une ligne, origine (`initial`, `manual`, `best_effort`, `periodic`, `recovery`) et statut (AD-21). Les zones d'allure et les allures Daniels se déduisent d'une version, par la table de AD-11.
   - **Seuil en vigueur.** À une date D, c'est la version *confirmée* dont `effective_from ≤ D` est le plus grand, `confirmed_at` départageant deux versions de même date. `effective_from` est la date locale de confirmation, jamais rétroactive. Une estimation refusée n'est jamais en vigueur. La Conformité d'une Séance utilise la plage stockée sur son `step` (AD-8). Le seuil en vigueur à la date de la Course ne sert qu'aux Courses non planifiées et aux zones d'analyse.
+  - **Correction manuelle.** « Corriger » crée à tout moment une version *confirmée* d'origine `manual`, sans proposition : la saisie vaut confirmation. Elle compte comme la dernière estimation, et seul un meilleur effort couru **après** elle peut déclencher une estimation avant la revue périodique. En Mode Reprise, la valeur saisie est prise telle quelle, sans facteur. Dans la même transaction, tout Plan *proposé* et toute `plan_revision` ouverte épinglent la nouvelle version en vigueur. S'ils sont en Mode Reprise, une nouvelle version `recovery` (valeur saisie × facteur) est créée et épinglée, et l'ancienne passe *rejeté*.
   - **Déclencheurs, et seulement ceux-là**, dans `post_sync_reviews` (AD-6) :
     - une Course améliore un meilleur effort de la fenêtre ;
-    - la dernière estimation, **quel que soit son statut**, est plus ancienne que la période de revue. Ce déclencheur est suspendu en Mode Reprise. La sortie du Mode Reprise déclenche une seule estimation.
+    - la dernière estimation, **quel que soit son statut**, est plus ancienne que la période de revue. Ce déclencheur est suspendu en Mode Reprise, et tant qu'une version `recovery` est épinglée sur un Plan *proposé* ou une `plan_revision` ouverte. La sortie du Mode Reprise déclenche une seule estimation.
 
     Si l'écart avec le seuil en vigueur est sous le minimum paramétré, aucune proposition n'est créée.
   - **Proposition.** Elle est de `scope = athlete`, sans expiration journalière (AD-4). La confirmer sans Plan *actif* confirme le seuil sans rien résoudre à nouveau.
-  - **Effet d'une confirmation.** Les Séances du Plan *actif* dont la date est **strictement postérieure à aujourd'hui** (`Clock`) sont résolues à nouveau, pour leurs seules références d'allure, et repassent par l'outbox sous le verrou du Plan (AD-4). Un Plan *proposé* est résolu à nouveau avant son prochain affichage.
+  - **Effet d'une confirmation ou d'une correction.** Les Séances du Plan *actif* dont la date est **strictement postérieure à aujourd'hui** (`Clock`) sont résolues à nouveau, pour leurs seules références d'allure, et repassent par l'outbox sous le verrou du Plan (AD-4). Un Plan *proposé* ou une `plan_revision` est résolu à nouveau avant son prochain affichage.
   - **intervals.icu.** Le seuil et les zones d'allure d'intervals.icu ne sont jamais lus et jamais écrits (Q10, option A). Seules les zones FC en viennent.
 
 ### AD-28 — Mode Reprise stocké sur le Plan
@@ -514,15 +553,13 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 - **Binds:** FR-5, FR-17, FR-23, FR-24
 - **Prevents:** des garde-fous qui recalculent chacun la date de reprise ; un plafond par sortie ouvert par une Course d'avant l'arrêt ; un facteur de désentraînement appliqué au volume ; un Plan de reprise construit avec les allures d'avant l'arrêt ; une sortie du mode le lendemain de la reprise.
 - **Rule:**
-  - **Entrée.** Le domaine constate au moins 14 jours sans Course (paramètre) à trois moments, et seulement ceux-là :
-    - à la génération d'un Plan ;
-    - au « Reprendre » (`plan_revision`) ;
-    - dans `post_sync_reviews`, pour un Plan *actif* : il crée alors une `proposal` de type `plan_revision` (reprise), présentée en relecture.
-  - **Repères figés** sur le Plan, à l'entrée : `recovery_mode`, `recovery_started_on`, `last_run_before_break_on`, et pour la dernière semaine normale (dernière semaine ISO complète, non allégée et hors affûtage, avant l'arrêt) `last_normal_week_start`, `last_normal_week_volume_m` et `last_normal_week_longest_m`. Les garde-fous lisent ces repères et ne les recalculent jamais (AD-12).
+  - **Entrée.** Une seule fonction du domaine, `recent_break(as_of)`, constate l'arrêt, pour la génération comme pour `acceptance_check`. Un arrêt d'au moins 14 jours (paramètre) est constaté s'il est en cours, ou si la première Course qui l'a suivi date de moins de 14 jours et qu'aucun Mode Reprise n'a été accepté depuis. Ce constat est fait à la génération d'un Plan ou d'une `plan_revision`, et seulement là. Pour un Plan *actif*, 14 jours sans Course dans `post_sync_reviews` n'ouvrent qu'une recommandation (AD-30) : elle ne fait entrer dans aucun mode et n'appelle jamais le LLM.
+  - **Plan déjà en Mode Reprise.** Une révision conserve le mode et ses repères jusqu'à leur sortie normale. Seul un nouvel arrêt d'au moins 14 jours les remplace.
+  - **Repères figés.** Pour un Plan *proposé*, ils sont écrits sur le Plan à la génération. Pour une `plan_revision`, ils sont figés dans son `payload` et copiés sur le Plan à l'acceptation. `recovery_started_on` est la date de la première Course qui suit l'arrêt, ou à défaut celle de la première Séance générée. Les repères sont : `recovery_mode`, `recovery_started_on`, `last_run_before_break_on`, et pour la dernière semaine normale (dernière semaine ISO complète, non allégée et hors affûtage, avant l'arrêt) `last_normal_week_start`, `last_normal_week_volume_m` et `last_normal_week_longest_m`. Les garde-fous lisent ces repères et ne les recalculent jamais (AD-12).
   - **Première semaine.** C'est la première semaine ISO complète commençant le jour même ou après `recovery_started_on`. Les jours qui précèdent ce lundi suivent le même plafond, au prorata.
   - **Plafond par sortie.** Le calendrier unifié est tronqué à `recovery_started_on` : il compte le réalisé depuis la reprise et le prévu à venir. Quand il est vide, c'est la règle de la première Séance qui borne.
   - **Allures.** Le facteur de désentraînement, pris dans la table de AD-11 selon la durée de l'arrêt, s'applique au seuil en vigueur (CS × facteur). Il crée une version `recovery` du Seuil d'allure, *estimée* et épinglée sur le Plan *proposé* ou sur la `plan_revision`, qui sert à résoudre ses cibles (AD-8). Elle est confirmée par l'acceptation. Le facteur ne touche jamais le volume ni le plafond par sortie.
-  - **Sortie.** `advance_calendar` sort du mode au premier jour local D tel que `D − 30 jours > last_run_before_break_on` **et** `D ≥ recovery_started_on + 14 jours` (paramètre). Le Seuil d'allure est alors réestimé une fois, sur la fenêtre de AD-27.
+  - **Sortie.** `post_sync_reviews`, et lui seul, sort du mode, avec la version de paramètres épinglée par le Plan, au premier jour local D tel que `D − 30 jours > last_run_before_break_on` **et** `D ≥ recovery_started_on + 14 jours` (paramètre). Le Seuil d'allure est alors réestimé une fois, dans la même exécution, sur la fenêtre de AD-27.
 
 ### AD-29 — Détecteur de surmenage unique et calibrage par rejeu
 
@@ -533,25 +570,41 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
     - `objective_signals(series, params)` : FC au repos et durée de sommeil (faits `decision`), Lignes de base sur au moins 28 jours, écart de la moyenne sur 7 jours exprimé en multiple de la variabilité propre. Un signal sans Ligne de base suffisante est ignoré et signalé ;
     - `overload_decision(feelings, objective_signals, params)` : 3 🥵 d'affilée, Courses non planifiées comprises, et au moins un signal objectif. La proposition est plus ferme si les deux signaux concordent.
   - **Déclencheur unique.** Le cas d'usage `evaluate_overload`, idempotent, tourne après `record_feeling` et dans `post_sync_reviews`.
-  - **Épisode.** `overload_episode` (`app`) a la clé `(athlete_id, date de déclenchement)`. Il y a au plus un épisode ouvert. Un épisode ouvert, ou un Ajustement de surmenage de moins de 7 jours, empêche toute nouvelle proposition. Un nouvel épisode n'est possible qu'avec un nouveau fait (un nouveau 🥵, ou un signal qui s'aggrave).
+  - **Épisode.** `overload_episode` (`app`) a la clé `(athlete_id, date de déclenchement)`. Il y a au plus un épisode ouvert. Un épisode ouvert, ou un Ajustement de surmenage de moins de 7 jours, empêche toute nouvelle proposition. L'épisode se ferme quand sa proposition est confirmée, refusée ou caduque ; elle devient caduque quand `overload_decision` redevient faux. En observation seule, l'épisode se ferme à ce même moment. Un nouvel épisode n'est possible qu'avec un fait nouveau par rapport au dernier épisode (un nouveau 🥵, ou un signal qui s'aggrave).
   - **Observation seule.** Avec `overload_observation_only` (défaut `true`), l'épisode est enregistré et affiché, sans `proposal`.
   - **Calibrage.**
     - `tools/calibrate` est un point d'entrée (AD-1). Il rejoue **uniquement** `objective_signals` sur l'historique, puisque l'historique importé n'a pas de Ressentis (AD-15). Son critère de fin porte sur cette fonction. `overload_decision` est couverte par des tests unitaires.
     - Les épisodes datés par Badr vivent dans `app.calibration_episode`, écrits par un cas d'usage, et sont sauvegardés avec le reste (AD-17). Ils ne vont jamais dans le dépôt.
     - L'outil lit les faits par le port `Facts` (famille `decision`) et crée une version de `parameter_set` par un cas d'usage. Il tourne sur le VPS (`docker compose run`, sous le verrou `lake`).
 
+### AD-30 — Révision recommandée : une fois par épisode, jamais d'office
+
+- **Binds:** FR-5, FR-13, FR-18, FR-19, FR-24, NFR-4
+- **Prevents:** une fenêtre rouverte à chaque synchro après avoir été fermée ; un appel LLM pour une révision que personne n'a demandée ; deux epics qui jugent différemment que les Séances ne suivent plus le Plan ; une recommandation qui modifie le Plan.
+- **Rule:**
+  - **Signaux.** Une seule fonction pure du domaine, `revision_signals`, les évalue pour un Plan *actif*, avec la version courante de `parameter_set`, enregistrée sur l'épisode. Un seul suffit :
+    - `NO_RUN` : au moins 14 jours sans Course ;
+    - `MISSED` : au moins la moitié des Séances prévues sur les 14 derniers jours révolus sont *manquées*. Les *annulées* ne comptent pas, et il faut au moins 3 Séances prévues ;
+    - `OFF_TARGET` : les 3 dernières Conformités `evaluated` du Plan sont *non respectées*.
+
+    Les signaux se comptent à partir de l'activation du Plan ou de sa dernière révision acceptée, jamais avant.
+  - **Épisode.** `evaluate_revision_need`, idempotent, est le seul déclencheur ; il tourne dans `post_sync_reviews`. Il ouvre un `revision_episode` quand un signal devient vrai et qu'aucun épisode n'est en cours, et le termine quand **tous** les signaux sont faux ou qu'une révision est acceptée. Un signal de plus pendant un épisode n'en ouvre pas un autre. Il y a au plus un épisode en cours par Plan.
+  - **Réponse unique.** La recommandation reste affichable tant que l'épisode est en cours et sans réponse. « Revoir le plan » lance la génération (AD-21) et enregistre la réponse `accepted` sur l'épisode en cours, d'où que vienne la demande. Si la génération échoue, cette réponse est effacée. La recommandation n'est jamais renvoyée tant qu'une génération de révision est en cours ou qu'une `plan_revision` est ouverte. Refuser la révision vaut réponse définitive pour l'épisode. **Fermer vaut réponse définitive** : plus rien n'est demandé pour cet épisode. Quitter l'app sans répondre n'est pas une réponse.
+  - **À la demande.** « Revoir le plan » reste disponible sur tout Plan *actif*, avec ou sans épisode, par le même cas d'usage `request_plan_revision`. « Reprendre » l'utilise aussi.
+  - **Sans effet propre.** La recommandation ne modifie ni le Plan ni les Séances, et n'est pas une `proposal`.
+
 ## Consistency Conventions
 
 | Concern | Convention |
 | --- | --- |
 | Langue | Code, schémas et API en **anglais**. Interface en français, au tutoiement (EXPERIENCE.md). Les messages des garde-fous et les gabarits de raisons sont produits par le backend (AD-7, AD-12). Aucun message ne pose de diagnostic médical. |
-| Glossaire → code (fixe) | Profil coureur `runner_profile` · Objectif `goal` · Épreuve `race_event` · Méthode `method` · Plan `plan` · Séance `workout` · Bloc `step` · Course `run` · Ressenti `feeling` · Conformité `compliance` · Feedback `feedback` · Matrice `state_matrix` · Seuil de surmenage `overload_threshold` · Imprévu `disruption` · Ajustement `adjustment` · Consigne `instruction` · Publication `publication` · Bilan de fin de Plan `plan_review` · Mes notes `workout_note` · Seuil d'allure `pace_threshold` · Mode Reprise `recovery_mode` · Ligne de base `baseline` |
+| Glossaire → code (fixe) | Profil coureur `runner_profile` · Objectif `goal` · Épreuve `race_event` · Méthode `method` · Plan `plan` · Séance `workout` · Bloc `step` · Course `run` · Ressenti `feeling` · Conformité `compliance` · Feedback `feedback` · Matrice `state_matrix` · Seuil de surmenage `overload_threshold` · Imprévu `disruption` · Ajustement `adjustment` · Consigne `instruction` · Publication `publication` · Bilan de fin de Plan `plan_review` · Mes notes `run_note` · Seuil d'allure `pace_threshold` · Mode Reprise `recovery_mode` · Ligne de base `baseline` · Révision recommandée `revision_episode` · Proposition `proposal` |
 | Identifiants | UUID v7 générés par le backend. Les identifiants intervals.icu sont des références externes (`icu_*_id`), jamais des clés primaires. |
 | Unités stockées | Entiers SI : m, s, s/km, bpm. Une cible est une plage `{low, high}`. La mise en forme se fait uniquement dans le front. |
 | Argent | Coût IA en micro-USD (entier), affiché en € avec le taux de `parameter_set`. |
 | Dates | `DATE` locale pour une Séance, `timestamptz` UTC ailleurs, ISO 8601 dans l'API (AD-14). |
 | Semaines | Semaine ISO, du lundi au dimanche, dans le fuseau de l'athlète. « Semaine N du Plan » désigne la N-ième semaine ISO touchée par le Plan. |
-| Erreurs | RFC 9457, avec un `code` stable en SCREAMING_SNAKE_CASE (`GUARDRAIL_VIOLATION`, `FEELING_REQUIRED`, `PROPOSAL_STALE`). |
+| Erreurs | RFC 9457, avec un `code` stable en SCREAMING_SNAKE_CASE (`GUARDRAIL_VIOLATION`, `FEELING_REQUIRED`, `PROPOSAL_STALE`, `PROPOSAL_EXPIRED`, `PLAN_STALE`). |
 | Opérations longues | `202` + `job_id`, puis `GET /jobs/:job_id` (AD-6). |
 | Schémas de base | Alembic pour `app`, dbt pour `bronze`, `silver` et `gold`. Aucun des deux ne touche les tables de l'autre. |
 | Nommage dbt | `bronze_<source>__<entité>`, `silver_<entité>`, `gold_<entité>`. Seuls les modèles `gold` dont `config.meta.interface` vaut `true` sont lus par l'app, et chacun porte un seul `config.meta.usage` (AD-26). Profil dbt : `threads: 1`. |
@@ -561,41 +614,41 @@ La `method` est une liste fermée définie dans le code ; le Plan la référence
 
 ## Stack
 
-Versions vérifiées sur les registres le 25/11/2026. Ce sont des versions minimales : le lockfile fait foi.
+Versions vérifiées sur les registres le 13/12/2026. Ce sont des versions minimales : le lockfile fait foi.
 
 | Name | Version |
 | --- | --- |
-| Python | 3.14.10 |
-| FastAPI | 0.165.0 |
-| uvicorn | 0.54.0 |
+| Python | 3.14.11 |
+| FastAPI | 0.168.0 |
+| uvicorn | 0.56.0 |
 | pydantic | 2.14.4 |
-| pydantic-settings | 2.16.3 |
-| SQLAlchemy | 2.1.9 |
+| pydantic-settings | 2.16.4 |
+| SQLAlchemy | 2.1.10 |
 | Alembic | 1.20.1 |
-| psycopg | 3.3.9 |
+| psycopg | 3.3.10 |
 | Procrastinate | 3.12.0 |
-| anthropic (SDK Python) | 2.14.0 |
+| anthropic (SDK Python) | 2.20.0 |
 | Modèle LLM par défaut | claude-opus-5-5 |
 | PostgreSQL | 18.7 |
 | DuckDB (extension ducklake) | 1.5.6 |
 | DuckLake (format) | 1.0 |
-| dbt-core | 1.12.7 |
+| dbt-core | 1.12.8 |
 | dbt-duckdb | 1.11.1 |
-| Node.js (LTS) | 26.13.1 |
-| pnpm | 12.23.0 |
+| Node.js (LTS) | 26.15.0 |
+| pnpm | 12.29.0 |
 | TypeScript | 5.9.3 |
 | React | 19.3.1 |
-| Vite | 8.3.8 |
-| @vitejs/plugin-react | 6.3.0 |
+| Vite | 8.4.2 |
+| @vitejs/plugin-react | 6.3.1 |
 | vite-plugin-pwa | 2.0.0 |
 | openapi-typescript | 7.13.0 |
 | pytest | 9.2.0 |
 | Vitest | 5.1.2 |
-| Playwright | 1.65.1 |
+| Playwright | 1.66.0 |
 | Caddy | 2.11.9 |
-| restic | épinglée dans l'image au premier build |
-| Tailscale | offre Personal (Serve) |
-| Hébergement prod | VPS ARM 2 vCPU / 4 Go (type Hetzner CAX11) |
+| restic | 0.20.0 |
+| Tailscale | client ≥ 1.104.4, offre Personal (Serve) |
+| Hébergement prod | VPS ARM 2 vCPU / 4 Go (type Hetzner CAX11, ou équivalent ARM si indisponible) |
 
 ## Structural Seed
 
@@ -642,10 +695,10 @@ sequenceDiagram
   participant I as worker interactive
   F->>A: POST /sync
   A-->>F: 202 job_id (idempotent)
-  L->>L: advance_calendar
   L->>L: ingestion incrémentale puis dbt build
   L->>L: attach_run puis Conformité
-  L->>L: post_sync_reviews (seuil, Mode Reprise, surmenage)
+  L->>L: advance_calendar
+  L->>L: post_sync_reviews (seuil, Mode Reprise, surmenage, révision)
   L->>L: publications (outbox)
   F->>A: GET /pending-actions
   A-->>F: Ressenti requis
@@ -661,7 +714,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
   DEV["dev : Mac, Docker Compose, Tailscale Serve vers iPhone"]
-  GH["GitHub Actions : CI + images arm64 vers GHCR"]
+  GH["GitHub Actions : CI + images arm64 et amd64 vers GHCR"]
   PROD["prod : VPS, pg_dump, compose pull/up, alembic upgrade"]
   ICUT["compte intervals.icu de test"]
   ICUP["compte intervals.icu réel"]
@@ -691,6 +744,7 @@ erDiagram
   PLAN ||--o{ WORKOUT : contient
   WORKOUT ||--o{ STEP : compose
   PLAN ||--o{ INSTRUCTION : recoit
+  PLAN ||--o{ REVISION_EPISODE : signale
   PLAN ||--o{ DISRUPTION : subit
   PLAN ||--o{ ADJUSTMENT : subit
   PLAN ||--o{ USER_MODIFICATION : subit
@@ -701,14 +755,15 @@ erDiagram
   RUN_ATTACHMENT ||--o| FEELING : porte
   RUN_ATTACHMENT ||--o| COMPLIANCE : porte
   RUN_ATTACHMENT ||--o| FEEDBACK : porte
-  WORKOUT ||--o{ WORKOUT_NOTE : annote
+  RUN_ATTACHMENT ||--o| RUN_NOTE : annote
   WORKOUT ||--o{ PUBLICATION_OUTBOX : emet
   STEP }o--|| RESOLVED_SETTINGS_SNAPSHOT : resout
   RESOLVED_SETTINGS_SNAPSHOT }o--|| PACE_THRESHOLD : cite
   ATHLETE ||--o{ LLM_CALL : coute
+  ATHLETE ||--o{ HISTORY_IMPORT : importe
 ```
 
-`RUN_ATTACHMENT` existe pour toute Course éligible, planifiée ou non (AD-22) : le Ressenti et le Feedback sont donc portés par l'activité.
+`RUN_ATTACHMENT` existe pour toute Course éligible, planifiée ou non (AD-22) : le Ressenti, le Feedback et les notes sont donc portés par l'activité.
 
 ### Arborescence de départ
 
@@ -737,17 +792,18 @@ running/
 | FR-2, FR-3 Profil coureur | `app.runner_profile` + séries `gold` ; amorçage du seuil | AD-2, AD-3, AD-16, AD-26, AD-27 |
 | FR-23 Seuil d'allure | `domain` → `app.pace_threshold` → `proposal` | AD-4, AD-8, AD-21, AD-27 |
 | FR-4 Objectif, chrono irréaliste | `domain` (VDOT) + `POST /goals:check` | AD-10, AD-11, AD-13 |
-| FR-5, FR-6 Génération et relecture | `domain` (Méthode) → file `interactive` → `Llm` → validateur → constructeur de Blocs | AD-7, AD-8, AD-9, AD-12, AD-21, AD-24 |
-| FR-24 Mode Reprise | `domain` → repères figés sur `plan` ; `plan_revision` | AD-12, AD-21, AD-27, AD-28 |
+| FR-5, FR-6 Génération et relecture | `domain` (Méthode) → file `interactive` → `Llm` → validateur → constructeur de Blocs | AD-7, AD-8, AD-9, AD-12, AD-21, AD-24, AD-28, AD-30 |
+| FR-24 Mode Reprise | `domain` → repères figés sur `plan` ; `plan_revision` | AD-12, AD-21, AD-27, AD-28, AD-30 |
 | FR-7 Cycle de vie du Plan | machines à états du `domain` | AD-4, AD-5, AD-20, AD-21 |
 | FR-8 Bilan de fin de Plan | `domain` → `app.plan_review` | AD-3, AD-24, AD-26 |
 | FR-9, FR-10 Publication et synchro | `publication_outbox` → file `lake` → intervals.icu ; `sync_status` | AD-5, AD-8, AD-9, AD-18 |
-| FR-11, FR-12 Détection et Ressenti | `attach_run`, `record_feeling`, `GET /pending-actions` | AD-14, AD-15, AD-22, AD-23 |
+| FR-11, FR-12 Détection et Ressenti | `attach_run`, `record_feeling`, `GET /pending-actions` | AD-14, AD-15, AD-18, AD-21, AD-22, AD-23 |
 | FR-13, FR-14, FR-15 Conformité, Feedback, Matrice | `domain` + `Llm` → `compliance`, `feedback` | AD-3, AD-7, AD-8, AD-21, AD-22, AD-26 |
 | FR-16 Seuil de surmenage | `evaluate_overload` → `overload_episode` ; `tools/calibrate` | AD-3, AD-11, AD-12, AD-19, AD-29 |
-| FR-17, FR-18, FR-19 Imprévus, Séances manquées, Ajustements | `domain` (arbre de décision, états) ; `confirm_proposal` | AD-4, AD-5, AD-12, AD-20, AD-21 |
+| FR-17, FR-18, FR-19 Imprévus, Séances manquées, Ajustements | `domain` (arbre de décision, états) ; `confirm_proposal` ; `evaluate_revision_need` | AD-4, AD-5, AD-12, AD-20, AD-21, AD-30 |
 | FR-22 Modifications | cas d'usage + garde-fous (`dry_run`) | AD-4, AD-9, AD-11, AD-12 |
 | FR-20, FR-21 Accueil, détail | `frontend` + `display_state` ; sensations attendues | AD-9, AD-18 |
+| NFR-3, NFR-5 Calculs déterministes, raison en une ligne | `domain`, gabarits de raisons, validateur LLM | AD-3, AD-7, AD-12 |
 | NFR-4 Coût IA | `llm_call` → Profil › coût IA | AD-7, AD-11 |
 | NFR-1, NFR-2, NFR-7 Plateforme, confidentialité, dépendances | déploiement, adaptateurs | AD-1, AD-15, AD-17, AD-25 |
 | NFR-6 Porte ouverte au partage | modèle de données | AD-16 |
@@ -757,12 +813,13 @@ running/
 
 ## Open Questions
 
-- **OQ-1 — Publication intervals.icu avec une clé API (spike d'une demi-journée, première story de l'epic Publication).** Le spike vérifie sur le compte de test que `events/bulk?upsert=true` et la suppression par `external_id` fonctionnent avec une clé API. Selon la documentation, ces deux opérations sont réservées aux événements créés par la même application OAuth. Si elles échouent, deux replis possibles :
+- **OQ-1 — Publication intervals.icu avec une clé API (spike d'une demi-journée, première story de l'epic Publication).** Le spike vérifie sur le compte de test que `events/bulk?upsert=true` et la suppression par `external_id` fonctionnent avec une clé API. Selon la documentation, ces deux opérations sont réservées aux événements créés par la même application OAuth. Si elles échouent, trois replis possibles :
+  - `upsertOnUid`, avec l'UUID de la Séance comme `uid`, en gardant l'`id` renvoyé pour supprimer (condition OAuth non documentée, à tester en premier) ;
   - une application OAuth personnelle ;
   - stocker `icu_event_id` et cibler les mises à jour et suppressions par cet identifiant.
 
   AD-5 sera ajusté en conséquence.
-- **OQ-2 — DuckLake et dbt-duckdb sur DuckDB 1.5.6 (spike d'une demi-journée, première story de l'epic Données).** Le spike tourne sur arm64 et Python 3.14. Il couvre : un attach `ducklake:postgres:`, l'installation des extensions au build de l'image, un `dbt build` avec `threads: 1`, et le chemin physique d'un modèle table après deux builds (bug `__dbt_tmp`, dbt-duckdb #617, corrigé sur `main` mais pas encore publié). Repli : catalogue DuckLake en SQLite, ou montée en DuckDB 2.0.x avec un `pg_dump lake` préalable.
+- **OQ-2 — DuckLake et dbt-duckdb sur DuckDB 1.5.6 (spike d'une demi-journée, première story de l'epic Données).** Le spike tourne sur arm64 et Python 3.14. Il couvre : un attach `ducklake:postgres:`, l'installation des extensions au build de l'image, un `dbt build` avec `threads: 1`, et le chemin physique d'un modèle table après deux builds (bug `__dbt_tmp`, dbt-duckdb #617, corrigé sur `main` mais pas encore publié). L'attach se déclare avec le préfixe `ducklake:` ou `is_ducklake: true`, sinon la deuxième exécution d'un modèle table échoue. Le spike mesure aussi la durée de démarrage de `dbt build`, ajoutée à chaque synchro et à chaque lot d'import. Repli : catalogue DuckLake en SQLite, ou montée en DuckDB 2.0.x avec un `pg_dump lake` préalable.
 - **OQ-4 — Comportements d'intervals.icu (PRD Q4), à faire avec OQ-1 sur le compte de test.** Le spike vérifie :
   - la GAP par lap et par stream, et la valeur de `gap_model`. La GAP est la source unique (AD-3) ; si elle manque, l'activité est jugée en allure brute ;
   - la température météo moyenne de l'activité. Si elle est absente, elle n'est pas affichée, et l'app le dit ;
@@ -770,6 +827,7 @@ running/
   - l'arrivée sur la montre, via HealthFit, d'une Séance à cibles d'allure **absolues**, avec un `threshold_pace` renseigné, vide ou périmé. Si les cibles se perdent, on rouvre l'écriture du seuil **par l'outbox** (AD-5), jamais par une manipulation manuelle.
 - **OQ-5 — Contenu du FIT HealthFit (PRD Q9), test d'une soirée avant l'epic Feedback.** On vérifie la fréquence de la FC, les laps et l'altitude. Si les laps ne suivent pas les Blocs, ou si la FC est trop peu échantillonnée, la Conformité est `not_evaluable` (AD-22) et le Feedback est global.
 - **OQ-6 — Durée de sommeil (PRD Q11), avant l'epic Surmenage.** On vérifie qu'elle arrive dans le wellness d'intervals.icu (`sleepSecs`) via HealthFit. Sinon, le signal sommeil de AD-29 reste ignoré et signalé.
+- **OQ-7 — Générateur du client TypeScript, première story de l'epic Front.** `openapi-typescript` est en maintenance depuis le 29/11/2026 et ne prend pas en charge TypeScript 7. Un court essai compare `orval` et `@hey-api/openapi-ts`. À défaut d'un candidat convaincant, on garde 7.13.0 et TypeScript 5.9.3 en v1. La règle de AD-18 (client généré, sans diff) ne change pas.
 
 ## Deferred
 
@@ -777,7 +835,7 @@ running/
 - **Contraintes de blessure structurées** vérifiées par le code : prévues pour la v1.1. Leur place est réservée (AD-12).
 - **Correction de prédiction du chrono** propre à une distance (Vickers & Vertosick pour le marathon) ou par le kilométrage : si elle est ajoutée, ce sera sous forme de paramètre (AD-10).
 - **DuckDB 2.0.x LTS / DuckLake 1.1** : à faire avant mars 2027, quand dbt-duckdb aura déclaré sa compatibilité. Migration irréversible, à précéder d'un `pg_dump lake`.
-- **TypeScript 7** : quand openapi-typescript le prendra en charge.
+- **TypeScript 7** : quand le générateur de client retenu par OQ-7 le prendra en charge.
 - **Passage au cloud** : Postgres managé et Parquet sur S3/GCS ou MotherDuck. C'est un changement de configuration.
 - **Valeurs par défaut des tables du Seuil d'allure** (pourcentages des zones d'allure et des allures Daniels, classement des références) et des facteurs de désentraînement : ce sont des paramètres (AD-11), dont les valeurs seront fixées dans les stories du constructeur de Blocs et du Mode Reprise.
 - **Écriture du Seuil d'allure dans intervals.icu** : exclue en v1 (Q10, option A). Elle ne sera rouverte que si OQ-4 le rend nécessaire, et alors par l'outbox.

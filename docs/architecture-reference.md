@@ -2,10 +2,10 @@
 
 Ce document explique **pourquoi** l'architecture de l'application est ce qu'elle est, et sert de support pour apprendre les technologies qu'elle utilise. Il complète deux documents sans les remplacer :
 
-- [le spine d'architecture](../_bmad-output/planning-artifacts/architecture/architecture-running-2026-11-22/ARCHITECTURE-SPINE.md) : le contrat que le code doit respecter (règles AD-1 à AD-29). Il dit **quoi**, sans justifier ;
+- [le spine d'architecture](../_bmad-output/planning-artifacts/architecture/architecture-running-2026-11-22/ARCHITECTURE-SPINE.md) : le contrat que le code doit respecter (règles AD-1 à AD-30). Il dit **quoi**, sans justifier ;
 - [le memlog](../_bmad-output/planning-artifacts/architecture/architecture-running-2026-11-22/.memlog.md) : le journal brut de chaque décision, dans l'ordre où elle a été prise.
 
-En cas de désaccord, le spine fait foi. Ce document date du 25/11/2026 ; si le spine change, mets à jour la section concernée.
+En cas de désaccord, le spine fait foi. Ce document date du 13/12/2026 ; si le spine change, mets à jour la section concernée.
 
 ## Sommaire
 
@@ -62,6 +62,7 @@ Chaque décision indique l'AD du spine qui la porte.
 - Base Postgres `app` pour l'état de l'app.
 - Lakehouse **DuckLake** pour les faits : catalogue dans une base Postgres `lake`, données en fichiers Parquet, DuckDB comme moteur de calcul piloté par dbt.
 - L'app lit le lake en lecture seule, et dbt lit l'app en lecture seule. Des rôles Postgres distincts l'imposent.
+- L'historique est importé du plus récent au plus ancien, par lots. Tu peux continuer dès que 12 mois sont là, et une synchro passe entre deux lots.
 
 **Pourquoi.**
 - Tu voulais un vrai pipeline ELT en architecture medallion, et apprendre DuckDB, dbt et la modern data stack. C'est un critère légitime, tant qu'il n'ajoute pas de complexité *seulement* pour apprendre (principe 2 du PRD).
@@ -107,6 +108,7 @@ Chaque décision indique l'AD du spine qui la porte.
 **Ce qui a été décidé.**
 - L'app calcule elle-même ta vitesse critique, sur tes meilleurs efforts en GAP des 16 dernières semaines.
 - Elle la versionne, et chaque changement devient un Ajustement que tu confirmes. Le seuil en vigueur est **le dernier seuil confirmé**.
+- Tu peux le corriger à tout moment. Ta valeur compte comme la dernière estimation, et l'app peut encore te proposer mieux après un nouveau meilleur effort.
 - Elle ne lit **ni n'écrit** le seuil d'intervals.icu (Q10, option A).
 
 **Pourquoi.**
@@ -136,8 +138,8 @@ Chaque décision indique l'AD du spine qui la porte.
 ### 2.9 Deux files de tâches dans Postgres (AD-6)
 
 **Ce qui a été décidé.** **Procrastinate**, une file de tâches stockée dans Postgres, avec deux files :
-- **`lake`** (une tâche à la fois) : synchro, ingestion, dbt, publications ;
-- **`interactive`** : Feedback, génération de Plan, demande à l'IA.
+- **`lake`** (une tâche à la fois) : synchro, ingestion, dbt, lots d'import ;
+- **`interactive`** : Feedback, génération de Plan, demande à l'IA, publication juste après une confirmation.
 
 **Pourquoi.**
 - DuckLake ne supporte pas bien deux écritures concurrentes.
@@ -148,15 +150,17 @@ Chaque décision indique l'AD du spine qui la porte.
 
 **Ce qui a été décidé.**
 - Un port `Clock` est la seule source de « maintenant ». Un appel à `now()` ailleurs est interdit et vérifié en CI.
-- Toutes les transitions dues au temps (Séance manquée, Plan terminé) passent par un seul cas d'usage, `advance_calendar`.
+- Toutes les transitions dues au temps (Séance manquée, Plan terminé) passent par un seul cas d'usage, `advance_calendar`. Il tourne **après** la réception des Courses.
 
 **Pourquoi.** Une Course courue à 23 h 30 ne doit pas être rattachée au lendemain parce que le serveur est en UTC. Et les tests doivent pouvoir « avancer le temps ».
+
+**Le piège évité par la relecture.** Dans la version précédente, `advance_calendar` tournait en tête de synchro. La synchro de la nuit aurait pu marquer ton marathon *manqué* et figer le Bilan juste avant de recevoir la Course.
 
 ### 2.11 Hébergement : petit VPS derrière Tailscale (AD-17, AD-25)
 
 **Ce qui a été décidé.**
 - En dev : ton Mac.
-- En prod : un VPS ARM d'environ 6 €/mois (type Hetzner CAX11), en Docker Compose, accessible **uniquement** par Tailscale.
+- En prod : un VPS d'environ 6 €/mois (ARM de préférence, type Hetzner CAX11, signalé indisponible le 13/12 ; les images sont aussi construites pour x86), en Docker Compose, accessible **uniquement** par Tailscale.
 - Une sauvegarde chiffrée part chaque nuit (restic) vers un stockage objet.
 
 **Pourquoi.**
@@ -172,9 +176,29 @@ Chaque décision indique l'AD du spine qui la porte.
   - OQ-2 : DuckLake avec dbt ;
   - OQ-4 : GAP et cibles d'allure sur la montre ;
   - OQ-5 : contenu du FIT HealthFit ;
-  - OQ-6 : durée de sommeil.
+  - OQ-6 : durée de sommeil ;
+  - OQ-7 : générateur du client TypeScript, car `openapi-typescript` n'évolue plus.
 
 **Pourquoi.** NFR-8 : « pas d'échéance, on préfère livrer moins mais stable ».
+
+### 2.13 Revoir le Plan : recommandé une fois, jamais imposé (AD-30)
+
+**Ce qui a été décidé.**
+- Trois signaux ouvrent une recommandation : 14 jours sans Course, la moitié des Séances manquées sur 14 jours, ou 3 Séances non respectées d'affilée.
+- Les signaux d'une même période forment un **épisode**. Fermer la fenêtre vaut réponse définitive pour cet épisode.
+- Le LLM n'est appelé que si tu touches « Revoir le plan », disponible aussi à tout moment.
+
+**Pourquoi.** Tu veux être prévenu, pas relancé. Et une recommandation ignorée ne doit rien coûter.
+
+**Alternatives écartées.** Générer la révision en avance (des appels perdus) et reproposer chaque semaine (agaçant).
+
+### 2.14 Vérifier au moment d'accepter (AD-4, AD-21)
+
+**Ce qui a été décidé.**
+- Un Plan proposé ou révisé peut attendre. Il est revérifié quand tu le valides : Séance passée, garde-fou non respecté, arrêt constaté ou Plan modifié depuis donnent `PLAN_STALE`, et l'app propose de régénérer.
+- Une proposition déterministe est recalculée à la confirmation. Si l'effet a changé, tu vois la nouvelle version avant qu'elle soit appliquée.
+
+**Pourquoi.** Entre l'affichage et ton tap, le monde a pu changer. Sans cette vérification, une révision générée lundi pourrait effacer l'arrêt maladie confirmé mardi. C'est un cas classique de concurrence, appelé *check-then-act*.
 
 ---
 
@@ -259,7 +283,7 @@ Ce parcours suit l'ordre de livraison : un squelette vertical d'abord (PRD §9.1
 | 6 | Postgres, Alembic, transactions, `FOR UPDATE` | base `app`, verrou du Plan (AD-4) |
 | 7 | Files de tâches (Procrastinate), idempotence | synchro sur la file `lake` (AD-6) |
 | 8 | API structurées du LLM, validation, coût | génération du squelette (AD-7, AD-9) |
-| 9 | Docker Compose, images arm64, GHCR, CI | déploiement (AD-25) |
+| 9 | Docker Compose, images multi-architecture, GHCR, CI | déploiement (AD-25) |
 | 10 | VPS, Tailscale, sauvegardes chiffrées, restauration | mise en usage (AD-19) |
 
 Plus tard, l'étape cloud consistera à passer les Parquet sur S3, ou à utiliser MotherDuck, et à essayer un orchestrateur (Dagster) : c'est l'élément « Passage au cloud » des Deferred du spine.
@@ -303,6 +327,7 @@ Les numéros AD ne changent jamais. Une règle retirée garde son numéro, qui n
 | **Parquet** | Format de fichier en colonnes, compressé, standard de la data |
 | **Port** | Interface que le domaine utilise pour parler au monde extérieur |
 | **`proposal`** | Changement proposé (Imprévu, surmenage, seuil, IA), appliqué seulement après ta confirmation (AD-4) |
+| **Épisode de révision** | Période pendant laquelle au moins un signal de révision est vrai ; une seule recommandation par épisode (AD-30) |
 | **RFC 9457** | Format standard des erreurs d'API (`application/problem+json`) |
 | **Spike** | Essai court et jetable pour lever une incertitude technique |
 | **Spine** | Le contrat d'architecture : les règles qui gardent les epics cohérentes |

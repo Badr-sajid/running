@@ -71,7 +71,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;back
 <main class="deck" id="deck">
 
 <section class="slide">
-  <div class="kicker">Revue d'architecture · 25/11/2026</div>
+  <div class="kicker">Revue d'architecture · 13/12/2026</div>
   <h1>running : un coach de course perso, construit pour qu'on puisse lui faire confiance</h1>
   <p class="muted">Une PWA sur iPhone qui génère un Plan d'entraînement, le pousse sur l'Apple Watch, puis commente chaque sortie. Un seul utilisateur, un seul dev, pas d'échéance.</p>
   <div class="foot">15 minutes · ← → pour naviguer · questions à la fin, mais interrompez-moi</div>
@@ -197,10 +197,20 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;back
   <h2>Des écritures sûres face à un tiers non maîtrisé</h2>
   <div class="grid g2">
     <div class="card"><h3>Outbox transactionnelle</h3><p>Modification et « à publier » écrits dans la même transaction. Le worker publie vers intervals.icu, et un échec affiche ⚠️ sans rien perdre.</p></div>
-    <div class="card"><h3>Verrou du Plan + version</h3><p><code>SELECT … FOR UPDATE</code> et <code>plan.version</code>. Une proposition périmée est rejetée (<code>PROPOSAL_STALE</code>).</p></div>
-    <div class="card"><h3>Machines à états normatives</h3><p>Plan, Séance, Feedback, Seuil d'allure : seules les transitions de la table existent.</p></div>
+    <div class="card"><h3>Verrou du Plan + version</h3><p><code>SELECT … FOR UPDATE</code> et <code>plan.version</code>. Une proposition périmée n'est jamais appliquée : la nouvelle version est montrée d'abord (<code>PROPOSAL_STALE</code>).</p></div>
+    <div class="card"><h3>Machines à états normatives</h3><p>Plan, Séance, Feedback, Seuil d'allure, propositions : seules les transitions de la table existent.</p></div>
     <div class="card"><h3>Deux files de tâches</h3><p><code>lake</code> (une à la fois : synchro, dbt) et <code>interactive</code> (Feedback, génération), toutes deux dans Postgres.</p></div>
   </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Décision 6</div>
+  <h2>L'app recommande, l'utilisateur décide</h2>
+  <div class="grid g2">
+    <div class="card"><h3>Une recommandation par épisode</h3><p>14 jours sans courir, la moitié des Séances manquées ou 3 Séances hors cible : l'app conseille de revoir le Plan. Fermée, elle ne revient pas pour cet épisode (AD-30).</p></div>
+    <div class="card"><h3>Vérifié au moment d'accepter</h3><p>Un Plan laissé en attente est revérifié à la validation. S'il est périmé, l'app propose de le régénérer (<code>PLAN_STALE</code>).</p></div>
+  </div>
+  <div class="q" style="margin-top:12px"><strong>Trouvé en revue :</strong> une révision générée lundi et acceptée mercredi aurait effacé l'arrêt maladie confirmé mardi.</div>
 </section>
 
 <section class="slide">
@@ -214,7 +224,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;back
       <tr><td>LLM</td><td>SDK anthropic, Claude Opus 5.5, sorties structurées</td></tr>
       <tr><td>Front</td><td>React 19, Vite 8, PWA, client OpenAPI généré</td></tr>
     </table>
-    <div class="card"><h3>Prod à ~6 €/mois</h3><p>VPS ARM en Docker Compose, accessible seulement par Tailscale (HTTPS du tailnet, aucun port ouvert). Sauvegarde nocturne chiffrée par restic. Déploiement sur tag avec CI verte.</p></div>
+    <div class="card"><h3>Prod à ~6 €/mois</h3><p>Petit VPS en Docker Compose, accessible seulement par Tailscale (HTTPS du tailnet, aucun port ouvert). Sauvegarde nocturne chiffrée par restic. Déploiement sur tag avec CI verte.</p></div>
   </div>
   <p class="foot">DuckDB 2.0 et PostgreSQL 19 sont volontairement écartés pour l'instant : trop récents (NFR-8).</p>
 </section>
@@ -229,6 +239,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;back
       <li><strong>OQ-4</strong> GAP, et cibles d'allure absolues jusqu'à la montre</li>
       <li><strong>OQ-5</strong> contenu du FIT HealthFit</li>
       <li><strong>OQ-6</strong> durée de sommeil dans le wellness</li>
+      <li><strong>OQ-7</strong> générateur du client TypeScript</li>
     </ul>
     <div>
       <div class="q">Le monolithe hexagonal est-il sur-dimensionné pour une app perso ?</div>
@@ -236,7 +247,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;back
       <div class="q">Qu'est-ce que vous auriez tranché autrement ?</div>
     </div>
   </div>
-  <p class="foot">Le contrat complet : 29 règles (AD-1 à AD-29) dans le spine d'architecture.</p>
+  <p class="foot">Le contrat complet : 30 règles (AD-1 à AD-30) dans le spine d'architecture.</p>
 </section>
 
 </main>
