@@ -225,11 +225,16 @@ NFR10 : **Hiérarchie des données.** Seules l'allure GPS, la FC en effort stabl
 - AR65 : **Epic 4 ordonné en deux temps** : d'abord les stories indispensables au lancement, puis celles de confort (graphes, tendances), livrables après.
 - AR66 : **Rejeu dans l'ordre chronologique (précise AR49)** : Badr note aussi la répétition d'un avis à l'autre.
 - AR67 : **Suivi de SM-2 pendant le premier Plan** : chaque recours à une IA externe ou à Strava est noté, puis examiné pendant la pause (AR52).
-- AR68 : **Migration DuckDB 2.0 et DuckLake 1.1** : décidée avant le lancement si dbt-duckdb est compatible ; sinon, faite plus tard, après une sauvegarde vérifiée. Elle est irréversible.
+- AR68 : **Migration DuckDB 2.0 et DuckLake 1.1** : décidée au plus tard fin février 2027, car DuckDB 1.5 n'est plus maintenu après mars 2027. Elle est faite si dbt-duckdb est compatible ; sinon, elle est reportée avec sa raison et une nouvelle date, puis réexaminée avant le lancement. Elle est irréversible et suit toujours une sauvegarde vérifiée.
 - AR69 : **Séance de test unique, republiée pour trois cas (OQ-4, epic 1)** : seuil d'allure d'intervals.icu renseigné, vide, puis périmé. Badr change ce seuil à la main, un jour sans séance prévue à la montre, puis remet sa valeur d'origine. La Séance est ensuite supprimée. Précise AR42.
 - AR70 : **Essai de génération avant tout écran (début de l'epic 3)** : un script, un profil synthétique et les vrais garde-fous mesurent le taux de réussite en 3 tentatives, la durée et le coût.
 - AR71 : **OQ-2 mesuré sur le VPS (epic 1)**, pas seulement sur le Mac, dont la durée d'une synchro.
 - AR72 : **Inventaire des Courses structurées pendant OQ-5 (epic 1)** : nombre et correspondance entre laps et Blocs. S'il en manque pour le rejeu (AR49), les séances de préparation au marathon complètent.
+
+**Décisions du contrôle de préparation (14/12, validées par Badr)**
+
+- AR73 : **Effacement de l'état d'essai livré en story 4.1 (précise AR51 et AR60)** : il est lancé sur le VPS avant le déploiement de la story 4.2, pour ne pas demander un Ressenti pour chaque Course courue depuis la validation d'essai. La story 4.16 le réutilise.
+- AR74 : **Historique synthétique sur le Mac (précise AR59)** : les essais de génération et de publication s'appuient sur des Courses synthétiques récentes, chargées en local. Rien d'autre que les Séances n'est écrit dans le compte de test.
 
 **Vérifications préalables (spikes)**
 
@@ -1116,7 +1121,7 @@ So that le pari principal du projet soit vérifié au plus tôt.
 **When** les tests tournent
 **Then** un faux LLM à réponses enregistrées remplace l'appel réel.
 
-**Given** moins de 9 générations réussies sur 10 en 3 tentatives, ou des premières tentatives de 2 min ou plus
+**Given** moins de 9 générations réussies sur 10 en 3 tentatives, des premières tentatives de 2 min ou plus, ou un coût mensuel projeté de 10 € ou plus (1 Plan mesuré, 15 Feedbacks et 5 demandes à l'IA estimés, NFR4)
 **When** le rapport est lu
 **Then** l'approche est corrigée avec moi avant la story suivante.
 
@@ -1223,6 +1228,11 @@ So that je n'aie plus rien à réexpliquer à une IA.
 **When** une génération de Plan est demandée à l'API
 **Then** elle est refusée.
 
+**Given** le Mac relié au compte de test, qui ne contient aucune Course
+**When** je charge l'historique synthétique
+**Then** des Courses datées par rapport à aujourd'hui, sans arrêt de 14 jours, entrent dans la base locale par le même traitement que les vraies, et une génération devient possible (AR74)
+**And** l'opération peut être relancée sans doublon, et aucune Course n'est écrite dans intervals.icu.
+
 ### Story 3.8: Ne pas repartir trop fort après un arrêt
 
 As a coureur,
@@ -1267,10 +1277,6 @@ So that je garde la main sur ce que je vais courir.
 **When** je le touche
 **Then** je reviens à l'Accueil, qui affiche « Plan proposé à relire ».
 
-**Given** « Abandonner ce plan »
-**When** je le touche
-**Then** le Plan proposé est supprimé sans Consigne.
-
 **Given** un nouvel Objectif alors qu'un Plan est déjà proposé
 **When** le nouveau Plan est prêt
 **Then** il remplace le précédent : un seul Plan proposé existe.
@@ -1286,6 +1292,10 @@ So that le Plan me ressemble sans que je le construise.
 **Given** un Plan proposé
 **When** je touche « Refuser »
 **Then** la sheet Consigne s'ouvre et « Régénérer » reste désactivé tant qu'elle est vide (FR6, UX-DR20).
+
+**Given** la sheet Consigne et « Abandonner ce plan »
+**When** je le touche
+**Then** le Plan proposé est supprimé sans Consigne.
 
 **Given** « moins de volume en semaine 3 »
 **When** je régénère
@@ -1572,6 +1582,15 @@ So that je n'aie rien à relier à la main.
 **Given** la même synchro lancée deux fois
 **When** elle se termine
 **Then** un seul rattachement existe.
+
+**Given** une validation d'essai sur le VPS, publication désactivée
+**When** je lance l'effacement de l'état d'essai, avant le déploiement de la story 4.2
+**Then** la validation du Profil, les seuils, Plans, rattachements et demandes de publication d'essai sont effacés, l'historique importé et les coûts conservés, et le seuil réestimé (AR73)
+**And** après une nouvelle validation d'essai, seules les Courses courues ensuite demandent un Ressenti.
+
+**Given** la publication activée
+**When** je lance cet effacement
+**Then** il est refusé.
 
 ### Story 4.2: Donner mon Ressenti avant les chiffres
 
@@ -1979,9 +1998,9 @@ So that je ne commence pas mon Plan sur une base fragile.
 **When** je vérifie la porte
 **Then** le lancement est autorisé ; sinon, il attend.
 
-**Given** DuckDB 2.0 et l'état de compatibilité de dbt-duckdb
+**Given** la décision sur DuckDB 2.0, prise au plus tard fin février 2027
 **When** je prépare le lancement
-**Then** la migration est faite avec une sauvegarde préalable, ou reportée avec sa raison (AR68).
+**Then** la migration est faite avec une sauvegarde préalable, ou son report est réexaminé et noté avec sa raison et une nouvelle date (AR68).
 
 **Given** un contrôle en échec
 **When** le rapport se termine
@@ -1997,7 +2016,7 @@ So that je coure enfin un Plan créé par mon application.
 
 **Given** mon marathon et ma récupération passés
 **When** je lance la procédure
-**Then** l'état d'essai est effacé, l'historique et les coûts conservés, le seuil réestimé, le Profil validé, puis la publication activée (AR51, AR60, AR64).
+**Then** l'état d'essai, Ressentis et Feedbacks compris, est effacé par l'outil de la story 4.1, l'historique et les coûts conservés, le seuil réestimé, le Profil validé, puis la publication activée (AR51, AR60, AR64, AR73).
 
 **Given** moins de 14 jours depuis ma première Course après un arrêt
 **When** je veux lancer
@@ -2428,8 +2447,9 @@ So that un imprévu ne me coûte pas mon Plan.
 **Then** rien n'est proposé pour elle.
 
 **Given** cette story livrée
-**When** j'ouvre une Séance
-**Then** l'annulation simple de l'epic 4 est remplacée par ce parcours.
+**When** j'ouvre la Séance visée par « Dernière minute »
+**Then** ce parcours remplace l'annulation simple de l'epic 4
+**And** les autres Séances à venir, hors Épreuve, gardent l'annulation simple de la story 4.11.
 
 ### Story 6.4: Décider plus tard d'une proposition
 

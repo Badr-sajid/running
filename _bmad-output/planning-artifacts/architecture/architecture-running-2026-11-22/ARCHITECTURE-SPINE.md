@@ -872,7 +872,7 @@ OQ-1, OQ-2, OQ-4, OQ-5 et OQ-7 se font au début de la tranche 1 (PRD §9.1), av
 - **Orchestrateur de données** (Dagster, Airflow, Kestra) : le worker suffit en v1. On pourra l'ajouter plus tard sans toucher au domaine.
 - **Contraintes de blessure structurées** vérifiées par le code : prévues pour la v1.1. Leur place est réservée (AD-12).
 - **Correction de prédiction du chrono** propre à une distance (Vickers & Vertosick pour le marathon) ou par le kilométrage : si elle est ajoutée, ce sera sous forme de paramètre (AD-10).
-- **DuckDB 2.0.x LTS / DuckLake 1.1** : à faire avant mars 2027, quand dbt-duckdb aura déclaré sa compatibilité. Migration irréversible, à précéder d'un `pg_dump lake`.
+- **DuckDB 2.0.x LTS / DuckLake 1.1** : décision au plus tard fin février 2027, avant la fin du support de DuckDB 1.5 (mars 2027). Migration faite si dbt-duckdb a déclaré sa compatibilité ; sinon, reportée avec sa raison et une nouvelle date. Elle est irréversible, à précéder d'un `pg_dump lake`.
 - **TypeScript 7** : quand le générateur de client retenu par OQ-7 le prendra en charge.
 - **Passage au cloud** : Postgres managé et Parquet sur S3/GCS ou MotherDuck. C'est un changement de configuration.
 - **Valeurs par défaut des tables du Seuil d'allure** (pourcentages des zones d'allure et des allures Daniels, classement des références) et des facteurs de désentraînement : ce sont des paramètres (AD-11), dont les valeurs seront fixées dans les stories du constructeur de Blocs et du Mode Reprise.
