@@ -2,7 +2,7 @@
 title: "PRD : application de course à pied personnelle"
 status: final
 created: 2026-11-20
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # PRD : application de course à pied personnelle
@@ -150,7 +150,7 @@ Après au moins 14 jours sans Course (maladie, blessure, longue pause), le Plan 
 - **Plafond par sortie** : il se calcule comme en FR-5, sur les seules Courses réalisées et Séances à venir depuis la reprise ; une Course d'avant l'arrêt n'ouvre jamais de droit à une sortie plus longue.
 - Le Mode Reprise prend fin quand la fenêtre de 30 jours ne contient plus aucune Course d'avant l'arrêt, et au plus tôt 14 jours après la reprise (paramètre). La raison en une ligne dit que le Plan démarre en Mode Reprise et pourquoi.
 - **Date trop proche** : après un arrêt d'au moins 14 jours, s'il reste moins de 4 semaines avant la date de l'Objectif, l'application ne prépare plus cette date. Elle l'explique et propose « Nouvel objectif » ou « Arrêter le plan ».
-- Aucun Bloc à allure de course en Mode Reprise.
+- Aucun Bloc à allure de course dans une Séance prévue avant la fin estimée du Mode Reprise, même après un déplacement ou une modification ; à partir de cette date, l'allure de course redevient possible. L'Épreuve la garde toujours (§20.1).
 
 #### FR-6 : Relecture (accepter, ou refuser avec Consigne)
 L'utilisateur accepte le Plan entier, ou le refuse avec une Consigne qui déclenche une régénération (soumise aux mêmes garde-fous et à la même limite de tentatives).
@@ -516,7 +516,7 @@ Contradictions et trous relevés par la relecture croisée du PRD, de l'architec
 3. Allure de course : celle du chrono visé, ou du chrono réaliste si l'alerte est active. → FR-9
 4. Doses d'allègement et dates de fin, validées sans source scientifique. → FR-16, FR-17, addendum §2.2
 5. Après 14 jours d'arrêt, pas de reprise vers une date à moins de 4 semaines. → FR-24
-6. L'application peut lire le compte intervals.icu réel pendant les essais, et y créer puis supprimer une seule Séance de test. → §9.1
+6. L'application peut lire le compte intervals.icu réel pendant les essais, et y créer puis supprimer une seule Séance de test. → §9.1 *(précisé par §20.2 et §20.3)*
 7. Blocs en FC de moins de 5 min : affichés, non jugés. Précise §13.18. → FR-13
 8. Le Bilan attend la Course de l'Épreuve (3 jours au plus) et le dernier Ressenti, puis il est figé une seule fois. → FR-7, FR-8
 9. Délais : 30 s jusqu'au Ressenti ; 90 s et 5 min au plus, tentatives comprises. Précise §13.28. → NFR-9
@@ -540,3 +540,11 @@ Badr a confirmé toutes les hypothèses proposées après la table ronde. Les ch
 - **H9.** Les records affichent la date de début de la période qu'ils couvrent.
 - **H11.** Une proposition d'allègement pour surmenage n'expire pas ; elle disparaît si les signaux retombent (FR-19).
 - **H12.** Une proposition « plafond dépassé » s'affiche après un Imprévu et avant la révision recommandée.
+
+## 20. Arbitrages validés (14/12, après le découpage en epics)
+
+Décisions prises dans les [epics](../../epics.md) et reportées dans le [spine d'architecture](../../architecture/architecture-running-2026-11-22/ARCHITECTURE-SPINE.md) :
+1. L'allure de course n'est interdite qu'avant la fin estimée du Mode Reprise, et non plus dans tout le Plan. → FR-24
+2. La Séance de test unique peut être republiée sur le compte réel pour trois cas (seuil d'allure d'intervals.icu renseigné, vide, puis périmé), puis elle est supprimée. Précise §18.6. → §9.1
+3. L'application lit l'historique du compte réel dès l'epic 2, depuis le serveur et sans rien y écrire. Précise §18.6. → FR-1
+4. La publication reste désactivée sur le serveur jusqu'au lancement du premier Plan couru, hors Séance de test. → FR-9, FR-10

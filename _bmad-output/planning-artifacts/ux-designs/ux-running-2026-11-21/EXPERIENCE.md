@@ -2,7 +2,7 @@
 title: running — EXPERIENCE
 name: running
 status: final
-updated: 2026-12-13
+updated: 2026-12-14
 sources:
   - _bmad-output/planning-artifacts/prds/prd-running-2026-11-20/prd.md
   - _bmad-output/planning-artifacts/prds/prd-running-2026-11-20/addendum.md
@@ -221,7 +221,7 @@ Comportement uniquement ; le visuel est décrit dans `DESIGN.md` § Components.
 | Ligne de liste | Hub Plan, Synchro, Profil | Tap → écran ou détail ; chevron si navigation. |
 | Ligne d'Historique | Plan › Historique | 2e ligne : dates + durée, ou « arrêté en semaine 3 » pour un Plan *annulé*. Tap → **son Bilan** (Plan › Bilan). |
 | Blocs du Bilan | Plan › Bilan | Lecture seule, calculés sans IA : **Chrono** (visé / réalisé) · Volume (réalisé vs prévu jusqu'à l'arrêt du Plan ; Séances réalisées sur le total, manquées, annulées avec leur raison ; Courses libres sur une ligne à part) · Conformité moyenne (Séances respectées et non respectées ; hors Courses non évaluables, dont le nombre est affiché) · Forme et records (CTL début → fin, mention « indicatif », chiffres seuls ; pas de graphe CTL en v1, peut-être plus tard) · Ressentis (répartition 😌 / 😐 / 🥵). Ligne « Historique » → Plan › Historique. Bouton principal unique « Définir un nouvel objectif ». |
-| Bouton « Resynchroniser » | Synchro › Publication | Republie le Plan (FR-10) ; état « Publication… » puis ✅ / ⚠️. |
+| Bouton « Resynchroniser » | Synchro › Publication | Republie le Plan (FR-10) ; état « Publication… » puis ✅ / ⚠️. Désactivé, avec la raison, quand la publication est désactivée (voir State Patterns › Synchronisation). |
 | Bouton « Rafraîchir » | Détail Séance *en attente de la course* ; Synchro › Réception des Courses | Équivalent visible du tirer pour rafraîchir : cherche les nouvelles Courses (FR-11). |
 | Action « Nouvel objectif » | Plan actuel, en bas, au-dessus d'« Arrêter le plan » | → Nouvel Objectif (FR-7). Le Plan en cours ne change pas avant la confirmation de remplacement. |
 | Bouton désactivé | Partout | Une ligne juste au-dessus dit pourquoi ; le bouton reste atteignable au VoiceOver et un tap mène au champ fautif. |
@@ -336,6 +336,7 @@ Une tendance absente (historique insuffisant, données manquantes) est remplacé
 | Premier import | Onboarding import | Barre de progression + texte d'attente (Microcopies). « Continuer » s'active quand les 12 derniers mois, ou tout l'historique disponible, sont là. Erreur : cause et « Réessayer » sur cet écran, car l'onglet Synchro est masqué ; l'import reprend où il s'était arrêté. Les records portent sur l'historique déjà reçu, avec sa date de début. Ensuite, « Import de l'historique : 60 % » dans Synchro, sans ⚠️ (FR-1). |
 | Synchro ✅ | Synchro | Dernière Séance publiée, dernière Course reçue, horodatées. |
 | Synchro ⚠️ | Synchro (+ point sur l'onglet) | Volet en cause (publication, réception des Courses ou sauvegarde) et cause en clair (quota intervals.icu, clé, réseau) ; « Ton plan est conservé. » ; « Resynchroniser » (FR-10, NFR-7). |
+| Publication désactivée (avant le lancement) | Synchro › Publication | Ligne neutre, sans ⚠️ ni point d'alerte : « Publication désactivée : tes séances ne partent pas encore vers ta montre. » « Resynchroniser » désactivé. Après une acceptation ou une modification, pas de bannière « Ouvre HealthFit pour envoyer les séances » : rien n'est parti. |
 | Hors ligne | Global | Dernière version en cache, en **lecture seule**, bannière « Hors ligne — données de … ». Boutons d'action désactivés, « Mes notes » désactivé, aucune sheet ouverte automatiquement ; rien n'est mis en attente d'envoi. |
 | Serveur injoignable | Global | Même comportement que hors ligne, avec une bannière distincte qui renvoie à Tailscale. |
 | Information de synchro | Synchro | Ligne neutre, sans point d'alerte : « Zones FC modifiées : appliquées au prochain plan ou à la prochaine révision. » |

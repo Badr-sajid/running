@@ -162,7 +162,7 @@ Conventions :
 
 **FR24 : Mode Reprise.** Après au moins 14 jours sans Course, le Plan généré ou repris passe en Mode Reprise ; une Course isolée ne le supprime pas. La reprise est toujours régénérée, relue et acceptée.
 - Allures réduites par le facteur de désentraînement, jamais le volume. Première semaine à 50 % au plus de la dernière semaine normale. Première Séance au plus égale à la plus longue de cette semaine.
-- Plafond par sortie calculé sur les seules Courses et Séances depuis la reprise. Aucun Bloc à allure de course.
+- Plafond par sortie calculé sur les seules Courses et Séances depuis la reprise. Aucun Bloc à allure de course avant la fin estimée du mode, hors Épreuve.
 - Fin quand la fenêtre de 30 jours ne contient plus de Course d'avant l'arrêt, et au plus tôt 14 jours après la reprise.
 - À moins de 4 semaines de l'Objectif après un tel arrêt, aucune génération vers cette date : « Nouvel objectif » ou « Arrêter le plan ».
 
@@ -201,7 +201,7 @@ NFR10 : **Hiérarchie des données.** Seules l'allure GPS, la FC en effort stabl
 
 **Décisions de la table ronde sur les epics (13/12, validées par Badr)**
 
-- AR47 : **Compte réel dès l'epic 2** : l'application importe l'historique du vrai compte intervals.icu depuis le VPS, en lecture seule. Cela élargit l'exception de AD-19, limitée à OQ-4, OQ-5 et OQ-6 ; le spine est à amender.
+- AR47 : **Compte réel dès l'epic 2** : l'application importe l'historique du vrai compte intervals.icu depuis le VPS, en lecture seule. AD-19 l'autorise depuis le 14/12.
 - AR48 : **Jugement du Plan en fin d'epic 3** : un Plan généré vers une date cible est comparé à un ancien plan de Badr, sur une grille fixée avant la lecture. S'il n'est pas jugé crédible, la génération est corrigée avant l'epic 4. Le test SM-5 complet attend l'Épreuve (epic 5).
 - AR49 : **Feedback rejoué dans l'epic 4** : une dizaine de Courses passées structurées, dont le prévu est ressaisi, sont analysées sur le VPS et les avis notés par Badr. Aucune donnée réelle n'entre dans le dépôt.
 - AR50 : **Plan *terminé* dès l'epic 4** : la transition est livrée avant le premier Plan couru ; le Bilan arrive avec l'epic 5.
@@ -282,7 +282,7 @@ NFR10 : **Hiérarchie des données.** Seules l'allure GPS, la FC en effort stabl
 - AR39 : Accès par Tailscale Serve puis Caddy uniquement ; clés seulement dans l'environnement du backend (AD-17).
 - AR40 : VPS sous Docker Compose, images arm64 et amd64 sur GHCR, `pg_dump` avant chaque déploiement, migrations Alembic vers l'avant uniquement (AD-25).
 - AR41 : Sauvegarde chiffrée chaque nuit sous le verrou `lake` (restic, 30 jours), maintenance DuckLake hebdomadaire, logs JSON sans secret ni note ni prompt complet (AD-17, AD-25).
-- AR42 : Déploiement d'un tag à CI verte seulement ; aller-retour réel sur le compte intervals.icu de test ; aucun appel LLM réel en CI ; fixtures synthétiques ou anonymisées. Sur le compte réel, pendant les essais de T1 : lecture, plus une seule Séance de test créée puis supprimée (AD-19).
+- AR42 : Déploiement d'un tag à CI verte seulement ; aller-retour réel sur le compte intervals.icu de test ; aucun appel LLM réel en CI ; fixtures synthétiques ou anonymisées. Sur le compte réel, pendant les essais de T1 : lecture, plus une seule Séance de test créée, republiée pour les trois cas de AR69, puis supprimée (AD-19).
 - AR43 : Avant de courir le premier Plan : restauration de sauvegarde réussie, budgets de NFR9 mesurés sur le VPS, et surmenage soit calibré, soit en observation seule vérifiée (AD-19).
 - AR44 : Conventions : code, schémas et API en anglais selon le glossaire fixé, UUID v7, entiers SI, coûts en micro-USD, semaines ISO, mise en forme dans le front seulement.
 
@@ -434,7 +434,7 @@ Badr retrouve son historique, confirme son Seuil d'allure et consulte un Profil 
 
 **Notes :** Vrai compte lu depuis le VPS, sans écriture (AR47) ; la validation faite ici est un essai (AR51).
 
-**Intervention de Badr requise :** stories 2.2 (clé du vrai compte, amendement de AD-19).
+**Intervention de Badr requise :** stories 2.2 (clé du vrai compte).
 
 ### Epic 3: Obtenir un Plan crédible et le publier
 
@@ -763,10 +763,6 @@ So that l'application me connaisse sans saisie.
 **Given** la même activité reçue deux fois
 **When** elle est traitée
 **Then** elle n'existe qu'une fois, dans sa dernière version (AR19).
-
-**Given** AD-19, qui limite la lecture de mon vrai compte aux vérifications
-**When** la story démarre
-**Then** il est amendé pour autoriser cet import en lecture seule (AR47).
 
 ### Story 2.3: Retrouver ma charge et mes données de repos
 
@@ -1362,11 +1358,12 @@ So that je n'aie rien à saisir.
 
 **Given** le VPS avant le lancement
 **When** j'accepte un Plan d'essai
-**Then** rien n'est écrit dans mon vrai compte et Synchro dit que la publication est désactivée (AR59).
+**Then** rien n'est écrit dans mon vrai compte et Synchro dit que la publication est désactivée, sans ⚠️ (AR59)
+**And** « Resynchroniser » est désactivé, avec la raison.
 
 **Given** AD-5 et l'outil de test de l'epic 1
 **When** la story se termine
-**Then** AD-5 décrit ce réglage et l'outil direct est retiré.
+**Then** le réglage suit AD-5 (`PUBLICATION_ENABLED`, faux par défaut) et l'outil direct est retiré.
 
 ### Story 3.13: Voir ma Séance du jour et mon Plan actuel
 
@@ -2757,7 +2754,11 @@ So that je retrouve mon niveau sans me blesser.
 **Given** un Plan en Mode Reprise
 **When** il est généré
 **Then** aucune Séance prévue avant la fin estimée du mode ne contient de Bloc à allure de course, et ses semaines portent le repère « reprise »
-**And** cette fin est 30 jours après la dernière Course d'avant l'arrêt, et au plus tôt 14 jours après la reprise ; ensuite, l'allure de course redevient possible, et l'Épreuve la garde toujours.
+**And** cette fin est le 31e jour après la dernière Course d'avant l'arrêt, et au plus tôt 14 jours après la reprise ; à partir de ce jour, l'allure de course redevient possible, et l'Épreuve la garde toujours (AD-8, AD-28).
+
+**Given** une Séance à allure de course prévue après cette fin
+**When** je veux l'avancer avant cette date
+**Then** le déplacement est refusé, avec la raison (AD-12).
 
 **Given** le seuil corrigé pendant qu'une reprise attend
 **When** je l'enregistre
