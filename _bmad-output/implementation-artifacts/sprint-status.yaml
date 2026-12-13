@@ -1,0 +1,142 @@
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created, ready for development
+#   - in-progress: Developer actively working on implementation
+#   - review: Implementation complete, ready for review
+#   - done: Story completed
+
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+
+# Action Item Status:
+#   - open: Committed during a retrospective, not yet addressed
+#   - in-progress: Actively being worked on
+#   - done: Completed
+
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when its first story starts (via build's sprint sync)
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates the next story after the previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+# - Retrospective appends its action items to action_items; the status view surfaces open ones
+generated: 12-14-2026 00:17
+last_updated: 12-14-2026 00:17
+project: running
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+development_status:
+  epic-1: backlog
+  1-1-ouvrir-l-application-sur-mon-iphone: backlog
+  1-2-utiliser-l-application-sans-mon-mac: backlog
+  1-3-publier-modifier-et-supprimer-une-séance-de-test: backlog
+  1-4-vérifier-que-le-serveur-sait-traiter-mes-courses: backlog
+  1-5-recevoir-la-séance-de-test-sur-ma-montre: backlog
+  1-6-relire-ma-course-et-ouvrir-la-suite-du-projet: backlog
+  epic-1-retrospective: optional
+
+  epic-2: backlog
+  2-1-être-accueilli-et-naviguer-dans-l-application: backlog
+  2-2-voir-mon-historique-arriver: backlog
+  2-3-retrouver-ma-charge-et-mes-données-de-repos: backlog
+  2-4-retrouver-mes-records: backlog
+  2-5-connaître-mon-seuil-d-allure-estimé: backlog
+  2-6-compléter-et-valider-mon-profil: backlog
+  2-7-consulter-et-modifier-mon-profil: backlog
+  2-8-corriger-mon-seuil-d-allure: backlog
+  2-9-recevoir-mes-nouvelles-courses-et-savoir-si-tout-va-bien: backlog
+  2-10-consulter-l-application-hors-ligne: backlog
+  epic-2-retrospective: optional
+
+  epic-3: backlog
+  3-1-obtenir-des-séances-aux-allures-justes: backlog
+  3-2-être-protégé-des-hausses-trop-fortes: backlog
+  3-3-suivre-une-méthode-adaptée-à-mon-volume: backlog
+  3-4-vérifier-que-l-ia-sait-produire-un-plan-conforme: backlog
+  3-5-saisir-mon-objectif: backlog
+  3-6-savoir-si-mon-chrono-est-réaliste: backlog
+  3-7-générer-mon-plan: backlog
+  3-8-ne-pas-repartir-trop-fort-après-un-arrêt: backlog
+  3-9-relire-le-plan-proposé: backlog
+  3-10-refuser-un-plan-avec-une-consigne: backlog
+  3-11-accepter-mon-plan: backlog
+  3-12-retrouver-mon-plan-dans-intervals-icu: backlog
+  3-13-voir-ma-séance-du-jour-et-mon-plan-actuel: backlog
+  3-14-comprendre-une-séance-avant-de-la-courir: backlog
+  3-15-remplacer-ou-arrêter-mon-plan: backlog
+  3-16-garder-un-plan-cohérent-avec-mon-profil: backlog
+  3-17-suivre-le-coût-de-l-ia: backlog
+  3-18-juger-la-crédibilité-du-plan: backlog
+  epic-3-retrospective: optional
+
+  epic-4: backlog
+  4-1-retrouver-ma-course-sur-la-bonne-séance: backlog
+  4-2-donner-mon-ressenti-avant-les-chiffres: backlog
+  4-3-confirmer-un-rattachement-incertain: backlog
+  4-4-voir-si-j-ai-respecté-chaque-bloc: backlog
+  4-5-lire-mes-données-essentielles: backlog
+  4-6-lire-mon-état-du-jour: backlog
+  4-7-lire-l-avis-de-l-ia: backlog
+  4-8-relancer-ou-arrêter-une-analyse: backlog
+  4-9-voir-mon-plan-avancer-avec-le-temps: backlog
+  4-10-être-averti-d-une-séance-devenue-trop-longue: backlog
+  4-11-annuler-une-séance: backlog
+  4-12-retrouver-mes-courses-et-ma-semaine: backlog
+  4-13-juger-les-avis-sur-mes-courses-passées: backlog
+  4-14-ne-jamais-perdre-mes-données: backlog
+  4-15-vérifier-que-tout-est-prêt-pour-le-lancement: backlog
+  4-16-lancer-mon-premier-plan: backlog
+  4-17-visualiser-ma-course: backlog
+  4-18-suivre-mes-tendances-de-fond: backlog
+  4-19-garder-une-note-sur-ma-course: backlog
+  epic-4-retrospective: optional
+
+  epic-5: backlog
+  5-1-viser-une-épreuve: backlog
+  5-2-arriver-frais-le-jour-j: backlog
+  5-3-courir-mon-épreuve: backlog
+  5-4-lire-le-bilan-de-mon-plan: backlog
+  5-5-revoir-mes-anciens-plans: backlog
+  5-6-enchaîner-sur-un-plan-qui-se-souvient: backlog
+  5-7-comparer-l-application-à-mon-ancienne-méthode: backlog
+  5-8-faire-le-point-après-mon-premier-plan: backlog
+  epic-5-retrospective: optional
+
+  epic-6: backlog
+  6-1-déplacer-une-séance: backlog
+  6-2-modifier-une-séance-à-la-main: backlog
+  6-3-gérer-un-empêchement-de-dernière-minute: backlog
+  6-4-décider-plus-tard-d-une-proposition: backlog
+  6-5-adapter-mon-plan-quand-je-suis-malade: backlog
+  6-6-raccourcir-une-sortie-devenue-trop-longue: backlog
+  6-7-demander-un-changement-à-l-ia: backlog
+  epic-6-retrospective: optional
+
+  epic-7: backlog
+  7-1-déclarer-une-blessure: backlog
+  7-2-vivre-avec-un-plan-en-pause: backlog
+  7-3-demander-et-relire-une-nouvelle-version-de-mon-plan: backlog
+  7-4-appliquer-une-révision-de-mon-plan: backlog
+  7-5-reprendre-un-plan-en-pause: backlog
+  7-6-repartir-en-douceur-après-un-long-arrêt: backlog
+  7-7-être-prévenu-quand-ma-date-est-trop-proche: backlog
+  7-8-sortir-du-mode-reprise: backlog
+  7-9-recevoir-un-conseil-quand-le-plan-ne-me-correspond-plus: backlog
+  epic-7-retrospective: optional
+
+  epic-8: backlog
+  8-1-connaître-mes-valeurs-habituelles: backlog
+  8-2-observer-mes-signes-de-fatigue: backlog
+  8-3-calibrer-la-détection-sur-mon-passé: backlog
+  8-4-alléger-mon-plan-quand-la-fatigue-s-installe: backlog
+  8-5-recevoir-des-allures-à-jour: backlog
+  epic-8-retrospective: optional
