@@ -182,6 +182,15 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 .gap{height:22px}
 .row2{display:flex;gap:10px}
 
+
+/* Relectures du 13/12 : contour des contrôles, 16 px en saisie, puce active avec ✓ */
+.input,.notes{border-color:#868D98;font-size:16px}.tg{border-color:#868D98}
+.input.focus{border:2px solid var(--primary-strong)}.input.err{border:2px solid var(--warning);color:var(--ink);font-size:16px;font-weight:400;margin-top:0}
+.wk-h .v{white-space:nowrap}
+.tg.on{border-color:var(--primary-strong)}.tg.on::before{content:"✓";font-size:10px;line-height:1}
+.tg.dis{opacity:.6;background:var(--background);color:var(--ink-secondary);border-color:var(--border)}
+.why-off{font-size:13.5px;line-height:1.45;color:var(--ink-body);text-align:center;margin-top:18px}
+.link{color:var(--primary-ink);font-size:15px;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:center;margin-top:4px}
 </style>
 </head>
 <body>
@@ -198,11 +207,11 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
     <span class="icon-btn" role="button" aria-label="Voir le plan actuel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
   </div>
   <article class="card-sdj">
-    <span class="chip">● Fractionné · VMA</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">● Fractionné · VMA</span><span class="badge">en attente de la course</span></div>
     <h2>Fractionné 6×800 m</h2>
     <p class="body">Six 800 m à 4:05 /km, récup 400 m en trottinant. Échauffement et retour au calme inclus.</p>
     <div class="stats num"><div><strong>9 km</strong>distance</div><div><strong>50 min</strong>durée</div><div><strong>4:05</strong>allure cible</div></div>
-    <p class="why"><b>Pourquoi cette séance</b> — ta base est solide (CTL 42), on ajoute de l'intensité courte.</p>
+    <p class="why"><b>Pourquoi cette séance</b> — des répétitions courtes à 4:05 /km pour gagner en vitesse avant les séances à allure marathon.</p>
     <div class="btn btn-primary mt-btn" role="button">Voir le détail</div>
   </article>
   <div class="list" style="margin-top:10px">
@@ -216,7 +225,7 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 </div>
 <nav class="tabbar" aria-label="Onglets"><span class="act" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Synchro</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</span></nav>
 </div>
-<div class="cap"><b>Accueil</b> — Séance du jour <i>à venir</i></div>
+<div class="cap"><b>Accueil</b> — Séance du jour <i>en attente de la course</i></div>
 </div><div class="col">
 <div class="phone"><div class="notch"></div><div class="sb"><span class="num">07:58</span><span class="ic">●●● <b></b></span></div>
 <div class="scr">
@@ -233,7 +242,7 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
       <span class="label">Prochaine séance · jeudi 26</span>
       <div style="margin-top:10px"><span class="chip">● Footing</span></div>
       <div style="font-size:18px;font-weight:600;color:var(--ink);margin-top:10px">Footing 8 km</div>
-      <div class="stats num" style="margin-top:12px"><div><strong>8 km</strong>distance</div><div><strong>45 min</strong>durée</div><div><strong>5:40</strong>allure cible</div></div>
+      <div class="stats num" style="margin-top:12px"><div><strong>8 km</strong>distance</div><div><strong>45 min</strong>durée</div><div><strong>135–148</strong>bpm, FC cible</div></div>
     </div>
     <div class="btn btn-primary mt-btn" role="button">Voir le détail</div>
   </article>

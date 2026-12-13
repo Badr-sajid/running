@@ -184,6 +184,15 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 .gap{height:22px}
 .row2{display:flex;gap:10px}
 
+
+/* Relectures du 13/12 : contour des contrôles, 16 px en saisie, puce active avec ✓ */
+.input,.notes{border-color:#868D98;font-size:16px}.tg{border-color:#868D98}
+.input.focus{border:2px solid var(--primary-strong)}.input.err{border:2px solid var(--warning);color:var(--ink);font-size:16px;font-weight:400;margin-top:0}
+.wk-h .v{white-space:nowrap}
+.tg.on{border-color:var(--primary-strong)}.tg.on::before{content:"✓";font-size:10px;line-height:1}
+.tg.dis{opacity:.6;background:var(--background);color:var(--ink-secondary);border-color:var(--border)}
+.why-off{font-size:13.5px;line-height:1.45;color:var(--ink-body);text-align:center;margin-top:18px}
+.link{color:var(--primary-ink);font-size:15px;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:center;margin-top:4px}
 </style>
 </head>
 <body>
@@ -191,42 +200,45 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 <p>Dimanche 15 novembre au soir, premier lancement (Flux 1). Au centre : « Refuser » ouvre la sheet Consigne, champ vide donc « Régénérer » désactivé. À droite : l'écran d'attente pendant la génération (moins de 2 min).</p></header>
 <div class="grid">
 <div class="col">
-<div class="phone tall" style="padding-bottom:150px"><div class="notch"></div><div class="sb"><span class="num">21:04</span><span class="ic">●●● <b></b></span></div>
+<div class="phone tall" style="padding-bottom:200px"><div class="notch"></div><div class="sb"><span class="num">21:04</span><span class="ic">●●● <b></b></span></div>
 <div class="scr" style="padding-bottom:24px"><h1 class="title-md">Ton plan est prêt</h1>
   <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · 20 semaines · 4 séances par semaine</div>
   <section class="card" style="margin-top:18px">
     <span class="label">Méthode</span>
-    <div style="font-size:18px;font-weight:600;color:var(--ink);margin-top:4px">80/20</div>
-    <p class="why" style="margin-top:12px;padding-top:12px"><b>Pourquoi cette méthode</b> — ta base est solide (CTL 42) mais ton ancienne blessure au mollet invite à garder 80 % du volume en endurance facile.</p>
+    <div style="font-size:18px;font-weight:600;color:var(--ink);margin-top:4px">Daniels</div>
+    <p class="why" style="margin-top:12px;padding-top:12px"><b>Pourquoi cette méthode</b> — la majorité de ton temps en endurance facile. Les études montrent peu d'écart entre les méthodes.</p>
+    <div role="button" aria-expanded="false" style="color:var(--primary-ink);font-size:15px;font-weight:600;min-height:44px;display:flex;align-items:center">En savoir plus</div>
   </section>
   <div class="sec">Semaine par semaine</div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 1 <small class="num">16–22 nov.</small></span><span class="v num"><b>39 km</b><i class="caret open"></i></span></div><div class="ss num"><span class="d">mar.<b>17</b></span><span class="m">Footing 8 km<small>8 km · 5:40 /km</small></span><span class="chip">● Footing</span></div><div class="ss num"><span class="d">jeu.<b>19</b></span><span class="m">Fractionné 5×1000 m<small>9 km · 4:10 /km sur les 1000</small></span><span class="chip">● Fractionné</span></div><div class="ss num"><span class="d">sam.<b>21</b></span><span class="m">Footing récupération 6 km<small>6 km · 6:00 /km</small></span><span class="chip">● Footing</span></div><div class="ss num"><span class="d">dim.<b>22</b></span><span class="m">Sortie longue 16 km<small>16 km · 5:35 /km</small></span><span class="chip">● Sortie longue</span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 1 <small class="num">16–22 nov.</small></span><span class="v num"><b>39 km</b><i class="caret open"></i></span></div><div class="ss num"><span class="d">mar.<b>17</b></span><span class="m">Footing 8 km<small>8 km · 135–148 bpm</small></span><span class="chip">● Footing</span></div><div class="ss num"><span class="d">jeu.<b>19</b></span><span class="m">Fractionné 5×1000 m<small>9 km · 4:10 /km sur les 1000</small></span><span class="chip">● Fractionné</span></div><div class="ss num"><span class="d">sam.<b>21</b></span><span class="m">Footing récupération 6 km<small>6 km · 125–138 bpm</small></span><span class="chip">● Footing</span></div><div class="ss num"><span class="d">dim.<b>22</b></span><span class="m">Sortie longue 16 km<small>16 km · 135–150 bpm</small></span><span class="chip">● Sortie longue</span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 2 <small class="num">23–29 nov.</small></span><span class="v num"><b>41 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 3 <small class="num">30 nov.–6 déc.</small></span><span class="v num"><b>45 km</b><i class="caret"></i></span></div></div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>35 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>33 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 5 <small class="num">14–20 déc.</small></span><span class="v num"><b>46 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 6 <small class="num">21–27 déc.</small></span><span class="v num"><b>50 km</b><i class="caret"></i></span></div></div>
   <p class="body-sm num" style="margin-top:12px;text-align:center">… jusqu'à la semaine 20 · 29 mars–4 avril</p></div>
 <div style="position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:12px 20px 30px;z-index:5">
   <div class="btn btn-primary" role="button">Valider le plan</div>
-  <div class="btn btn-secondary" role="button" style="margin-top:10px">Refuser</div>
+  <div class="btn btn-secondary" role="button" style="margin-top:8px">Refuser</div>
+  <div class="link" role="button">Décider plus tard</div>
 </div>
 </div>
-<div class="cap"><b>Plan proposé</b> — Méthode + raison en une ligne, semaines dépliables lisibles avant validation ; rien n'est publié avant « Valider le plan » ; pas de barre d'onglets (onboarding) ; page défilée en entier</div>
+<div class="cap"><b>Plan proposé</b> — Méthode + raison en une ligne, récit de l'IA sous « En savoir plus », semaines dépliables lisibles avant validation ; rien n'est publié avant « Valider le plan » ; pas de barre d'onglets (onboarding) ; page défilée en entier</div>
 </div><div class="col">
 <div class="phone"><div class="notch"></div><div class="sb"><span class="num">21:06</span><span class="ic">●●● <b></b></span></div>
 <div class="scr"><h1 class="title-md">Ton plan est prêt</h1>
   <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · 20 semaines · 4 séances par semaine</div>
   <section class="card" style="margin-top:18px">
     <span class="label">Méthode</span>
-    <div style="font-size:18px;font-weight:600;color:var(--ink);margin-top:4px">80/20</div>
-    <p class="why" style="margin-top:12px;padding-top:12px"><b>Pourquoi cette méthode</b> — ta base est solide (CTL 42) mais ton ancienne blessure au mollet invite à garder 80 % du volume en endurance facile.</p>
+    <div style="font-size:18px;font-weight:600;color:var(--ink);margin-top:4px">Daniels</div>
+    <p class="why" style="margin-top:12px;padding-top:12px"><b>Pourquoi cette méthode</b> — la majorité de ton temps en endurance facile. Les études montrent peu d'écart entre les méthodes.</p>
+    <div role="button" aria-expanded="false" style="color:var(--primary-ink);font-size:15px;font-weight:600;min-height:44px;display:flex;align-items:center">En savoir plus</div>
   </section>
   <div class="sec">Semaine par semaine</div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 1 <small class="num">16–22 nov.</small></span><span class="v num"><b>39 km</b><i class="caret open"></i></span></div><div class="ss num"><span class="d">mar.<b>17</b></span><span class="m">Footing 8 km<small>8 km · 5:40 /km</small></span><span class="chip">● Footing</span></div><div class="ss num"><span class="d">jeu.<b>19</b></span><span class="m">Fractionné 5×1000 m<small>9 km · 4:10 /km sur les 1000</small></span><span class="chip">● Fractionné</span></div><div class="ss num"><span class="d">sam.<b>21</b></span><span class="m">Footing récupération 6 km<small>6 km · 6:00 /km</small></span><span class="chip">● Footing</span></div><div class="ss num"><span class="d">dim.<b>22</b></span><span class="m">Sortie longue 16 km<small>16 km · 5:35 /km</small></span><span class="chip">● Sortie longue</span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 1 <small class="num">16–22 nov.</small></span><span class="v num"><b>39 km</b><i class="caret open"></i></span></div><div class="ss num"><span class="d">mar.<b>17</b></span><span class="m">Footing 8 km<small>8 km · 135–148 bpm</small></span><span class="chip">● Footing</span></div><div class="ss num"><span class="d">jeu.<b>19</b></span><span class="m">Fractionné 5×1000 m<small>9 km · 4:10 /km sur les 1000</small></span><span class="chip">● Fractionné</span></div><div class="ss num"><span class="d">sam.<b>21</b></span><span class="m">Footing récupération 6 km<small>6 km · 125–138 bpm</small></span><span class="chip">● Footing</span></div><div class="ss num"><span class="d">dim.<b>22</b></span><span class="m">Sortie longue 16 km<small>16 km · 135–150 bpm</small></span><span class="chip">● Sortie longue</span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 2 <small class="num">23–29 nov.</small></span><span class="v num"><b>41 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 3 <small class="num">30 nov.–6 déc.</small></span><span class="v num"><b>45 km</b><i class="caret"></i></span></div></div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>35 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>33 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 5 <small class="num">14–20 déc.</small></span><span class="v num"><b>46 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 6 <small class="num">21–27 déc.</small></span><span class="v num"><b>50 km</b><i class="caret"></i></span></div></div>
   <p class="body-sm num" style="margin-top:12px;text-align:center">… jusqu'à la semaine 20 · 29 mars–4 avril</p></div>
@@ -246,7 +258,7 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 <div class="scr" style="padding-top:150px">
   <h1 class="greeting" style="text-align:center">Je prépare ton plan…</h1>
   <p class="body num" style="text-align:center;margin-top:10px">Marathon · 4 avril 2027 · 3 h 29</p>
-  <div class="list" style="margin-top:32px" role="status">
+  <div class="list" style="margin-top:32px">
     <div class="lr"><span class="l" style="display:flex;align-items:center;gap:12px;color:var(--ink)"><span style="color:var(--success);font-weight:700;width:18px;text-align:center" aria-hidden="true">✓</span>Profil lu<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — fait</span></span></div>
     <div class="lr"><span class="l" style="display:flex;align-items:center;gap:12px;color:var(--ink)"><span style="width:18px;display:grid;place-items:center" aria-hidden="true"><span class="pulse"></span></span>Méthode choisie<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — en cours</span></span></div>
     <div class="lr"><span class="l" style="display:flex;align-items:center;gap:12px;color:var(--ink-secondary)"><span style="width:18px;display:grid;place-items:center" aria-hidden="true"><span style="width:8px;height:8px;border-radius:9999px;background:var(--border)"></span></span>Garde-fous vérifiés<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></span></span></div>

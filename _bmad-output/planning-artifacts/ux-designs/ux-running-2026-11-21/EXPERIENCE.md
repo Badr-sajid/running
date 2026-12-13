@@ -2,9 +2,11 @@
 title: running — EXPERIENCE
 name: running
 status: final
-updated: 2026-11-22
+updated: 2026-12-13
 sources:
   - _bmad-output/planning-artifacts/prds/prd-running-2026-11-20/prd.md
+  - _bmad-output/planning-artifacts/prds/prd-running-2026-11-20/addendum.md
+  - _bmad-output/planning-artifacts/architecture/architecture-running-2026-11-22/ARCHITECTURE-SPINE.md
   - _bmad-output/planning-artifacts/briefs/brief-running-2026-11-18/brief.md
 ---
 
@@ -19,39 +21,42 @@ sources:
 - **Notifications** : aucune en v1. Tout se passe à l'ouverture et sur rafraîchissement manuel (FR-11).
 - **Thème** : mode clair uniquement en v1. **Unités** : km et min/km (allure en `m:ss /km`), FC en bpm, virgule décimale française.
 - **Système UI** : aucun ; conventions iOS (barre d'onglets en bas, sheets qui montent du bas, retour en haut à gauche). `DESIGN.md` est la référence d'identité visuelle ; ce document décrit le comportement. Les tokens sont cités sous la forme `{colors.primary}`.
-- **Glossaire** : celui du PRD § 2, repris tel quel (Profil coureur, Objectif, Plan, Séance, Bloc, Course, Ressenti, Conformité, Feedback, Imprévu, Ajustement, Bilan de fin de Plan, Consigne, Publication…).
+- **Glossaire** : celui du PRD § 2, repris tel quel (Profil coureur, Objectif, Plan, Séance, Bloc, Course, Ressenti, Conformité, Feedback, Imprévu, Ajustement, Bilan de fin de Plan, Consigne, Publication, Seuil d'allure, Mode Reprise, Seuil de surmenage, Ligne de base…). L'**Épreuve** est la compétition visée, jamais « ta course ». « **Course libre** » est le libellé affiché d'une Course non planifiée.
+- **Textes produits par le backend** (AD-7, AD-12, AD-13) : garde-fous, raisons, chrono irréaliste et protocoles viennent de gabarits backend. Les microcopies de ce document en sont la spécification ; le front ne recalcule aucune règle. L'allure approximative d'un Bloc ciblé en FC est aussi fournie par le backend.
 
 ## Information Architecture
 
 Barre de 4 onglets : **Accueil · Plan · Synchro · Profil**. Une seule sheet à la fois ; pile de navigation de 2 niveaux maximum sous un onglet.
 
-**Onglet Plan = hub** de trois entrées : **Plan actuel** · **Historique** · **Profil coureur**. Le **Bilan de fin de Plan** est une sous-page de l'onglet (**Plan › Bilan**), atteinte depuis une carte « Bilan de ton plan » en haut du hub (affichée tant qu'aucun nouveau Plan n'est lancé), et depuis chaque ligne d'Historique. *(v1.2, plus tard : « Plans à venir » — enchaînement de saisons. Non construit en v1.)*
+**Onglet Plan = hub** de trois entrées : **Plan actuel** · **Historique** · **Profil coureur**. Le **Bilan de fin de Plan** est une sous-page de l'onglet (**Plan › Bilan**), atteinte depuis une carte « Bilan de ton plan » en haut du hub (affichée tant qu'aucun Plan n'est *proposé*, *actif* ou *suspendu*), et depuis chaque ligne d'Historique. *(v1.2, plus tard : « Plans à venir » — enchaînement de saisons. Non construit en v1.)*
 
 ### Inventaire des surfaces
 
 | Surface | Accès | Contenu / rôle | FR / NFR |
 |---|---|---|---|
 | Bienvenue — prénom | 1re ouverture | Saisie du prénom, rien d'autre | NFR-6 |
-| Import de l'historique | Onboarding | « Importer ton historique » depuis intervals.icu, progression visible | FR-1 |
-| Profil coureur — complément | Onboarding, puis Plan › Profil coureur | Valeurs importées corrigeables + blessures actuelles et passées, disponibilités par jour, jour de la sortie longue, périodes d'indisponibilité ; « Valider mon profil » | FR-2, FR-3 |
-| Nouvel Objectif — [maquette](mockups/key-nouvel-objectif.html) | Onboarding, Accueil sans Plan, Plan actuel, Bilan | Saisie de l'Objectif : distance, chrono, date (obligatoire), disponibilités, Objectifs secondaires (texte libre) ; « Créer mon plan » | FR-4, FR-7 |
+| Import de l'historique | Onboarding | « Importer ton historique » depuis intervals.icu, progression visible ; « Continuer » dès que les 12 derniers mois, ou tout l'historique s'il est plus court, sont là ; le reste arrive en arrière-plan ; en cas d'erreur, cause et « Réessayer » sur place | FR-1 |
+| Profil coureur — complément — [maquette](mockups/key-seuil-allure.html) | Onboarding, puis Plan › Profil coureur | Valeurs importées en lecture seule, **Seuil d'allure à confirmer ou corriger**, blessures actuelles et passées, disponibilités par jour, jour de la sortie longue, périodes d'indisponibilité ; « Valider mon profil » | FR-2, FR-3, FR-23 |
+| Nouvel Objectif — [maquette](mockups/key-nouvel-objectif.html) | Onboarding, Accueil sans Plan, Plan actuel, Bilan | Saisie de l'Objectif : distance, chrono, Épreuve ou date cible, date (obligatoire), disponibilités, Objectifs secondaires (texte libre) ; « Créer mon plan » | FR-4, FR-7 |
 | Génération en cours — [maquette](mockups/key-plan-propose.html) | Après Objectif ou Consigne | Plein écran, étapes cochées, attente visible < 2 min | FR-5, NFR-9 |
-| Plan proposé — [maquette](mockups/key-plan-propose.html) | Fin de génération | Plan à valider ou refuser avant toute Publication | FR-5, FR-6 |
+| Plan proposé — [maquette](mockups/key-plan-propose.html) | Fin de génération ; « Reprendre » ; proposition de reprise | Plan (ou reprise du même Plan) à valider ou refuser avant toute Publication | FR-5, FR-6, FR-24 |
 | Sheet Consigne — [maquette](mockups/key-plan-propose.html) | « Refuser » | Consigne obligatoire puis régénération | FR-6 |
-| Échec de génération | Après 3 tentatives | Nomme le garde-fou violé, propose de modifier l'Objectif, rien n'est publié | FR-5 |
-| Confirmation de remplacement | Nouvel Objectif avec Plan actif/suspendu | « Ton plan actuel sera annulé » | FR-7 |
-| **Accueil** — [maquette](mockups/key-accueil.html) | Onglet | Salutation, carte « Séance du jour », ligne « Dernier feedback », progression de la semaine, compte à rebours de l'Objectif, bouton calendrier | FR-20 |
-| **Détail Séance** — [maquette](mockups/key-seance-detail.html) | Carte Séance du jour, ligne de Séance du Plan, ligne « Dernier feedback » | But en une ligne, liste des Blocs ; après la Course : « Mon avis (IA) », « Tes données », Conformité Bloc par Bloc, graphes, « Mes notes » | FR-13, FR-14, FR-15, FR-21 |
-| Sheet Ressenti — [maquette](mockups/key-seance-detail.html) | Course détectée et rattachée | 😌 facile · 😐 normal · 🥵 dur | FR-12 |
-| Sheet Rattachement | Course la veille/le lendemain d'une Séance non réalisée | « C'est ta séance de … ? » — confirmer d'un tap | FR-11 |
-| **Plan › Plan actuel** — [maquette](mockups/key-plan-actuel.html) | Hub Plan, bouton calendrier | Le Plan en cours semaine par semaine, avec ses actions (Empêchement, Modifier, Arrêter, Reprendre) | FR-5, FR-7, FR-17, FR-19 |
-| Sheet Empêchement | Plan actuel ; Détail de la Séance du jour (raccourci) | Dernière minute / Malade / Blessé, une question au plus, proposition + confirmation | FR-17, FR-19 |
+| Échec de génération | Après 3 tentatives, ou panne | Cause (garde-fou violé ou erreur technique) et issue adaptée (voir State Patterns › Plan) ; rien n'est publié | FR-5 |
+| Confirmation de remplacement | Tap sur « Valider le plan » quand un autre Plan est *actif* ou *suspendu* | L'ancien Plan reste en place jusqu'à cette confirmation, puis passe *annulé* | FR-7 |
+| **Accueil** — [maquette](mockups/key-accueil.html) | Onglet | Salutation, carte « Séance du jour », ligne « Dernier feedback », progression de la semaine, compte à rebours de l'Objectif, bouton calendrier ; ligne « Proposition en attente » si besoin | FR-20 |
+| **Détail Séance** — maquettes [avant la Course](mockups/key-empechement.html), [après](mockups/key-seance-detail.html) | Carte Séance du jour, ligne de Séance du Plan, ligne « Dernier feedback » | But en une ligne, sensations attendues, liste des Blocs ; après la Course : « Mon avis (IA) », « Tes données », Conformité Bloc par Bloc, graphes, « Mes notes » | FR-13, FR-14, FR-15, FR-21 |
+| **Détail d'une Course libre** | Ligne « Course libre » de la semaine (Plan actuel) ; « Dernier feedback » (Accueil), seul accès sans Plan actif | Détail Séance sans but, sensations ni Blocs prévus : avis global, « Tes données », graphe, « Mes notes » | FR-12, FR-13, FR-14 |
+| Sheet Ressenti — [maquette](mockups/key-seance-detail.html) | Toute Course reçue après la validation du Profil, rattachée ou libre, avec ou sans Plan actif | 😌 facile · 😐 normal · 🥵 dur | FR-12 |
+| Sheet Rattachement | Course la veille ou le lendemain d'une Séance non réalisée | « C'est ta séance de … ? » — confirmer d'un tap | FR-11 |
+| **Plan › Plan actuel** — [maquette](mockups/key-plan-actuel.html) | Hub Plan, bouton calendrier | Le Plan en cours semaine par semaine, avec ses actions selon l'état (Empêchement, Modifier, Reprendre, Nouvel objectif, Arrêter) | FR-5, FR-7, FR-17, FR-19 |
+| Sheet Empêchement — [maquette](mockups/key-empechement.html) | Plan actuel ; Détail de la Séance du jour (raccourci) | Dernière minute / Malade / Blessé, une question au plus, signaux d'alarme si besoin, proposition + confirmation | FR-17, FR-19 |
 | Sheet Modifier — [maquette](mockups/key-plan-actuel.html) | Plan actuel | 3 modes : Déplacer · Modifier à la main · Demander à l'IA | FR-22, FR-19 |
-| Proposition de surmenage | Ouverture, seuil atteint | Ajustement proposé + pourquoi, confirmer / refuser | FR-16, FR-19 |
+| Sheet Proposition — [maquette](mockups/key-proposition.html) | Ouverture de l'app ; ligne « Proposition en attente » (Accueil) | Toute proposition : Imprévu, reprise, surmenage, Seuil d'allure, demande à l'IA ; pourquoi, Séances touchées ; confirmer / refuser, ou fermer pour décider plus tard | FR-16, FR-19, FR-23, FR-24 |
 | **Plan › Historique** — [maquette](mockups/key-bilan.html) | Hub Plan, Bilan | Anciens Plans (*terminé*, *annulé*), du plus récent au plus ancien ; chaque ligne ouvre son Bilan | FR-8 |
 | **Plan › Bilan** (Bilan de fin de Plan) — [maquette](mockups/key-bilan.html) | Carte « Bilan de ton plan » (hub Plan), ligne d'Historique, « Voir ton bilan » (Accueil) | Résumé chiffré du Plan, sans IA (voir Blocs du Bilan) ; « Définir un nouvel objectif » | FR-8 |
-| **Plan › Profil coureur** | Hub Plan | Infos, blessures, disponibilités ; performances : records + indicateurs (CTL/forme, FC au repos, tendances) ; édition | FR-2, FR-3 |
-| **Synchro** | Onglet | État de la chaîne de synchro, FR-10 seul (pas d'historique ni de journal) ; « Resynchroniser » (voir State Patterns › Synchronisation) | FR-10, FR-1, NFR-7 |
+| **Plan › Profil coureur** | Hub Plan | Infos, blessures, disponibilités ; performances : records, CTL (indicative), FC au repos, durée de sommeil et leurs tendances ; Seuil d'allure ; suivi du surmenage ; édition | FR-2, FR-3, FR-16 |
+| **Profil coureur › Seuil d'allure** — [maquette](mockups/key-seuil-allure.html) | Ligne « Seuil d'allure » | Valeur en vigueur et date, puis historique des changements : date, valeur, raison en une ligne ; « Corriger » | FR-3, FR-23 |
+| **Synchro** | Onglet | État de la synchro : publication, réception des Courses, sauvegarde, messages d'information (pas d'historique ni de journal) ; « Resynchroniser » (voir State Patterns › Synchronisation) | FR-10, FR-1, NFR-7 |
 | **Profil** | Onglet | Prénom, réglages, suivi du coût IA du mois | NFR-4 |
 | Feedbacks récents | Plan actuel (Séances *réalisées* de la semaine), ligne « Dernier feedback » sous la carte Séance du jour (Accueil) | Tap → Détail Séance | FR-20 |
 
@@ -62,34 +67,84 @@ Français, **tutoiement**, coach chaleureux et bref : motivant et réaliste, jam
 | Faire | Ne pas faire |
 |---|---|
 | « Salut Badr » | « Bon retour parmi nous, champion ! 🎉 » |
-| « Pourquoi cette séance — ta base est solide (CTL 42), on ajoute de l'intensité courte. » | « Séance générée par notre algorithme intelligent. » |
+| « Pourquoi cette séance — des répétitions courtes à 4:05 /km pour gagner en vitesse avant les séances à allure marathon. » | « Séance générée par notre algorithme intelligent. » |
 | « Comment tu l'as sentie ? » (Ressenti) | « Veuillez évaluer votre séance. » |
 | « Analyse en cours… Je regarde tes 800 m un par un. » | « Chargement… » |
-| « Point fort : 5 répétitions sur 6 dans la cible (4:03 de moyenne). » | « Super séance, bravo ! » (compliment sans chiffre) |
+| « Point fort : 5 répétitions sur 6 dans la cible (4:04 de moyenne). » | « Super séance, bravo ! » (compliment sans chiffre) |
 | « Avis indisponible pour cette séance. Tes données restent justes. » | « L'IA a planté. » |
 | « manquée » | « Tu as raté ta séance ! » |
 | « Plan impossible : la sortie longue dépasserait de plus de 10 % ta plus longue sortie des 30 derniers jours. » | « Impossible de générer le plan. » |
 | Une ligne de raison par décision (NFR-5). | Paragraphes d'explication, jargon non expliqué. |
 | « ⚠️ Règle franchie — sortie longue la veille d'un fractionné. Garde un jour facile entre les deux. » | « Action non autorisée. » |
+| « Allégé car 🥵 ×3 et FC au repos au-dessus de ta normale depuis 7 jours. » (l'écart mesuré) | « Tu es en surmenage. » (un seuil présenté comme un fait) |
+| « Consulte un professionnel de santé avant de reprendre. » (orienter) | « C'est sûrement une fracture de fatigue. » (diagnostiquer) |
+| Une décision se justifie par une allure, une FC, un Ressenti, un volume. | Citer la CTL ou une tendance indicative comme raison d'une décision (NFR-10). |
 
-### Microcopies validées (maquettes)
+### Microcopies validées
+
+Dans l'ordre du parcours.
 
 | Où | Texte |
 |---|---|
-| Séance *en attente de la course* | « Pas encore de course. Ouvre HealthFit pour l'envoyer, puis tire pour rafraîchir. » |
+| Import de l'historique | « Je récupère d'abord tes 12 derniers mois. Le reste arrive ensuite, parfois sur plusieurs jours : tu peux continuer. » |
+| Import — panne | « L'import s'est arrêté : clé intervals.icu refusée. » + « Réessayer » |
+| Profil — Seuil d'allure | Libellé « Seuil d'allure (min/km) » ; aide « Estimé sur tes 16 dernières semaines. L'allure que tu peux tenir longtemps en restant régulier. Confirme-la ou corrige-la : toutes tes allures en dépendent. » |
+| Profil — estimation impossible | « Pas assez de courses récentes pour l'estimer. Saisis ton seuil pour continuer. » |
+| Profil — bouton désactivé | « Saisis ton Seuil d'allure pour continuer. » |
+| Profil — blessures | « Pris en compte pour construire ton plan. Une douleur aujourd'hui ? Passe par Empêchement › Blessé. » |
+| Nouvel Objectif — sous-titre | « Ton plan ira jusqu'à la date de ton objectif. » |
+| Nouvel Objectif — aides | « Soit 4:57 /km de moyenne. » · « 20 semaines de préparation. » · « Repris de ton Profil coureur. » · « Pris en compte pour construire ton plan. » |
+| Nouvel Objectif — chrono irréaliste (exemple : 3 h 10 visé) | « ⚠️ Chrono jugé réaliste : 3 h 20 — d'après ton semi en 1 h 44 (septembre 2026). Ces équivalences sont souvent optimistes et leur base scientifique est faible. » + « Garder mon chrono » |
+| Nouvel Objectif — date refusée | « Trop proche : il faut au moins 4 semaines de plan. Choisis une date à partir du 13 décembre. » |
+| Nouvel Objectif — bouton désactivé | « Corrige la date pour continuer. » |
+| Nouvel Objectif — type de date | « C'est une épreuve » (« Ton plan finira par un affûtage. ») · « Date cible » |
+| Génération — panne | « Je n'ai pas pu préparer ton plan. » + « Réessayer » |
+| Plan proposé — titre | « Ton plan est prêt » |
+| Plan proposé — Méthode | « Daniels : la majorité de ton temps en endurance facile. Les études montrent peu d'écart entre les méthodes. » |
+| Plan proposé — dernier Bilan | « Ton dernier plan : 94 % du volume tenu, 86 % de conformité. Celui-ci part de là. » |
+| Plan proposé — sortie | « Décider plus tard » ; Accueil : « Plan proposé à relire » |
+| Plan proposé — Mode Reprise | « Ton plan démarre en Mode Reprise : 16 jours sans course. Allures réduites, première semaine à moitié volume au plus. » |
+| Sheet Consigne — titre | « Qu'est-ce qui ne va pas ? » |
+| Reprise — refus | « Ne pas reprendre maintenant » |
+| Confirmation de remplacement | « Remplacer ton plan actuel ? » + « Il sera annulé et ses séances à venir retirées de ta montre. » → « Remplacer » / « Garder mon plan actuel » |
+| Accueil — proposition fermée | « Proposition en attente » + son sujet (« allures », « allègement », « reprise », « empêchement », « ta demande ») + « · aujourd'hui » si elle expire le soir |
+| Séance *en attente de la course* | « Pas encore de course. Ouvre HealthFit pour l'envoyer, puis rafraîchis. » + « Rafraîchir » |
 | Sheet Ressenti — titre | « Comment tu l'as sentie ? » |
 | Sheet Ressenti — sous-titre | « Ta course est arrivée. Ton ressenti d'abord, les chiffres ensuite. » |
 | Sheet Ressenti — rappel | « Un seul choix, il ne pourra plus être modifié. » |
+| Sheet Ressenti — envoi impossible | « Ton ressenti n'a pas pu être envoyé. » + « Réessayer » / « Plus tard » |
+| Mon avis (IA) — erreur d'analyse | « Je n'ai pas pu analyser ta course. Tes données restent justes. » + « Relancer » / « Arrêter l'analyse » |
+| Contexte de la Course | « 24 °C pendant la course » · « Température non disponible » · « Jugé sur l'allure brute : pas d'allure ajustée à la pente. » |
+| Sortie longue — dérive | « Ta FC monte sur le dernier tiers : c'est normal, ça ne compte pas dans le verdict. » |
 | Mes notes — rappel | « Pour toi seul, jamais envoyé à l'IA. » |
+| Mes notes hors ligne | « Disponible une fois reconnecté. » |
 | Sheet Modifier — sous-titre | « Chaque changement est revérifié, puis republié sur ta montre. » |
-| Sheet Consigne — titre | « Qu'est-ce qui ne va pas ? » |
-| Plan proposé — titre | « Ton plan est prêt » |
-| Nouvel Objectif — sous-titre | « Ton plan ira de demain jusqu'au jour de ta course. » |
-| Nouvel Objectif — aides | « Soit 4:57 /km de moyenne. » · « 20 semaines de préparation. » · « Repris de ton Profil coureur. » · « Pris en compte pour construire ton plan. » |
-| Nouvel Objectif — chrono irréaliste | « ⚠️ Chrono jugé réaliste : 3 h 41 — d'après ton semi en 1 h 44 (mars 2026), ton meilleur record des 6 derniers mois. » + « Garder mon chrono » |
-| Nouvel Objectif — date refusée | « Trop proche : il faut au moins 4 semaines de plan. Choisis une date à partir du 13 décembre. » |
+| Volume hebdomadaire dépassé | « Volume de la semaine 5 : +14 % par rapport à la semaine 3, dernière semaine non allégée. » |
+| Demande à l'IA périmée | « Ton plan a changé entre-temps. Refais ta demande. » |
+| Demande à l'IA — attente / panne | « Je regarde ta semaine… » · « Je n'ai pas pu répondre. Ton plan n'a pas changé. » + « Réessayer » |
+| Empêchement — titre | « Qu'est-ce qui t'empêche ? » |
+| Dernière minute — question | « Footing 8 km d'aujourd'hui : annuler ou déplacer ? » |
+| Malade — question | « Fièvre ou symptômes sous le cou ? » + « Toux grasse ou poitrine encombrée, courbatures généralisées, troubles digestifs. » → « Oui » / « Non » |
+| Malade — titre de la proposition | « 5 jours sans course, puis reprise progressive » |
+| Malade — signaux d'alarme | « Douleur dans la poitrine, palpitations, essoufflement anormal : arrête tout effort et consulte un médecin. Si c'est intense ou si ça dure, appelle le 15 ou le 112. » |
+| Malade, « Non » — proposition | « Séance allégée aujourd'hui » + « Symptômes au-dessus du cou seulement : reprise normale vers le 19 janvier. » ; action secondaire « Annuler plutôt la séance » |
+| Blessé — question | « Comment est la douleur ? » → « **Forte ou gênante** — un seul signe suffit : osseuse, présente à la marche, qui modifie ma foulée, ou au-dessus de 5/10 » / « **Légère** : 5/10 au plus, sans changer ma foulée » / « **Autre** : choisir, suspendre ou annuler le plan » |
+| Blessé — douleur sérieuse | « Ton plan passe en pause. Consulte un professionnel de santé avant de reprendre. » |
+| Blessé léger — proposition | « Plan allégé » + « Douleur légère : moins de charge, le temps que ça passe. » |
+| Blessé, « Autre » | « Suspendre ou annuler le plan ? » → « Suspendre le plan » / « Annuler le plan » |
+| Proposition — Seuil d'allure | Titre « Tes allures deviennent plus rapides » + « 4 s/km de mieux à partir de demain : nouveau meilleur 5 km (22:10). » (à la baisse : « Tes allures deviennent plus lentes ») |
+| Proposition — reprise | « 16 jours sans course. Je te propose de reprendre en douceur, en Mode Reprise. » + « Voir la reprise » |
+| Proposition — fermer | « Décider plus tard » |
+| Proposition — échéance | « À décider aujourd'hui » · trop tard : « Cette proposition a expiré. Ton plan n'a pas changé. » |
+| Proposition recalculée | « Ton plan a changé entre-temps. Voici la proposition à jour. » |
+| Surmenage observé | « Signes de fatigue le 12 déc. : 🥵 ×3 et FC au repos au-dessus de ta normale. Observé seulement, ton plan ne change pas. » |
+| Ligne de base incomplète | « Ligne de base en construction : 12 jours sur 28. Pas encore utilisée. » |
+| Arrêter — attente | « Je récupère tes dernières courses avant de faire ton bilan… » |
 | Bilan — titre / pied | « Bilan de ton plan » · « Ton prochain plan partira de ce bilan. » |
 | Historique — sous-titre | « Touche un plan pour revoir son bilan. » |
+| Réussite | « Plan mis à jour. » |
+| Action impossible (erreur) | « Rien n'a été enregistré. Réessaie. » |
+| Serveur injoignable | « Serveur injoignable — vérifie Tailscale. Données de 18 h 12. » |
 
 ### Libellés de la Matrice (FR-15)
 
@@ -100,50 +155,127 @@ Repris du PRD, affichés en une ligne « État du jour — … » sous l'en-têt
 | **Respectée** | marge, en progrès | dans le Plan | à la limite, à surveiller |
 | **Non respectée** | Séance mal calibrée ou trop prudente | exécution à revoir | fatigue probable |
 
+**Ressenti seul** : sans Conformité évaluable (Course libre, ou tours ≠ Blocs), il n'y a pas de case de Matrice. La ligne devient « État du jour — 🥵 dur · non comparé au plan ».
+
 ## Component Patterns
 
 Comportement uniquement ; le visuel est décrit dans `DESIGN.md` § Components.
 
 | Composant | Où | Règles de comportement |
 |---|---|---|
-| Barre d'onglets | Partout sauf onboarding, Génération en cours, Plan proposé et sheets | 4 onglets ; nouveau tap sur l'onglet actif = retour en haut de sa pile. Point d'alerte sur Synchro en cas d'erreur de synchro. |
-| Carte Séance du jour | Accueil | Unique (FR-20). Tap n'importe où ou « Voir le détail » → Détail Séance. Contenu selon l'état (voir State Patterns). Jour sans Séance : carte « Repos » + prochaine Séance ; « Voir le détail » ouvre cette prochaine Séance. |
+| Barre d'onglets | Partout sauf onboarding, Génération en cours, Plan proposé et sheets | 4 onglets ; nouveau tap sur l'onglet actif = retour en haut de sa pile. Point d'alerte sur Synchro en cas d'erreur de synchro, annoncé « Synchro, erreur de synchro ». |
+| Carte Séance du jour | Accueil | Unique (FR-20). Tap n'importe où ou « Voir le détail » → Détail Séance (un seul arrêt VoiceOver : « Voir le détail, Fractionné 6×800 m »). Contenu selon l'état (voir State Patterns). Jour sans Séance : carte « Repos » + prochaine Séance ; « Voir le détail » ouvre cette prochaine Séance. |
 | Bouton icône calendrier | Accueil | → Plan › Plan actuel, semaine courante dépliée. |
 | Progression de la semaine | Accueil | Lecture seule ; un segment par Séance, allumé quand elle est *réalisée*. |
 | Ligne « pourquoi » | Carte Séance, Plan proposé, propositions d'Ajustement | Toujours une ligne (NFR-5). Jamais tronquée sans moyen de la lire en entier. |
-| Carte « Mon avis (IA) » | Détail Séance | Apparaît seulement après le Ressenti (FR-12). Exactement 3 parties : Point fort · À améliorer · Pour la suite (FR-14). Si la Séance est non respectée : « ce qui a manqué » + « comment faire mieux ». |
-| « Tes données » | Détail Séance | 1 chiffre principal + 2 secondaires (FR-14), visuellement séparés de l'avis ; masqués tant que le Ressenti n'est pas posé. Lien « Voir dans intervals.icu ». |
-| Ligne de Bloc | Détail Séance | Avant la Course : Bloc, durée/distance, cible (FR-21). Après : réalisé + verdict mot + icône (FR-13). Si tours ≠ Blocs ou Course non planifiée : pas de verdict par Bloc, bannière « Analyse globale : les tours de ta montre ne correspondent pas aux blocs prévus ». |
-| Carte graphe | Détail Séance, sous « Tes données » | Lecture seule, pas d'interaction en v1 ; texte alternatif résumant la série. |
-| Notes perso | Bas du Détail Séance | Texte libre « Mes notes », jamais envoyé à l'IA. Enregistrement automatique à la sortie du champ. |
-| Sheet Ressenti | Détail Séance | 3 options, un tap = choix + fermeture → « Analyse en cours… ». Non fermable sans réponse (pas de poignée, ni glisser ni tap sur le voile) ; Ressenti non modifiable ensuite. |
-| Sheet Rattachement | Détail Séance / Accueil | « Oui, c'est elle » / « Non, course libre » ; un tap (FR-11). |
-| Sheet Empêchement | Plan actuel ; Détail de la Séance du jour (raccourci) | Raccourci visible sur la **Séance du jour** uniquement tant qu'elle est *à venir* — masqué dès qu'elle est *réalisée* et sur toute autre Séance (FR-17 : 2 taps depuis l'Accueil). Tap 1 « Empêchement », tap 2 type. Au plus une question (Malade : « Symptômes au-dessus ou en dessous du cou ? » ; Dernière minute : « Annuler ou déplacer ? » ; Blessé : « Suspendre ou annuler le plan ? »). Proposition + pourquoi, « Confirmer » d'un tap ; « Refuser » = Plan inchangé (FR-19). |
-| Sheet Modifier | Plan actuel | Disponible seulement sur une Séance à venir sans Course rattachée ; une Séance passée ou rattachée n'affiche pas « Modifier » (verrouillée, FR-22). Choix du mode, puis : **Déplacer** (Séance → sélecteur de jour ; seuls les jours futurs, libres et antérieurs à l'Objectif sont sélectionnables, les autres sont grisés) ; **Modifier à la main** (distance, allure, type) ; **Demander à l'IA** (FR-22, confirmé comme un Ajustement FR-19 : champ texte libre → proposition + pourquoi → « Confirmer » / « Refuser »). Toute modification enregistrée est republiée (FR-9). Après Déplacer / Modifier à la main, l'app vérifie les garde-fous FR-5 (FR-22) : un garde-fou de **sécurité physique** franchi → modification **refusée** (bannière nommant le garde-fou, « Enregistrer » désactivé, rien n'est publié) ; un écart aux **préférences du Profil** (jour disponible, jour de la sortie longue) → autorisé ponctuellement, avec une ligne d'information « Hors de tes jours habituels · ton profil ne change pas ». |
-| Plan proposé | Après génération | Méthode + raison, semaines dépliables (lisibles avant acceptation, FR-5). Barre d'action **fixe à l'écran** pendant le défilement. « Valider le plan » → *actif* + Publication → Accueil. « Refuser » → sheet Consigne. |
-| Étapes de génération | Génération en cours | Trois étapes (Profil lu · Méthode choisie · Garde-fous vérifiés) : faite ✓, en cours (pastille pulsante), pas commencée (point gris). VoiceOver annonce « fait » / « en cours » ; zone `status`. Tentatives invisibles. |
+| Carte « Mon avis (IA) » | Détail Séance | Apparaît seulement après le Ressenti (FR-12). Exactement 3 parties : Point fort · À améliorer · Pour la suite (FR-14). Si la Séance est non respectée, l'avis dit aussi ce qui a manqué et comment faire mieux. Course libre ou sans Plan actif : avis global, sans le rôle dans le Plan ni l'Objectif. |
+| « Tes données » | Détail Séance | 1 chiffre principal + 2 secondaires (FR-14), visuellement séparés de l'avis ; masqués tant que le Ressenti n'est pas posé, **comme sur tous les autres écrans** (Plan actuel, Profil coureur, Accueil ; AD-23). Une tendance (FC à allure comparable, découplage) porte la mention « tendance » : elle n'entre jamais dans un verdict. Lien « Voir dans intervals.icu ». |
+| Ligne de Bloc | Détail Séance | Avant la Course : Bloc, durée ou distance, cible (FR-21). Après : réalisé + verdict, en mot et icône (FR-13). Cible affichée et calcul du verdict : voir « Bloc : cible et verdict ». |
+| Sensations attendues | Détail Séance, sous le but | Une ligne par Séance, avant la Course (« Tu dois pouvoir parler en phrases complètes. ») ; après la Course, but et sensations sont rappelés en tête de « Bloc par Bloc ». Absente de la carte d'Accueil et des Courses libres (FR-21). |
+| Contexte de la Course | Détail Séance, au-dessus de « Bloc par Bloc » | Température, ou « Température non disponible » ; signale l'allure brute si l'allure ajustée manque. Informatif, ne change pas le verdict (FR-13). |
+| Carte graphe | Détail Séance, sous « Tes données » | Lecture seule, pas d'interaction en v1 ; texte alternatif résumant la série. Sortie longue : **deux graphes empilés**, FC puis allure, chacun avec son titre. |
+| Notes perso | Bas du Détail Séance | Texte libre « Mes notes », jamais envoyé à l'IA. Enregistrement automatique à la sortie du champ. **Hors ligne : champ désactivé**, texte existant lisible, aucun brouillon local. |
+| Sheet Ressenti | Détail Séance, Détail d'une Course libre | 3 options, un tap = choix + fermeture → « Analyse en cours… ». Non fermable sans réponse (pas de poignée, ni glisser ni tap sur le voile) ; Ressenti non modifiable ensuite. **Seule exception** : si l'envoi échoue (réseau, serveur), « Réessayer » ou « Plus tard » ; la sheet revient à la reconnexion et les chiffres restent masqués d'ici là. Le rappel « Un seul choix… » est lu avec la question, avant les options ; les taps des 500 premières millisecondes sont ignorés. Plusieurs Courses en attente : une sheet par Course, de la plus ancienne à la plus récente. |
+| Sheet Rattachement | Détail Séance / Accueil | « Oui, c'est elle » / « Non, course libre » ; un tap (FR-11). **Non fermable sans réponse**, comme la sheet Ressenti : sans elle, la Course resterait sans Ressenti ni Feedback. Le rattachement se tranche **avant** le Ressenti de cette Course, qui s'ouvre juste après. |
+| Sheet Empêchement | Plan actuel ; Détail de la Séance du jour (raccourci) | Raccourci visible sur la **Séance du jour** tant qu'elle n'est pas *réalisée*, sur aucune autre Séance. Après la Course, l'accès reste Plan actuel (écart assumé à FR-12). Deux taps suffisent : le raccourci, puis le type. Ensuite, une question au plus, avec « ‹ Retour ». Réponses et effets : voir « Empêchement : réponses et effets ». |
+| Sheet Modifier | Plan actuel (bouton unique en tête d'écran) | Choix du mode, puis « Quelle séance ? » pour Déplacer et Modifier à la main : seules les Séances à venir sans Course rattachée sont proposées (FR-22). Modes et vérifications : voir « Modifier : modes et vérifications ». |
+| Plan proposé | Après génération, reprise | Plan à lire avant de décider, barre d'action **fixe à l'écran** pendant le défilement. Contenu et effet des boutons : voir « Plan proposé : contenu et décision ». |
+| Étapes de génération | Génération en cours | Trois étapes (Profil lu · Méthode choisie · Garde-fous vérifiés) : faite ✓, en cours (pastille pulsante), pas commencée (point gris). VoiceOver annonce « fait » / « en cours » ; seule l'étape qui change est annoncée. Tentatives invisibles. |
 | Sheet Consigne | Plan proposé | Champ obligatoire : « Régénérer » désactivé tant qu'il est vide (FR-6). |
-| Section de semaine | Plan actuel, Plan proposé | Semaine courante dépliée par défaut ; les autres repliées ; tap = déplier/replier. Tap sur une Séance → Détail Séance. |
-| Formulaire Objectif | Nouvel Objectif | Date à moins de 4 semaines refusée dès la saisie, sous le champ, texte d'erreur qui propose la première date possible (FR-4) ; **« Créer mon plan » désactivé tant que la date est refusée** (la date seule bloque). Chrono irréaliste : bannière d'avertissement « Chrono jugé réaliste : 3 h 41 » + raison chiffrée, puis « Garder mon chrono » (non bloquant) ; **la bannière disparaît après « Garder mon chrono »**. Jours disponibles et **jour de la sortie longue préremplis depuis le Profil coureur**. |
+| Sheet Proposition | Ouverture, Accueil, sheets Empêchement et Modifier (IA) | Pourquoi en une ligne + Séances touchées ; « Confirmer » / « Refuser » / **« Décider plus tard »**. Elle ne se rouvre pas seule : la ligne « Proposition en attente » la rouvre. « Voir les 12 autres » étend la zone défilante et garde le focus sur la première ligne révélée. Échéances et refus : voir « Proposition : échéance et refus ». |
+| Ligne « Proposition en attente » | Accueil, sous « Dernier feedback » | Une seule ligne, pour la proposition la plus prioritaire ; tap → Sheet Proposition. Disparaît une fois tranchée ou expirée. |
+| Suivi du surmenage | Plan › Profil coureur | Une ligne : dernier épisode observé, Ligne de base en construction, ou « Rien à signaler ». Lecture seule, jamais reprise sur l'Accueil. Le calibrage (épisodes passés à dater) se fait en ligne de commande : aucun écran en v1. |
+| Section de semaine | Plan actuel, Plan proposé | Semaine courante dépliée par défaut ; les autres repliées ; tap = déplier/replier. Tap sur une Séance → Détail Séance. Semaines du lundi au dimanche. Repères : « cette semaine », « allégée », « affûtage », « reprise ». Les **Courses libres** de la semaine s'y ajoutent à leur date, avec le badge « Course libre » ; elles ne comptent pas dans la progression de la semaine. |
+| Formulaire Objectif | Nouvel Objectif | Choix « C'est une épreuve » (par défaut) / « Date cible » : seule une Épreuve impose l'affûtage (FR-5). Date à moins de 4 semaines refusée dès la saisie, sous le champ, texte d'erreur qui propose la première date possible (FR-4) ; **« Créer mon plan » désactivé tant que la date est refusée** (la date seule bloque). Chrono irréaliste : bannière d'avertissement « Chrono jugé réaliste : … » + raison chiffrée et limite de la méthode, puis « Garder mon chrono » (non bloquant) ; **la bannière disparaît après « Garder mon chrono »**. Jours disponibles et **jour de la sortie longue préremplis depuis le Profil coureur**. |
 | Sélecteur natif | Nouvel Objectif (distance, chrono, date, jours de course par semaine) | Tap sur le champ → sélecteur natif iOS ; la valeur choisie s'affiche dans le champ, avec son aide dessous (allure moyenne, nombre de semaines). |
 | Puces à choix unique | Jour de la sortie longue (Nouvel Objectif), nouveau jour (sheet Déplacer) | Un seul jour actif ; tap sur un autre jour = déplacement de la sélection. Pour la sortie longue, seuls les jours disponibles sont sélectionnables ; les autres sont grisés. Rôle radio pour VoiceOver. Les puces bascule (jours disponibles) restent à choix multiple. |
-| Formulaire Profil coureur | Onboarding, Plan › Profil coureur | Valeurs importées éditables ; « Valider mon profil » requis une fois avant tout Plan (FR-2). |
+| Formulaire Profil coureur | Onboarding, Plan › Profil coureur | Records, FC au repos et durée de sommeil en **lecture seule** (ils viennent d'intervals.icu). **Seuil d'allure corrigible à tout moment** : à l'onboarding dans le formulaire, ensuite par « Corriger » dans Profil coureur › Seuil d'allure ; la correction suit les règles d'un changement de seuil (Séances à partir du lendemain, historique avec la raison « Corrigé par toi »). « Valider mon profil » requis une fois avant tout Plan (FR-2), **désactivé tant que le Seuil d'allure est vide**. Seuil estimé sur 16 semaines, sinon sur 12 mois, sinon saisie obligatoire. |
 | Ligne de liste | Hub Plan, Synchro, Profil | Tap → écran ou détail ; chevron si navigation. |
 | Ligne d'Historique | Plan › Historique | 2e ligne : dates + durée, ou « arrêté en semaine 3 » pour un Plan *annulé*. Tap → **son Bilan** (Plan › Bilan). |
-| Blocs du Bilan | Plan › Bilan | Lecture seule, calculés sans IA : Volume (réalisé vs prévu, Séances manquées) · Conformité moyenne · Forme et records (CTL début → fin, chiffres seuls ; pas de graphe CTL en v1, peut-être plus tard) · Ressentis (répartition 😌 / 😐 / 🥵). Ligne « Historique » → Plan › Historique. Bouton principal unique « Définir un nouvel objectif ». |
-| Bouton « Resynchroniser » | Synchro | Republie le Plan (FR-10) ; état « Publication… » puis ✅ / ⚠️. |
-| Bouton « Reprendre » | Plan actuel, Accueil (Plan *suspendu*) | Seul moyen de réactiver un Plan *suspendu* (FR-17) ; passe par la génération (FR-19). |
-| « Arrêter le plan » | Plan actuel, **en bas de la liste** (loin des actions courantes) | Confirmation → Plan *annulé*, Séances à venir retirées d'intervals.icu, Bilan calculé (FR-8). |
+| Blocs du Bilan | Plan › Bilan | Lecture seule, calculés sans IA : Volume (réalisé vs prévu, Séances manquées) · Conformité moyenne (hors Courses non évaluables, dont le nombre est affiché) · Forme et records (CTL début → fin, mention « indicatif », chiffres seuls ; pas de graphe CTL en v1, peut-être plus tard) · Ressentis (répartition 😌 / 😐 / 🥵). Ligne « Historique » → Plan › Historique. Bouton principal unique « Définir un nouvel objectif ». |
+| Bouton « Resynchroniser » | Synchro › Publication | Republie le Plan (FR-10) ; état « Publication… » puis ✅ / ⚠️. |
+| Bouton « Rafraîchir » | Détail Séance *en attente de la course* ; Synchro › Réception des Courses | Équivalent visible du tirer pour rafraîchir : cherche les nouvelles Courses (FR-11). |
+| Action « Nouvel objectif » | Plan actuel, en bas, au-dessus d'« Arrêter le plan » | → Nouvel Objectif (FR-7). Le Plan en cours ne change pas avant la confirmation de remplacement. |
+| Bouton désactivé | Partout | Une ligne juste au-dessus dit pourquoi ; le bouton reste atteignable au VoiceOver et un tap mène au champ fautif. |
+| Carte « Bilan de ton plan » | Hub Plan | Tap → Plan › Bilan. Visible tant qu'aucun Plan n'est *proposé*, *actif* ou *suspendu*. |
+| Bouton « Reprendre » | Plan actuel, Accueil (Plan *suspendu*) | Seul moyen de réactiver un Plan *suspendu* (FR-17) ; passe par la génération (FR-19) et la relecture ; **refuser laisse le Plan *suspendu***. Après 14 jours sans Course : Mode Reprise. |
+| « Arrêter le plan » | Plan actuel, **en bas de la liste** (loin des actions courantes) | Confirmation → synchro préalable (état d'attente, voir Microcopies) → Plan *annulé*, Séances à venir retirées d'intervals.icu, Bilan calculé (FR-8). |
 
-### « Tes données » par type de Séance (validé)
+### Bloc : cible et verdict
+
+| Type de Bloc | Cible affichée | Verdict |
+|---|---|---|
+| Fractionné, tempo, seuil, allure de course | Allure | Sur l'allure ajustée à la pente, avec une tolérance de ±5 s/km autour de la plage affichée : 4:12 pour une cible 4:00–4:10 est « respecté » |
+| Tout le reste : footing, sortie longue, échauffement, récupération, retour au calme | FC, avec l'allure approximative en indication (« ≈ 5:40 /km »), dans le Détail Séance seulement | Sur le % de temps dans la zone, affiché après la Course. Bloc de plus de 60 min : sur ses deux premiers tiers ; la dérive de fin est affichée à titre indicatif |
+
+Si les tours ne correspondent pas aux Blocs : pas de verdict par Bloc, mais la bannière « Analyse globale : les tours de ta montre ne correspondent pas aux blocs prévus ». Course libre : pas de verdict par Bloc non plus.
+
+### Plan proposé : contenu et décision
+
+De haut en bas :
+
+1. **Mode Reprise**, s'il s'applique : sa raison en une ligne.
+2. **Méthode** et sa raison en une ligne.
+3. **Référence au dernier Bilan**, en une ligne toujours visible (SM-6).
+4. **« En savoir plus »**, replié par défaut : déplie le récit de l'IA (Objectifs secondaires, blessures).
+5. **Semaines dépliables**, lisibles avant acceptation (FR-5), avec les repères « allégée », « affûtage », « reprise ».
+
+| Bouton | Effet |
+|---|---|
+| « Valider le plan » | Plan *actif* + Publication → Accueil |
+| « Refuser » | Sheet Consigne. Pour une reprise, elle propose aussi « Ne pas reprendre maintenant » : le Plan reste dans son état (*suspendu* ou *actif*) |
+| « Décider plus tard » | Accueil ; le Plan reste *proposé*. L'Accueil et le hub Plan affichent « Plan proposé à relire » ; un Plan *actif* continue normalement |
+
+### Proposition : échéance et refus
+
+| Proposition | Échéance | « Refuser » |
+|---|---|---|
+| Imprévu, reprise, surmenage, demande à l'IA | **Fin du jour**, affichée dans la sheet ; confirmer trop tard montre le message d'expiration | Plan inchangé |
+| Seuil d'allure | Aucune | Allures actuelles gardées jusqu'à la revue suivante (FR-23) |
+
+Reprise : le bouton principal est « Voir la reprise », qui ouvre Plan proposé.
+
+### Empêchement : réponses et effets
+
+Séance visée : la Séance du jour si elle n'est pas *réalisée*, sinon la prochaine ; elle est nommée dans la question. Chaque effet passe par la Sheet Proposition, avec la liste des Séances touchées. « Refuser » laisse le Plan inchangé (FR-19). Redéclarer le même type remplace le protocole en cours.
+
+| Type | Réponse | Effet proposé |
+|---|---|---|
+| Dernière minute | Annuler | Séance *annulée* |
+| Dernière minute | Déplacer | Sélecteur de jour de « Déplacer » |
+| Malade | Oui | Séances annulées au moins 5 jours, reprise par paliers d'au moins 48 h, pas d'entraînement normal avant environ J10 ; signaux d'alarme |
+| Malade | Non | Séance du jour **allégée par défaut**, ou annulée au choix ; reprise normale vers J5 ; signaux d'alarme |
+| Blessé | Forte ou gênante (un seul critère suffit) | Plan *suspendu* + conseil de consulter |
+| Blessé | Légère | Plan adapté : charge réduite, reste *actif* |
+| Blessé | Autre | « Suspendre le plan » ou « Annuler le plan » |
+
+### Modifier : modes et vérifications
+
+| Mode | Saisie |
+|---|---|
+| Déplacer | Jour cible : futur, libre, avant l'Objectif ; les autres jours sont grisés |
+| Modifier à la main | Type, distance, **intensité** : choix dans une liste nommée (« Endurance », « Seuil », « Intervalles »…), avec la cible qui en résulte (« 4:38–4:46 /km » ou « 135–148 bpm »). Jamais de valeur libre |
+| Demander à l'IA | Une phrase, une semaine au plus → attente → Sheet Proposition |
+
+Toute modification enregistrée est republiée (FR-9). Vérification des garde-fous (FR-22) :
+
+| Écart | Résultat |
+|---|---|
+| Sécurité physique | Refusé : bannière d'avertissement nommant le garde-fou (« Sortie longue à 24 km : +20 % au lieu de 10 % max »), « Enregistrer » désactivé ; Badr choisit une autre valeur ou « Annuler ». Seules les hausses de risque sont refusées, jamais une réduction de charge. Après un allègement pour surmenage : « Séance allégée il y a 3 jours (surmenage) : pas de hausse avant le 12 déc. » |
+| Volume hebdomadaire > +10 % | Enregistré : bannière d'avertissement d'une ligne qui nomme l'écart et la semaine de référence (« Volume de la semaine 5 : +14 %… »), « Enregistrer » actif. Vaut aussi pour une demande à l'IA |
+| Préférences du Profil | Enregistré : ligne d'information « Hors de tes jours habituels · ton profil ne change pas », « Enregistrer » actif. Vaut aussi pour une demande à l'IA et pour « Déplacer » dans Empêchement |
+
+### « Tes données » par type de Séance
 
 | Type | Principal | Secondaires | Graphe |
 |---|---|---|---|
 | Fractionné | Allure moyenne des Blocs rapides vs cible | Distance totale · FC moyenne des Blocs rapides | Allure par répétition + zone cible |
 | Tempo / seuil / allure de course | Allure moyenne des Blocs à allure vs cible | Distance totale · FC moyenne de ces Blocs | Allure au fil de la Course + zone cible |
-| Footing / récupération | % du temps dans la zone FC cible | Distance · allure moyenne | FC au fil de la Course + zone |
-| Sortie longue | Distance | % du temps en zone FC · allure moyenne | FC et allure au fil de la Course |
-| Course non planifiée | Distance | Allure moyenne · FC moyenne | Allure au fil de la Course |
+| Footing / récupération | % du temps dans la zone FC cible | Distance · **FC à allure comparable** (tendance) | FC au fil de la Course + zone |
+| Sortie longue | Distance | % du temps en zone FC (deux premiers tiers si > 60 min) · **découplage allure / FC** (tendance) | FC au fil de la Course + zone, puis allure (deux graphes) |
+| Course libre | Distance | Allure moyenne · FC moyenne | Allure au fil de la Course |
+
+Une tendance absente (historique insuffisant, données manquantes) est remplacée par l'**allure moyenne**. Les allures comparées à une cible sont ajustées à la pente.
 
 ## State Patterns
 
@@ -151,26 +283,29 @@ Comportement uniquement ; le visuel est décrit dans `DESIGN.md` § Components.
 
 | État | Traitement |
 |---|---|
-| *à venir* | But, chiffres prévus, pourquoi, « Voir le détail ». Sur le Détail de la Séance du jour : raccourci « Empêchement ». |
-| *en attente de la course* | Badge neutre « en attente de la course » (FR-11) + ligne de rappel HealthFit (voir Microcopies validées). |
-| Course détectée, Ressenti non posé | Sheet Ressenti ouverte automatiquement **une fois la Course synchronisée et rattachée** (FR-12). Aucun chiffre affiché avant. |
-| Analyse en cours… | Carte « Mon avis (IA) » : pastille pulsante + « Analyse en cours… » + skeleton. « Tes données » et Conformité visibles dessous (chiffres déterministes). Cible < 30 s (NFR-9). Pas de message d'attente prolongée. |
-| Erreur d'analyse | Message clair + « Relancer » / « Arrêter l'analyse ». 2 relances au plus par Feedback, et seulement tant que le Plan est actif ; ensuite « Relancer » disparaît (FR-14). « Arrêter l'analyse » mène à l'état « Avis indisponible ». |
+| *à venir* (jours futurs) | But, chiffres prévus, pourquoi, « Voir le détail ». |
+| *en attente de la course* (le jour J, dès minuit, jusqu'à la Course) | Même contenu qu'*à venir*, avec le badge neutre « en attente de la course » (FR-11). Détail Séance : raccourci « Empêchement », rappel HealthFit et « Rafraîchir ». |
+| Course détectée, Ressenti non posé | Sheet Ressenti ouverte automatiquement **une fois la Course synchronisée et son rattachement tranché** (FR-12), donc en fin de synchro. Aucun chiffre affiché avant, sur aucun écran. |
+| Analyse en cours… | Carte « Mon avis (IA) » : pastille pulsante + « Analyse en cours… » + skeleton. « Tes données » et Conformité visibles dessous (chiffres déterministes). Cible < 30 s (NFR-9). Fermer puis rouvrir l'app retrouve l'analyse là où elle en est. Pas de message d'attente prolongée. |
+| Erreur d'analyse (panne : réseau, LLM) | « Je n'ai pas pu analyser ta course. Tes données restent justes. » + « Relancer » / « Arrêter l'analyse ». 2 relances au plus par Feedback, et seulement tant que le Plan est *actif* ; sinon « Relancer » n'apparaît pas (FR-14). « Arrêter l'analyse » mène à « Avis indisponible ». |
 | *réalisée* · Feedback prêt | Avis, données, Blocs, graphes, notes. Badge « respectée » / « non respectée » + note de Conformité %. Raccourci « Empêchement » masqué. |
-| Avis indisponible | Après 3 rejets (FR-14) ou « Arrêter l'analyse » : la carte affiche « avis indisponible » ; « Tes données » et Conformité restent visibles. Bouton « Relancer » qui relance la génération, dans la limite de 2 relances (FR-14). |
-| *manquée* | Badge neutre « manquée », le lendemain (FR-18). Aucune alerte, aucun Ajustement. |
+| Avis indisponible (3 rejets, ou analyse arrêtée) | La carte affiche « avis indisponible » ; « Tes données » et Conformité restent visibles. « Relancer » aux mêmes conditions que ci-dessus. |
+| *manquée* | Badge neutre « manquée », le lendemain (FR-18). Aucune alerte, aucun Ajustement. Une Course rattachée plus tard la fait passer à *réalisée*, tant que le Plan est *actif* ; un Imprévu déclaré après coup ne la change pas. |
 | *annulée* | Badge neutre « annulée » + raison en une ligne. |
-| Course non planifiée | Analyse globale, sans verdict par Bloc ; « Course libre ». |
+| Course libre | Ressenti, puis analyse globale sans verdict par Bloc ; badge « Course libre » ; « Ressenti seul » (voir Matrice). |
 
 ### Synchronisation
 
 | État | Où | Traitement |
 |---|---|---|
 | Synchro en cours (ouverture / tirer pour rafraîchir) | Accueil, Détail Séance | Indicateur discret « Synchro… » en haut ; contenu en cache affiché. |
-| Première synchro | Onboarding import | Barre de progression + « Ça peut prendre quelques minutes, ce n'est pas une erreur. » (FR-1). |
+| Premier import | Onboarding import | Barre de progression + texte d'attente (Microcopies). « Continuer » s'active quand les 12 derniers mois, ou tout l'historique disponible, sont là. Erreur : cause et « Réessayer » sur cet écran, car l'onglet Synchro est masqué ; l'import reprend où il s'était arrêté. Ensuite, « Import de l'historique : 60 % » dans Synchro, sans ⚠️ (FR-1). |
 | Synchro ✅ | Synchro | Dernière Séance publiée, dernière Course reçue, horodatées. |
-| Synchro ⚠️ | Synchro (+ point sur l'onglet) | Cause en clair (quota intervals.icu, clé, réseau) ; « Ton plan est conservé. » ; « Resynchroniser » (FR-10, NFR-7). |
-| Hors ligne | Global | Dernière version en cache affichée, bannière « Hors ligne — données de … ». |
+| Synchro ⚠️ | Synchro (+ point sur l'onglet) | Volet en cause (publication, réception des Courses ou sauvegarde) et cause en clair (quota intervals.icu, clé, réseau) ; « Ton plan est conservé. » ; « Resynchroniser » (FR-10, NFR-7). |
+| Hors ligne | Global | Dernière version en cache, en **lecture seule**, bannière « Hors ligne — données de … ». Boutons d'action désactivés, « Mes notes » désactivé, aucune sheet ouverte automatiquement ; rien n'est mis en attente d'envoi. |
+| Serveur injoignable | Global | Même comportement que hors ligne, avec une bannière distincte qui renvoie à Tailscale. |
+| Information de synchro | Synchro | Ligne neutre, sans point d'alerte : « Zones FC modifiées : appliquées au prochain plan. » |
+| Action en erreur | Écran ou sheet en cours | « Rien n'a été enregistré. Réessaie. » ; la saisie est conservée à l'écran. |
 
 ### Plan
 
@@ -178,17 +313,22 @@ Comportement uniquement ; le visuel est décrit dans `DESIGN.md` § Components.
 |---|---|
 | Aucun Plan (premier usage ou après *terminé* / *annulé*) | Accueil : « Pas de plan en cours » + « Définir un objectif » (FR-20, FR-7). |
 | Profil non validé | « Définir un objectif » mène d'abord au Profil coureur (FR-2). |
-| Génération en cours | Plein écran « Je prépare ton plan… » + Étapes de génération (voir Component Patterns) ; < 2 min (NFR-9). |
-| Échec de génération | « Plan impossible » + garde-fou violé nommé + « Modifier l'objectif » ; rien n'est publié (FR-5). |
-| *proposé* | Écran Plan proposé ; rien n'est publié tant qu'il n'est pas validé. |
-| *actif* | Plan actuel normal. Après Publication : bannière d'information « Ouvre HealthFit pour envoyer les séances sur ta montre. » |
-| *suspendu* | Accueil et Plan actuel : « Plan en pause » + raison + « Reprendre » (FR-17). Aucune Séance du jour. |
+| Génération en cours | Plein écran « Je prépare ton plan… » + Étapes de génération (voir Component Patterns) ; < 2 min (NFR-9). L'app peut être fermée : l'écran reprend à la dernière étape faite. |
+| Échec de génération | **Garde-fou** : « Plan impossible » + garde-fou nommé + « Modifier l'objectif ». **Panne** : message + « Réessayer ». **Reprise** : même cause affichée, + « Revenir au plan », qui garde son état. Rien n'est publié (FR-5). |
+| *proposé* | Écran Plan proposé ; rien n'est publié tant qu'il n'est pas validé. Fermé par « Décider plus tard » : ligne « Plan proposé à relire » sur l'Accueil et en haut du hub Plan. Un nouvel Objectif le remplace. |
+| *actif* | Plan actuel : Empêchement, Modifier, Nouvel objectif, Arrêter. Après Publication : bannière d'information « Ouvre HealthFit pour envoyer les séances sur ta montre. » |
+| *suspendu* | Accueil et Plan actuel : « Plan en pause » + raison + « Reprendre » (FR-17). Plan actuel n'offre que Reprendre, Nouvel objectif et Arrêter. Aucune Séance du jour. Refuser la reprise ramène à cet état. |
+| Plan adapté (Malade, Blessé léger) | Plan *actif* ; Séances touchées en badge « allégée » ou *annulée* + raison en une ligne. |
+| Mode Reprise | Plan *actif* : badge « reprise » sur les semaines concernées et sous-titre « Mode Reprise » du Plan actuel, pendant au moins 14 jours. Disparaît sans message (FR-24). |
+| 14 jours sans Course, Plan *actif* | Sheet Proposition de reprise (FR-24). Refuser laisse le Plan inchangé. |
 | *terminé* | Le lendemain de la dernière Séance : Bilan en Plan › Bilan ; Accueil propose « Voir ton bilan » et un nouvel Objectif (FR-7, FR-8). |
-| Modification refusée (garde-fou de sécurité physique) | Bannière d'avertissement nommant le garde-fou (« Sortie longue à 24 km : +20 % au lieu de 10 % max ») ; « Enregistrer » désactivé ; Badr choisit une autre valeur ou « Annuler » (FR-22). Ne concerne que les hausses de risque : une réduction de charge n'est jamais refusée. Variante surmenage : « Séance allégée il y a 3 jours (surmenage) : pas de hausse avant le 12 déc. » |
-| Écart aux préférences du Profil | Ligne d'information « Hors de tes jours habituels · ton profil ne change pas » ; « Enregistrer » actif (FR-22). Vaut aussi pour une demande à l'IA et pour « déplacer » dans Empêchement. |
-| Demande à l'IA hors périmètre | Plus d'une semaine, ajout/suppression de Séance, changement d'Objectif ou demande ambiguë : « Je ne peux modifier qu'une semaine à la fois. » ; rien ne change (FR-22). Après 3 échecs : garde-fou nommé + « Modifier à la main ». |
+| Modification refusée, avertissement de volume, écart aux préférences du Profil | Voir « Modifier : modes et vérifications » (FR-22). |
+| Demande à l'IA en cours | « Je regarde ta semaine… » dans la sheet, fermable ; la réponse arrive alors en « Proposition en attente ». Panne : message + « Réessayer », la phrase est conservée. |
+| Demande à l'IA hors périmètre | Plus d'une semaine, ajout ou suppression de Séance, changement d'Objectif ou demande ambiguë : « Je ne peux modifier qu'une semaine à la fois. » ; rien ne change (FR-22). Après 3 échecs : garde-fou nommé + « Modifier à la main ». |
 | Régénération après modifications | Le « pourquoi » signale les modifications non conservées (« ton déplacement du 4 déc. n'est pas conservé ») (FR-19). |
-| Seuil de surmenage atteint | Sheet de proposition à l'ouverture : « allégé car 🥵 ×3 et FC au repos +6 » ; confirmer / refuser (FR-16). |
+| Seuil de surmenage atteint | 3 Courses 🥵 d'affilée, libres comprises, **et** FC au repos ou durée de sommeil hors de la normale sur 7 jours. Sheet Proposition à l'ouverture ; allègement plus marqué si les deux signaux concordent (FR-16). |
+| Surmenage en observation seule (réglage par défaut) | Aucune sheet, rien sur l'Accueil : l'épisode apparaît dans Profil coureur › Suivi du surmenage. |
+| Proposition périmée | À la confirmation, la sheet affiche la version recalculée à confirmer ; pour une demande à l'IA, elle invite à la refaire. |
 
 ### Autres
 
@@ -200,8 +340,10 @@ Comportement uniquement ; le visuel est décrit dans `DESIGN.md` § Components.
 ## Interaction Primitives
 
 - Tap pour agir ; un bouton principal par écran.
-- **Tirer pour rafraîchir** sur Accueil, Détail Séance et Synchro : relance la détection des Courses (FR-11).
-- Sheets montant du bas pour les choix courts (Ressenti, Empêchement, Modifier, Rattachement, Consigne, confirmations) ; glisser vers le bas pour fermer, sauf pendant une action en cours et sauf la sheet Ressenti (réponse obligatoire).
+- **Tirer pour rafraîchir** sur Accueil, Détail Séance et Synchro : relance la détection des Courses (FR-11). Toujours doublé d'un bouton « Rafraîchir » ou d'une réouverture de l'app.
+- Sheets montant du bas pour les choix courts (Ressenti, Empêchement, Modifier, Rattachement, Consigne, confirmations) ; glisser vers le bas pour fermer, sauf pendant une action en cours et sauf les sheets Ressenti et Rattachement (réponse obligatoire). **Toute sheet fermable a un bouton visible qui la ferme** (« Annuler », « ‹ Retour » ou « Décider plus tard ») ; le glissement, le tap sur le voile et le geste de retour VoiceOver sont des raccourcis.
+- **Sheet longue** : titre et boutons restent fixes, le contenu défile ; le glissement ne ferme que si le contenu est en haut.
+- **Ordre des sheets automatiques** (AD-18), une seule à la fois : Ressentis par ordre chronologique ; rattachements à confirmer, chacun suivi du Ressenti de sa Course ; puis propositions : Imprévu, reprise, surmenage, Seuil d'allure, demande à l'IA. Ressenti et rattachement sont obligatoires ; fermer une proposition met fin à l'enchaînement. Aucune sheet ne s'ouvre seule pendant une saisie ou par-dessus une autre : elle attend la sortie du champ.
 - Toute modification du Plan passe par une confirmation explicite ; le Plan ne change jamais en silence.
 - Dépliage des semaines par tap.
 - **Interdits** : carrousels, animations d'ouverture, balayage destructif ; voir aussi Inspiration & Anti-patterns.
@@ -212,18 +354,22 @@ Comportement ; le contraste est décrit dans `DESIGN.md` § Colors.
 
 - Cibles tactiles ≥ 44 × 44 px (`{spacing.tap-min}`).
 - VoiceOver : chaque contrôle a un rôle et un libellé ; les emojis de Ressenti sont annoncés « facile », « normal », « dur » ; les verdicts annoncent « Bloc 3, respecté » ; « Analyse en cours » est annoncé une fois, puis l'arrivée de l'avis l'est aussi.
-- Graphes : texte alternatif qui résume la série (« 6 répétitions, de 4:01 à 4:12, cible 4:00–4:10 »).
+- Graphes : texte alternatif qui résume la série. Répétitions : « 6 répétitions, de 4:01 à 4:17, cible 4:00–4:10, la 6e hors cible ». Courbes : « FC : de 138 à 156 bpm, 82 % du temps dans la zone 135–150, en hausse sur le dernier tiers ».
+- **Lecture vocale** : une seule fonction de formatage produit le texte affiché et le texte lu. « 4:05 → 4:01 /km » se lit « de 4 minutes 5 à 4 minutes 1 par kilomètre » ; « ≈ » se lit « environ » ; « 🥵 ×3 », « dur, 3 fois » ; « ⚠️ », « Attention » ; « J-131 », « dans 131 jours ». Les Séances touchées forment une vraie liste.
+- **Annonces** : `status` pour synchro, hors ligne, avertissement de volume, information et réussite ; `alert` pour une action en erreur et un garde-fou refusé. Proposition recalculée : focus renvoyé au titre.
+- **Champs** : vrai libellé, `aria-invalid` en erreur, aide et erreur reliées au champ, message lu commençant par « Erreur ».
 - Jamais la couleur seule : chaque état a un mot.
-- Taille de texte iOS respectée (tailles en `rem`) ; aucun contrôle tronqué.
-- Réduire les animations : pulsation et skeleton deviennent statiques.
-- Ordre de lecture = ordre visuel ; focus envoyé au titre de la sheet à son ouverture et rendu au déclencheur à sa fermeture.
+- **Taille de texte iOS** : `html { font: -apple-system-body }`, puis famille et graisses redéfinies ; tailles en `rem` sur une base de 17 px (`rem = px / 17`). `rem` seul ne suit pas le réglage iOS. Zoom jamais bloqué. En grand texte, stats, tuiles et options de Ressenti passent en une colonne, badges et puces sous le nom ; hauteurs fixes = hauteurs minimales. À vérifier à 200 %.
+- Les signaux d'alarme santé sont lus avant les boutons ; « En savoir plus », semaines et « Voir les 12 autres » annoncent leur état déplié ou replié ; un champ désactivé hors ligne annonce pourquoi.
+- Réduire les animations : pulsation et skeleton deviennent statiques ; les sheets apparaissent en fondu.
+- Ordre de lecture = ordre visuel ; focus envoyé au titre de la sheet à son ouverture et rendu au déclencheur à sa fermeture. Sheet ouverte par l'app : après le Ressenti, focus sur « Mon avis (IA) » ; entre deux sheets, sur le titre de la suivante ; ensuite sur le titre de l'écran, ou sur « Proposition en attente » si elle a été fermée. L'arrière-plan est inerte.
 
 ## Synchronisation et données externes
 
 - **Chaîne** : app → intervals.icu (Publication) → HealthFit → Apple Watch ; Course : Apple Watch → HealthFit → intervals.icu → app (FR-1, NFR-7). Strava absent.
 - **HealthFit doit être ouvert** pour que la montre reçoive les Séances et que les Courses remontent. L'app le rappelle à trois endroits : après une Publication, dans l'état « en attente de la course », dans l'onglet Synchro (« Ouvre HealthFit pour envoyer tes séances et remonter tes courses »).
 - Lectures à chaque ouverture et sur rafraîchissement ; Publications seulement à l'acceptation d'un Plan, à la confirmation d'un Ajustement ou d'une modification, et sur « Resynchroniser ».
-- Les erreurs tierces (quota, clé, indisponibilité) s'affichent avec leur cause dans Synchro, sans jamais perdre le Plan.
+- Les erreurs tierces (quota, clé, indisponibilité) s'affichent avec leur cause dans Synchro (pendant l'onboarding : sur l'écran d'import), sans jamais perdre le Plan.
 - Le détail complet d'une Course reste dans intervals.icu ; l'app n'est pas un tableau de bord (PRD § 8).
 
 ## Inspiration & Anti-patterns
@@ -233,7 +379,6 @@ Comportement ; le contraste est décrit dans `DESIGN.md` § Colors.
 - **Rejeté — gamification** (séries, badges, confettis) et **flatterie** (« Bravo ! » sans chiffre).
 - **Rejeté — notifications** en v1.
 - **Rejeté — calendrier mensuel** : vue semaine par semaine.
-- **Rejeté — badges de récompense** (voir gamification).
 - Directions visuelles et mode sombre : voir `DESIGN.md` § Brand & Style.
 
 ## Key Flows
@@ -241,12 +386,12 @@ Comportement ; le contraste est décrit dans `DESIGN.md` § Colors.
 ### Flux 1 — Premier lancement : Profil coureur, Objectif, Plan (Badr, un dimanche soir, marathon d'avril en tête) — UJ-1, UJ-2
 
 1. Badr ouvre la PWA. « Bienvenue » : il saisit son prénom.
-2. « Importer ton historique » : l'app lit intervals.icu ; la progression s'affiche pendant les quelques minutes de l'import (FR-1).
-3. Profil coureur prérempli (records, charge, CTL, FC au repos). Il corrige une valeur, ajoute une ancienne blessure, ses disponibilités, le dimanche pour la sortie longue, une période d'indisponibilité. « Valider mon profil » (FR-2).
+2. « Importer ton historique » : l'app lit intervals.icu ; la progression s'affiche ; dès que les 12 derniers mois sont là, il touche « Continuer » (FR-1).
+3. Profil coureur prérempli (records, charge, CTL, FC au repos, sommeil). Il confirme le Seuil d'allure estimé, ajoute une ancienne blessure, ses disponibilités, le dimanche pour la sortie longue, une période d'indisponibilité. « Valider mon profil » (FR-2).
 4. Nouvel Objectif ([maquette](mockups/key-nouvel-objectif.html)) : marathon, 3 h 29, 4 avril 2027 via les sélecteurs natifs ; secondaire « ne pas se blesser » ; 4 jours/semaine, jours disponibles et sortie longue préremplis.
-5. Si le chrono est jugé irréaliste : bannière + chrono réaliste ; il touche « Garder mon chrono », la bannière disparaît.
+5. 3 h 29 est réaliste au vu de son semi en 1 h 44 : aucun avertissement. (S'il avait visé 3 h 10 : bannière + chrono réaliste ; « Garder mon chrono » la fait disparaître.)
 6. « Je prépare ton plan… » (< 2 min).
-7. Plan proposé ([maquette](mockups/key-plan-propose.html)) : Méthode 80/20 + raison en une ligne ; il déplie les semaines, la barre « Valider le plan » / « Refuser » reste à l'écran.
+7. Plan proposé ([maquette](mockups/key-plan-propose.html)) : Méthode Daniels + raison en une ligne ; il ouvre « En savoir plus », déplie les semaines jusqu'à l'affûtage ; la barre « Valider le plan » / « Refuser » / « Décider plus tard » reste à l'écran.
 8. Il touche « Refuser » ; Consigne obligatoire : « moins de volume en semaine 3 » ; « Régénérer ».
 9. Nouveau Plan proposé ; « Valider le plan » → *actif* + Publication.
 10. Retour à l'Accueil, bannière « Ouvre HealthFit pour envoyer les séances sur ta montre ».
@@ -257,28 +402,28 @@ Comportement ; le contraste est décrit dans `DESIGN.md` § Colors.
 ### Flux 2 — Le fractionné après le travail (Badr, mardi 18 h) — UJ-3
 
 1. 17 h 30, Badr ouvre l'app ([Accueil](mockups/key-accueil.html)) : carte « Séance du jour » — Fractionné 6×800 m, 4:05 /km, pourquoi en une ligne.
-2. « Voir le détail » : il relit les Blocs et les cibles (FR-21).
+2. « Voir le détail » : il relit les sensations attendues, les Blocs et les cibles (FR-21).
 3. Il s'échauffe, court avec la montre seule, s'étire.
 4. Il ouvre HealthFit, puis l'app. « Synchro… » en haut.
-5. Si la Course n'est pas encore arrivée : « en attente de la course » + rappel HealthFit ; il tire pour rafraîchir.
+5. Si la Course n'est pas encore arrivée : « en attente de la course » + rappel HealthFit ; il touche « Rafraîchir ».
 6. Course détectée et rattachée → sheet Ressenti ([maquette](mockups/key-seance-detail.html)), aucun chiffre visible. Il touche 🥵 dur.
 7. Détail Séance : « Analyse en cours… » (< 30 s).
 8. **Climax** : il lit « Mon avis (IA) » — point fort, à améliorer, pour la suite, chacun avec son chiffre, et l'état du jour (« à la limite, à surveiller »).
-9. Il fait défiler : « Tes données » (4:05 /km sur les 800 · 9,2 km · 168 bpm), verdict par Bloc, graphe d'allure par répétition.
+9. Il fait défiler : « Tes données » (4:06 /km sur les 800 · 9,2 km · 168 bpm), verdict par Bloc, graphe d'allure par répétition.
 10. En bas, « Mes notes » : « mollet gauche un peu dur ». Il ferme l'app.
 
-Échecs : avis rejeté 3 fois → « avis indisponible », données et Conformité seules. Tours ≠ Blocs → analyse globale annoncée. Course la veille d'une Séance non réalisée → sheet Rattachement. Troisième 🥵 d'affilée + FC au repos +6 → proposition d'Ajustement à l'ouverture suivante.
+Échecs : avis rejeté 3 fois → « avis indisponible », données et Conformité seules. Tours ≠ Blocs → analyse globale annoncée. Course la veille d'une Séance non réalisée → sheet Rattachement. Troisième 🥵 d'affilée + FC au repos au-dessus de sa normale → Sheet Proposition ; en observation seule, simple ligne dans Profil coureur.
 
 ### Flux 3 — Empêchement puis « Reprendre » (Badr, jeudi matin, fiévreux) — UJ-4
 
-1. Depuis l'Accueil, Badr ouvre la Séance du jour (encore *à venir*), touche le raccourci « Empêchement » (aussi accessible en haut de Plan › Plan actuel), puis « Malade ».
-2. Une question : « Symptômes au-dessus ou en dessous du cou ? » → en dessous (fièvre).
-3. Proposition : repos aujourd'hui, suite décalée, raison en une ligne.
-4. **Climax** : un tap « Confirmer » — le Plan est republié, la Séance du jour devient « Repos ». Rien d'autre à faire.
-5. Variante « Blessé » deux semaines plus tard : « Suspendre le plan » → l'Accueil affiche « Plan en pause ».
-6. Rétabli, il touche « Reprendre » ; nouvelle génération (< 2 min), Plan proposé, il valide.
+1. Depuis l'Accueil, Badr ouvre la Séance du jour (*en attente de la course*), touche le raccourci « Empêchement » (aussi accessible en haut de Plan › Plan actuel), puis « Malade ».
+2. Une question : « Fièvre ou symptômes sous le cou… ? » → « Oui ». Les signaux d'alarme s'affichent au-dessus de la proposition.
+3. Proposition : 5 jours sans course, puis reprise par paliers. La liste montre les Séances touchées : jeudi, samedi et dimanche annulées, footings courts la semaine suivante, entraînement normal vers J10.
+4. **Climax** : un tap « Confirmer » — le Plan est republié, la Séance du jour passe *annulée*. Il peut se soigner sans rien recalculer.
+5. Variante « Blessé », plus tard dans le Plan : douleur à la marche → Plan *suspendu*, « Consulte un professionnel de santé avant de reprendre. » ; l'Accueil affiche « Plan en pause ».
+6. Rétabli après 16 jours, il touche « Reprendre » ; nouvelle génération (< 2 min), Plan proposé avec « Ton plan démarre en Mode Reprise… » ; il valide, le même Plan redevient *actif*.
 
-Échecs : « Refuser » → Plan inchangé. Plan régénéré hors garde-fous après 3 tentatives → échec explicite, le Plan reste *suspendu*.
+Échecs : « Refuser » l'Ajustement → Plan inchangé. Refuser la reprise, ou 3 générations ratées → le Plan reste *suspendu*. Douleur légère → Plan adapté, sans pause.
 
 ### Flux 4 — Modifier le Plan (Badr, dimanche, un mariage samedi prochain)
 
@@ -286,8 +431,10 @@ Comportement ; le contraste est décrit dans `DESIGN.md` § Colors.
 2. Mode **Déplacer** : il déplace la sortie longue du dimanche au vendredi via le sélecteur de jour.
 3. L'app vérifie les garde-fous (FR-22) : aucune règle de sécurité franchie ; vendredi n'est pas son jour de sortie longue → ligne d'information « Hors de tes jours habituels · ton profil ne change pas ».
 4. **Climax** : « Enregistrer » → Plan republié, la semaine reste lisible et cohérente.
-5. Variante **Modifier à la main** : il passe la sortie longue de 20 à 24 km → refusée, « Sortie longue à 24 km : +20 % au lieu de 10 % max » ; « Enregistrer » désactivé, il revient à 22 km.
-6. Variante **Demander à l'IA** : « réduis la semaine 6, je suis en déplacement » → proposition + pourquoi, conforme à tous les garde-fous → « Confirmer ».
+5. Variante **Modifier à la main** : il passe la sortie longue de 20 à 24 km → refusée, « Sortie longue à 24 km : +20 % au lieu de 10 % max » ; « Enregistrer » désactivé, il revient à 22 km. Si le total de la semaine dépasse alors +10 %, un avertissement s'affiche mais « Enregistrer » reste actif.
+6. Variante **Demander à l'IA** : « réduis la semaine 6, je suis en déplacement » → proposition + pourquoi, conforme aux garde-fous de sécurité → « Confirmer ».
+
+Échecs : republication ratée → ⚠️ dans Synchro, modification conservée. Réponse de l'IA en panne → « Réessayer », Plan inchangé.
 
 ### Flux 5 — Fin de Plan (Badr, le lendemain du marathon)
 
@@ -298,6 +445,26 @@ Comportement ; le contraste est décrit dans `DESIGN.md` § Colors.
 5. Le Plan rejoint l'Historique avec son Bilan ; plus tard, sa ligne d'Historique rouvre ce Bilan.
 6. Nouvel Objectif → le pourquoi du nouveau Plan cite le Bilan précédent (SM-6).
 
+Échec : la dernière Course n'est pas encore reçue → le Bilan est figé sans elle après la synchro de la nuit ; ouvrir HealthFit le soir de l'Épreuve l'évite.
+
+### Flux 6 — Une course libre qui fait bouger les allures (Badr, un mercredi, 5 km avec des amis)
+
+1. Badr court un 5 km non prévu, ouvre HealthFit puis l'app. La sheet Ressenti s'ouvre ; il touche 😐.
+2. Détail de la Course libre : avis global, « Tes données », « non comparé au plan ».
+3. Une Sheet Proposition ([maquette](mockups/key-proposition.html)) suit : « Tes allures deviennent plus rapides », 4 s/km de mieux à partir de demain. Il la ferme pour y réfléchir.
+4. Le soir, il la rouvre depuis « Proposition en attente » sur l'Accueil.
+5. **Climax** : « Confirmer » — les Séances à partir de demain sont republiées aux nouvelles allures, et le changement figure dans Profil coureur › Seuil d'allure avec sa raison.
+
+Échec : « Refuser » → allures inchangées, pas de nouvelle proposition avant la revue suivante.
+
 ## Questions ouvertes
 
-Questions closes : voir `.memlog.md`. Aucune question ouverte : les modes de modification ont été intégrés au PRD (FR-22, 22/11).
+Questions closes : voir `.memlog.md`.
+
+Points à reporter en architecture ou dans le PRD :
+
+- **Import (AD-2)** : récupérer le plus récent d'abord, pour permettre « Continuer » à 12 mois.
+- **Propositions fermées (AD-18)** : `GET /pending-actions` les présente comme bloquantes ; il faut retenir qu'une proposition a été fermée, pour ne pas la rouvrir seule.
+- **Erreur de Feedback (AD-21)** : exposer la cause, rejet ou panne, pour choisir entre « avis indisponible » et « erreur d'analyse ».
+- **Seuil d'allure (AD-21, AD-27)** : autoriser une correction manuelle (origine `manual`) après l'onboarding, avec la même nouvelle résolution des Séances qu'une proposition confirmée.
+- **Valeurs importées (AD-2, PRD FR-2)** : records et FC ne sont plus corrigibles dans l'app ; le PRD dit encore « corrige les valeurs importées ».

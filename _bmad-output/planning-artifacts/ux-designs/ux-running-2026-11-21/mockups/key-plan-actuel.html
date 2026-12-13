@@ -184,50 +184,60 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 .gap{height:22px}
 .row2{display:flex;gap:10px}
 
+
+/* Relectures du 13/12 : contour des contrôles, 16 px en saisie, puce active avec ✓ */
+.input,.notes{border-color:#868D98;font-size:16px}.tg{border-color:#868D98}
+.input.focus{border:2px solid var(--primary-strong)}.input.err{border:2px solid var(--warning);color:var(--ink);font-size:16px;font-weight:400;margin-top:0}
+.wk-h .v{white-space:nowrap}
+.tg.on{border-color:var(--primary-strong)}.tg.on::before{content:"✓";font-size:10px;line-height:1}
+.tg.dis{opacity:.6;background:var(--background);color:var(--ink-secondary);border-color:var(--border)}
+.why-off{font-size:13.5px;line-height:1.45;color:var(--ink-body);text-align:center;margin-top:18px}
+.link{color:var(--primary-ink);font-size:15px;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:center;margin-top:4px}
 </style>
 </head>
 <body>
 <header class="page-head"><h1>Plan actuel — maquette clé</h1>
-<p>Dimanche 29 novembre, matin. Semaine 2 (courante) dépliée : deux séances réalisées, le footing de samedi passé en « Manquée », la sortie longue d'aujourd'hui à venir. À droite : la sheet « Modifier » au choix du mode, puis l'avertissement non bloquant après un déplacement.</p></header>
+<p>Dimanche 29 novembre, matin. Semaine 2 (courante) dépliée : deux séances réalisées, le footing de samedi passé en « manquée », la sortie longue d'aujourd'hui en attente. À droite : la sheet « Modifier » au choix du mode, le déplacement d'une séance, puis une modification à la main refusée.</p></header>
 <div class="grid">
 <div class="col">
 <div class="phone tall"><div class="notch"></div><div class="sb"><span class="num">08:10</span><span class="ic">●●● <b></b></span></div>
 <div class="scr" style="padding-bottom:24px">
   <div class="back">‹ Plan</div>
   <h1 class="title-md">Plan actuel</h1>
-  <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · Méthode 80/20</div>
+  <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · Méthode Daniels</div>
   <div class="row2" style="margin-top:16px">
     <div class="btn btn-secondary" role="button">Empêchement</div>
     <div class="btn btn-secondary" role="button">Modifier</div>
   </div>
   <div style="margin-top:12px"></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 1 <small class="num">16–22 nov.</small></span><span class="v num"><b>39 km</b><i class="caret"></i></span></div></div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 2 <small class="num">23–29 nov.</small> <span class="badge">cette semaine</span></span><span class="v num"><b>41 km</b><i class="caret open"></i></span></div><div class="ss num" role="button"><span class="d">mar.<b>24</b></span><span class="m">Fractionné 6×800 m<small>9,2 km · 4:05 /km sur les 800</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">jeu.<b>26</b></span><span class="m">Footing 8 km<small>8,1 km · 5:38 /km</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">sam.<b>28</b></span><span class="m">Footing récupération 6 km<small>6 km · 6:00 /km</small></span><span class="badge ">Manquée</span></div><div class="ss num" role="button"><span class="d">dim.<b>29</b></span><span class="m">Sortie longue 18 km<small>18 km · 5:35 /km · aujourd'hui</small></span><span class="badge ">à venir</span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 2 <small class="num">23–29 nov.</small> <span class="badge">cette semaine</span></span><span class="v num"><b>41 km</b><i class="caret open"></i></span></div><div class="ss num" role="button"><span class="d">mar.<b>24</b></span><span class="m">Fractionné 6×800 m<small>9,2 km · 4:05 /km sur les 800</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">jeu.<b>26</b></span><span class="m">Footing 8 km<small>8,1 km · 5:38 /km</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">sam.<b>28</b></span><span class="m">Footing récupération 6 km<small>6 km · 125–138 bpm</small></span><span class="badge ">manquée</span></div><div class="ss num" role="button"><span class="d">dim.<b>29</b></span><span class="m">Sortie longue 18 km<small>18 km · 135–150 bpm · aujourd'hui</small></span><span class="badge ">en attente</span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 3 <small class="num">30 nov.–6 déc.</small></span><span class="v num"><b>45 km</b><i class="caret"></i></span></div></div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>35 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>33 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 5 <small class="num">14–20 déc.</small></span><span class="v num"><b>46 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 6 <small class="num">21–27 déc.</small></span><span class="v num"><b>50 km</b><i class="caret"></i></span></div></div>
   <p class="body-sm num" style="margin-top:12px;text-align:center">… jusqu'à la semaine 20 · 29 mars–4 avril</p>
   <div class="gap"></div>
-  <div class="btn btn-secondary" role="button">Arrêter le plan</div>
+  <div class="btn btn-secondary" role="button">Nouvel objectif</div>
+  <div class="btn btn-secondary" role="button" style="margin-top:8px">Arrêter le plan</div>
 </div>
 <nav class="tabbar" aria-label="Onglets"><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</span><span class="act" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Synchro</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</span></nav>
 </div>
-<div class="cap"><b>Plan actuel</b> — liste semaine par semaine, semaine courante dépliée ; statuts réalisée · à venir · Manquée (neutre) ; page défilée en entier</div>
+<div class="cap"><b>Plan actuel</b> — liste semaine par semaine, semaine courante dépliée ; statuts réalisée · en attente · manquée (neutre) ; page défilée en entier</div>
 </div><div class="col">
 <div class="phone"><div class="notch"></div><div class="sb"><span class="num">08:11</span><span class="ic">●●● <b></b></span></div>
 <div class="scr"><div class="back">‹ Plan</div>
   <h1 class="title-md">Plan actuel</h1>
-  <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · Méthode 80/20</div>
+  <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · Méthode Daniels</div>
   <div class="row2" style="margin-top:16px">
     <div class="btn btn-secondary" role="button">Empêchement</div>
     <div class="btn btn-secondary" role="button">Modifier</div>
   </div>
   <div style="margin-top:12px"></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 1 <small class="num">16–22 nov.</small></span><span class="v num"><b>39 km</b><i class="caret"></i></span></div></div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 2 <small class="num">23–29 nov.</small> <span class="badge">cette semaine</span></span><span class="v num"><b>41 km</b><i class="caret open"></i></span></div><div class="ss num" role="button"><span class="d">mar.<b>24</b></span><span class="m">Fractionné 6×800 m<small>9,2 km · 4:05 /km sur les 800</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">jeu.<b>26</b></span><span class="m">Footing 8 km<small>8,1 km · 5:38 /km</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">sam.<b>28</b></span><span class="m">Footing récupération 6 km<small>6 km · 6:00 /km</small></span><span class="badge ">Manquée</span></div><div class="ss num" role="button"><span class="d">dim.<b>29</b></span><span class="m">Sortie longue 18 km<small>18 km · 5:35 /km · aujourd'hui</small></span><span class="badge ">à venir</span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 2 <small class="num">23–29 nov.</small> <span class="badge">cette semaine</span></span><span class="v num"><b>41 km</b><i class="caret open"></i></span></div><div class="ss num" role="button"><span class="d">mar.<b>24</b></span><span class="m">Fractionné 6×800 m<small>9,2 km · 4:05 /km sur les 800</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">jeu.<b>26</b></span><span class="m">Footing 8 km<small>8,1 km · 5:38 /km</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">sam.<b>28</b></span><span class="m">Footing récupération 6 km<small>6 km · 125–138 bpm</small></span><span class="badge ">manquée</span></div><div class="ss num" role="button"><span class="d">dim.<b>29</b></span><span class="m">Sortie longue 18 km<small>18 km · 135–150 bpm · aujourd'hui</small></span><span class="badge ">en attente</span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 3 <small class="num">30 nov.–6 déc.</small></span><span class="v num"><b>45 km</b><i class="caret"></i></span></div></div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>35 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>33 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 5 <small class="num">14–20 déc.</small></span><span class="v num"><b>46 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 6 <small class="num">21–27 déc.</small></span><span class="v num"><b>50 km</b><i class="caret"></i></span></div></div></div>
 <nav class="tabbar" aria-label="Onglets"><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</span><span class="act" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Synchro</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</span></nav>
@@ -244,21 +254,21 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
   <div class="btn btn-secondary" role="button" style="margin-top:16px">Annuler</div>
 </section>
 </div>
-<div class="cap"><b>Sheet Modifier — choix du mode</b> — trois modes ; glisser vers le bas pour fermer</div>
+<div class="cap"><b>Sheet Modifier — choix du mode</b> — trois modes ; « Annuler » pour fermer</div>
 </div><div class="col">
 <div class="phone"><div class="notch"></div><div class="sb"><span class="num">08:13</span><span class="ic">●●● <b></b></span></div>
 <div class="scr"><div class="back">‹ Plan</div>
   <h1 class="title-md">Plan actuel</h1>
-  <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · Méthode 80/20</div>
+  <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · Méthode Daniels</div>
   <div class="row2" style="margin-top:16px">
     <div class="btn btn-secondary" role="button">Empêchement</div>
     <div class="btn btn-secondary" role="button">Modifier</div>
   </div>
   <div style="margin-top:12px"></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 1 <small class="num">16–22 nov.</small></span><span class="v num"><b>39 km</b><i class="caret"></i></span></div></div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 2 <small class="num">23–29 nov.</small> <span class="badge">cette semaine</span></span><span class="v num"><b>41 km</b><i class="caret open"></i></span></div><div class="ss num" role="button"><span class="d">mar.<b>24</b></span><span class="m">Fractionné 6×800 m<small>9,2 km · 4:05 /km sur les 800</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">jeu.<b>26</b></span><span class="m">Footing 8 km<small>8,1 km · 5:38 /km</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">sam.<b>28</b></span><span class="m">Footing récupération 6 km<small>6 km · 6:00 /km</small></span><span class="badge ">Manquée</span></div><div class="ss num" role="button"><span class="d">dim.<b>29</b></span><span class="m">Sortie longue 18 km<small>18 km · 5:35 /km · aujourd'hui</small></span><span class="badge ">à venir</span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 2 <small class="num">23–29 nov.</small> <span class="badge">cette semaine</span></span><span class="v num"><b>41 km</b><i class="caret open"></i></span></div><div class="ss num" role="button"><span class="d">mar.<b>24</b></span><span class="m">Fractionné 6×800 m<small>9,2 km · 4:05 /km sur les 800</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">jeu.<b>26</b></span><span class="m">Footing 8 km<small>8,1 km · 5:38 /km</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">sam.<b>28</b></span><span class="m">Footing récupération 6 km<small>6 km · 125–138 bpm</small></span><span class="badge ">manquée</span></div><div class="ss num" role="button"><span class="d">dim.<b>29</b></span><span class="m">Sortie longue 18 km<small>18 km · 135–150 bpm · aujourd'hui</small></span><span class="badge ">en attente</span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 3 <small class="num">30 nov.–6 déc.</small></span><span class="v num"><b>45 km</b><i class="caret"></i></span></div></div>
-  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>35 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>33 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 5 <small class="num">14–20 déc.</small></span><span class="v num"><b>46 km</b><i class="caret"></i></span></div></div>
   <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 6 <small class="num">21–27 déc.</small></span><span class="v num"><b>50 km</b><i class="caret"></i></span></div></div></div>
 <nav class="tabbar" aria-label="Onglets"><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</span><span class="act" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Synchro</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</span></nav>
@@ -266,15 +276,46 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="md2-t" style="padding-bottom:32px">
   <div class="handle" aria-hidden="true"></div>
   <h2 id="md2-t" class="title-md">Déplacer une séance</h2>
-  <div class="field"><span class="lab">Séance</span><div class="input num">Sortie longue 20 km · dim. 6 déc.</div></div>
-  <div class="field"><span class="lab">Nouveau jour · semaine 3</span><div class="toggles"><span class="tg num" role="button" aria-pressed="false">lun.<span>30</span></span><span class="tg num" role="button" aria-pressed="false">mar.<span>1</span></span><span class="tg num" role="button" aria-pressed="false">mer.<span>2</span></span><span class="tg num" role="button" aria-pressed="false">jeu.<span>3</span></span><span class="tg num on" role="button" aria-pressed="true">ven.<span>4</span></span><span class="tg num" role="button" aria-pressed="false">sam.<span>5</span></span><span class="tg num" role="button" aria-pressed="false">dim.<span>6</span></span></div></div>
+  <div class="field"><span class="lab">Quelle séance ?</span><div class="input num">Sortie longue 20 km · dim. 6 déc.</div></div>
+  <div class="field"><span class="lab">Nouveau jour · semaine 3</span><div class="toggles" role="radiogroup" aria-label="Nouveau jour"><span class="tg num" role="radio" aria-checked="false">lun.<span>30</span></span><span class="tg num dis" role="radio" aria-checked="false" aria-disabled="true">mar.<span>1</span></span><span class="tg num" role="radio" aria-checked="false">mer.<span>2</span></span><span class="tg num dis" role="radio" aria-checked="false" aria-disabled="true">jeu.<span>3</span></span><span class="tg num on" role="radio" aria-checked="true">ven.<span>4</span></span><span class="tg num dis" role="radio" aria-checked="false" aria-disabled="true">sam.<span>5</span></span><span class="tg num dis" role="radio" aria-checked="false" aria-disabled="true">dim.<span>6</span></span></div><p class="body-sm" style="margin-top:6px">Grisé : jour déjà occupé.</p></div>
   <p class="body-sm" role="status" style="margin-top:16px">Hors de tes jours habituels · ton profil ne change pas.</p>
   <div class="btn btn-primary" role="button" style="margin-top:16px">Enregistrer</div>
-  <div class="banner warn num" role="status" style="margin-top:20px"><b>⚠️ Si tu passais à 24 km</b> — refusé : sortie longue à 24 km, +20 % au lieu de 10 % max par rapport à ta plus longue sortie des 30 derniers jours. « Enregistrer » serait désactivé.</div>
   <div class="btn btn-secondary" role="button" style="margin-top:10px">Annuler</div>
 </section>
 </div>
-<div class="cap"><b>Sheet Modifier — Déplacer</b> — écart au jour habituel autorisé (préférence du Profil) ; un garde-fou de sécurité franchi bloque l'enregistrement (FR-22)</div>
+<div class="cap"><b>Sheet Modifier — Déplacer</b> — écart au jour habituel autorisé (préférence du Profil) ; jours occupés grisés (FR-22)</div>
+</div>
+<div class="col">
+<div class="phone"><div class="notch"></div><div class="sb"><span class="num">08:13</span><span class="ic">●●● <b></b></span></div>
+<div class="scr"><div class="back">‹ Plan</div>
+  <h1 class="title-md">Plan actuel</h1>
+  <div class="sub num">Marathon · 4 avril 2027 · 3 h 29 · Méthode Daniels</div>
+  <div class="row2" style="margin-top:16px">
+    <div class="btn btn-secondary" role="button">Empêchement</div>
+    <div class="btn btn-secondary" role="button">Modifier</div>
+  </div>
+  <div style="margin-top:12px"></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 1 <small class="num">16–22 nov.</small></span><span class="v num"><b>39 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="true"><span class="t">Semaine 2 <small class="num">23–29 nov.</small> <span class="badge">cette semaine</span></span><span class="v num"><b>41 km</b><i class="caret open"></i></span></div><div class="ss num" role="button"><span class="d">mar.<b>24</b></span><span class="m">Fractionné 6×800 m<small>9,2 km · 4:05 /km sur les 800</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">jeu.<b>26</b></span><span class="m">Footing 8 km<small>8,1 km · 5:38 /km</small></span><span class="badge ok">✓ réalisée · respectée</span></div><div class="ss num" role="button"><span class="d">sam.<b>28</b></span><span class="m">Footing récupération 6 km<small>6 km · 125–138 bpm</small></span><span class="badge ">manquée</span></div><div class="ss num" role="button"><span class="d">dim.<b>29</b></span><span class="m">Sortie longue 18 km<small>18 km · 135–150 bpm · aujourd'hui</small></span><span class="badge ">en attente</span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 3 <small class="num">30 nov.–6 déc.</small></span><span class="v num"><b>45 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 4 <small class="num">7–13 déc.</small> <span class="badge">allégée</span></span><span class="v num"><b>33 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 5 <small class="num">14–20 déc.</small></span><span class="v num"><b>46 km</b><i class="caret"></i></span></div></div>
+  <div class="wk"><div class="wk-h" role="button" aria-expanded="false"><span class="t">Semaine 6 <small class="num">21–27 déc.</small></span><span class="v num"><b>50 km</b><i class="caret"></i></span></div></div></div>
+<nav class="tabbar" aria-label="Onglets"><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</span><span class="act" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Synchro</span><span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</span></nav>
+<div class="scrim"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="md3-t" style="padding-bottom:32px">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="md3-t" class="title-md">Modifier à la main</h2>
+  <div class="field"><span class="lab">Quelle séance ?</span><div class="input num">Sortie longue 20 km · dim. 6 déc.</div></div>
+  <div class="field"><span class="lab">Type</span><div class="input">Sortie longue</div></div>
+  <div class="field"><span class="lab">Distance</span><div class="input num err" aria-invalid="true">24 km</div></div>
+  <div class="field"><span class="lab">Intensité</span><div class="input num">Endurance · 135–150 bpm</div></div>
+  <div class="banner warn num" role="alert" style="margin-top:16px"><b>⚠️ Sortie longue à 24 km</b> : +20 % au lieu de 10 % max par rapport à ta plus longue sortie des 30 derniers jours.</div>
+  <div class="btn btn-primary" role="button" aria-disabled="true" style="margin-top:12px;opacity:.4">Enregistrer</div>
+  <div class="btn btn-secondary" role="button" style="margin-top:8px">Annuler</div>
+</section>
+</div>
+<div class="cap"><b>Sheet Modifier — à la main</b> — intensité choisie dans une liste, cible calculée par l'app ; garde-fou de sécurité franchi, « Enregistrer » désactivé (FR-22)</div>
 </div>
 </div>
 </body>

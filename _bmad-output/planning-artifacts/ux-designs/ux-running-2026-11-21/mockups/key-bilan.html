@@ -196,6 +196,15 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 .st3 div{flex:1;font-size:12px;font-weight:600;color:var(--ink-secondary);text-align:center}
 .st3 strong{display:block;font-size:22px;font-weight:600;line-height:1.15;color:var(--ink);letter-spacing:-.01em;font-family:var(--font-display)}
 .st3 .e{display:block;font-size:22px;line-height:1.2;margin-bottom:2px}
+
+/* Relectures du 13/12 : contour des contrôles, 16 px en saisie, puce active avec ✓ */
+.input,.notes{border-color:#868D98;font-size:16px}.tg{border-color:#868D98}
+.input.focus{border:2px solid var(--primary-strong)}.input.err{border:2px solid var(--warning);color:var(--ink);font-size:16px;font-weight:400;margin-top:0}
+.wk-h .v{white-space:nowrap}
+.tg.on{border-color:var(--primary-strong)}.tg.on::before{content:"✓";font-size:10px;line-height:1}
+.tg.dis{opacity:.6;background:var(--background);color:var(--ink-secondary);border-color:var(--border)}
+.why-off{font-size:13.5px;line-height:1.45;color:var(--ink-body);text-align:center;margin-top:18px}
+.link{color:var(--primary-ink);font-size:15px;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:center;margin-top:4px}
 </style>
 </head>
 <body>
@@ -213,16 +222,16 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
   <div class="sec">Volume</div>
   <div class="metric-xl num">912<small>km réalisés</small></div>
   <div class="ctx num">sur 968 km prévus · 94 % du volume</div>
-  <div class="two num"><div>Séances réalisées<strong>75 <small>/ 80</small></strong></div><div>Séances manquées<strong>3</strong></div></div>
-  <p class="body-sm num" style="margin-top:8px">2 séances annulées (malade, semaine 9).</p>
+  <div class="two num"><div>Séances réalisées<strong>75 <small>/ 80</small></strong></div><div>Séances manquées<strong>2</strong></div></div>
+  <p class="body-sm num" style="margin-top:8px">3 séances annulées (malade, semaine 9).</p>
 
   <div class="sec">Conformité</div>
   <div class="metric-xl num">86<small>% de moyenne</small></div>
-  <div class="ctx num">sur les 75 séances réalisées</div>
-  <div class="two num"><div>Respectées<strong>64</strong></div><div>Non respectées<strong>11</strong></div></div>
+  <div class="ctx num">sur 73 séances évaluées · 2 non évaluables</div>
+  <div class="two num"><div>Respectées<strong>63</strong></div><div>Non respectées<strong>10</strong></div></div>
 
   <div class="sec">Forme et records</div>
-  <div class="metric-xl num">42 → 58<small>CTL</small></div>
+  <div class="metric-xl num">42 → 58<small>CTL · indicatif</small></div>
   <div class="ctx num">+16 en 20 semaines</div>
   <div class="two num"><div>Marathon<strong>3 h 27 <small>nouveau record</small></strong></div><div>Semi-marathon<strong>1 h 39 <small>contre 1 h 44</small></strong></div></div>
 

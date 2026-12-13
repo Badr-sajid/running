@@ -198,6 +198,15 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 .st3 div{flex:1;font-size:12px;font-weight:600;color:var(--ink-secondary);text-align:center}
 .st3 strong{display:block;font-size:22px;font-weight:600;line-height:1.15;color:var(--ink);letter-spacing:-.01em;font-family:var(--font-display)}
 .st3 .e{display:block;font-size:22px;line-height:1.2;margin-bottom:2px}
+
+/* Relectures du 13/12 : contour des contrôles, 16 px en saisie, puce active avec ✓ */
+.input,.notes{border-color:#868D98;font-size:16px}.tg{border-color:#868D98}
+.input.focus{border:2px solid var(--primary-strong)}.input.err{border:2px solid var(--warning);color:var(--ink);font-size:16px;font-weight:400;margin-top:0}
+.wk-h .v{white-space:nowrap}
+.tg.on{border-color:var(--primary-strong)}.tg.on::before{content:"✓";font-size:10px;line-height:1}
+.tg.dis{opacity:.6;background:var(--background);color:var(--ink-secondary);border-color:var(--border)}
+.why-off{font-size:13.5px;line-height:1.45;color:var(--ink-body);text-align:center;margin-top:18px}
+.link{color:var(--primary-ink);font-size:15px;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:center;margin-top:4px}
 </style>
 </head>
 <body>
@@ -209,12 +218,13 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 <div class="phone tall" style="padding-bottom:24px"><div class="notch"></div><div class="sb"><span class="num">20:58</span><span class="ic">●●● <b></b></span></div>
 <div class="scr" style="padding-bottom:24px">
   <h1 class="title-md">Nouvel objectif</h1>
-  <p class="sub">Ton plan ira de demain jusqu'au jour de ta course.</p>
+  <p class="sub">Ton plan ira jusqu'à la date de ton objectif.</p>
 
-  <div class="sec">Ta course</div>
+  <div class="sec">Ton objectif</div>
   <div class="field" style="margin-top:0"><label class="lab" for="o-dist">Distance</label><div id="o-dist" class="input num">Marathon · 42,195 km</div></div>
   <div class="field"><label class="lab" for="o-chrono">Chrono visé</label><div id="o-chrono" class="input num">3 h 29</div><p class="help num">Soit 4:57 /km de moyenne.</p></div>
-  <div class="field"><label class="lab" for="o-date">Date de la course</label><div id="o-date" class="input num">Dimanche 4 avril 2027</div><p class="help num">20 semaines de préparation.</p></div>
+  <div class="field"><div class="toggles" role="radiogroup" aria-label="Type de date"><span class="tg on" role="radio" aria-checked="true">C'est une épreuve</span><span class="tg" role="radio" aria-checked="false">Date cible</span></div><p class="help">Ton plan finira par un affûtage.</p></div>
+  <div class="field"><label class="lab" for="o-date">Date</label><div id="o-date" class="input num">Dimanche 4 avril 2027</div><p class="help num">20 semaines de préparation.</p></div>
 
   <div class="sec">Ta semaine</div>
   <div class="field" style="margin-top:0"><label class="lab" for="o-nb">Jours de course par semaine</label><div id="o-nb" class="input num">4</div></div>
@@ -222,7 +232,7 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
     <div class="toggles" role="group" aria-labelledby="o-dispo"><span class="tg" role="checkbox" aria-checked="false">lun.</span><span class="tg on" role="checkbox" aria-checked="true">mar.</span><span class="tg on" role="checkbox" aria-checked="true">mer.</span><span class="tg on" role="checkbox" aria-checked="true">jeu.</span><span class="tg" role="checkbox" aria-checked="false">ven.</span><span class="tg on" role="checkbox" aria-checked="true">sam.</span><span class="tg on" role="checkbox" aria-checked="true">dim.</span></div>
     <p class="help">Repris de ton Profil coureur.</p></div>
   <div class="field"><span class="lab" id="o-sl">Jour de la sortie longue</span>
-    <div class="toggles" role="radiogroup" aria-labelledby="o-sl"><span class="tg" role="radio" aria-checked="false">mar.</span><span class="tg" role="radio" aria-checked="false">mer.</span><span class="tg" role="radio" aria-checked="false">jeu.</span><span class="tg" role="radio" aria-checked="false">sam.</span><span class="tg on" role="radio" aria-checked="true">dim.</span></div>
+    <div class="toggles" role="radiogroup" aria-labelledby="o-sl"><span class="tg dis" role="radio" aria-checked="false" aria-disabled="true">lun.</span><span class="tg" role="radio" aria-checked="false">mar.</span><span class="tg" role="radio" aria-checked="false">mer.</span><span class="tg" role="radio" aria-checked="false">jeu.</span><span class="tg dis" role="radio" aria-checked="false" aria-disabled="true">ven.</span><span class="tg" role="radio" aria-checked="false">sam.</span><span class="tg on" role="radio" aria-checked="true">dim.</span></div>
     <p class="help">Repris de ton Profil coureur.</p></div>
 
   <div class="sec">Objectifs secondaires</div>
@@ -238,14 +248,15 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
 <div class="phone tall" style="padding-bottom:24px"><div class="notch"></div><div class="sb"><span class="num">20:56</span><span class="ic">●●● <b></b></span></div>
 <div class="scr" style="padding-bottom:24px">
   <h1 class="title-md">Nouvel objectif</h1>
-  <p class="sub">Ton plan ira de demain jusqu'au jour de ta course.</p>
+  <p class="sub">Ton plan ira jusqu'à la date de ton objectif.</p>
 
-  <div class="sec">Ta course</div>
+  <div class="sec">Ton objectif</div>
   <div class="field" style="margin-top:0"><label class="lab" for="e-dist">Distance</label><div id="e-dist" class="input num">Marathon · 42,195 km</div></div>
-  <div class="field"><label class="lab" for="e-chrono">Chrono visé</label><div id="e-chrono" class="input num">3 h 29</div><p class="help num">Soit 4:57 /km de moyenne.</p></div>
-  <div class="banner warn num" role="status" style="margin-top:10px"><b>⚠️ Chrono jugé réaliste : 3 h 41</b> — d'après ton semi en 1 h 44 (mars 2026), ton meilleur record des 6 derniers mois.</div>
+  <div class="field"><label class="lab" for="e-chrono">Chrono visé</label><div id="e-chrono" class="input num">3 h 10</div><p class="help num">Soit 4:30 /km de moyenne.</p></div>
+  <div class="banner warn num" role="status" style="margin-top:10px"><b>⚠️ Chrono jugé réaliste : 3 h 20</b> — d'après ton semi en 1 h 44 (septembre 2026). Ces équivalences sont souvent optimistes et leur base scientifique est faible.</div>
   <div class="btn-text" role="button">Garder mon chrono</div>
-  <div class="field" style="margin-top:8px"><label class="lab" for="e-date">Date de la course</label><div id="e-date" class="input num focus" aria-invalid="true" aria-describedby="e-date-err">Samedi 5 décembre 2026</div><p class="err num" id="e-date-err">Trop proche : il faut au moins 4 semaines de plan. Choisis une date à partir du 13 décembre.</p></div>
+  <div class="field"><div class="toggles" role="radiogroup" aria-label="Type de date"><span class="tg on" role="radio" aria-checked="true">C'est une épreuve</span><span class="tg" role="radio" aria-checked="false">Date cible</span></div><p class="help">Ton plan finira par un affûtage.</p></div>
+  <div class="field" style="margin-top:8px"><label class="lab" for="e-date">Date</label><div id="e-date" class="input num err" aria-invalid="true" aria-describedby="e-date-err">Samedi 5 décembre 2026</div><p class="err num" id="e-date-err">Trop proche : il faut au moins 4 semaines de plan. Choisis une date à partir du 13 décembre.</p></div>
 
   <div class="sec">Ta semaine</div>
   <div class="field" style="margin-top:0"><label class="lab" for="e-nb">Jours de course par semaine</label><div id="e-nb" class="input num">4</div></div>
@@ -253,13 +264,14 @@ body{background:#EDEDED;color:#1A1A1A;font-family:var(--font);-webkit-font-smoot
     <div class="toggles" role="group" aria-labelledby="e-dispo"><span class="tg" role="checkbox" aria-checked="false">lun.</span><span class="tg on" role="checkbox" aria-checked="true">mar.</span><span class="tg on" role="checkbox" aria-checked="true">mer.</span><span class="tg on" role="checkbox" aria-checked="true">jeu.</span><span class="tg" role="checkbox" aria-checked="false">ven.</span><span class="tg on" role="checkbox" aria-checked="true">sam.</span><span class="tg on" role="checkbox" aria-checked="true">dim.</span></div>
     <p class="help">Repris de ton Profil coureur.</p></div>
   <div class="field"><span class="lab" id="e-sl">Jour de la sortie longue</span>
-    <div class="toggles" role="radiogroup" aria-labelledby="e-sl"><span class="tg" role="radio" aria-checked="false">mar.</span><span class="tg" role="radio" aria-checked="false">mer.</span><span class="tg" role="radio" aria-checked="false">jeu.</span><span class="tg" role="radio" aria-checked="false">sam.</span><span class="tg on" role="radio" aria-checked="true">dim.</span></div>
+    <div class="toggles" role="radiogroup" aria-labelledby="e-sl"><span class="tg dis" role="radio" aria-checked="false" aria-disabled="true">lun.</span><span class="tg" role="radio" aria-checked="false">mar.</span><span class="tg" role="radio" aria-checked="false">mer.</span><span class="tg" role="radio" aria-checked="false">jeu.</span><span class="tg dis" role="radio" aria-checked="false" aria-disabled="true">ven.</span><span class="tg" role="radio" aria-checked="false">sam.</span><span class="tg on" role="radio" aria-checked="true">dim.</span></div>
     <p class="help">Repris de ton Profil coureur.</p></div>
 
   <div class="sec">Objectifs secondaires</div>
   <div class="field" style="margin-top:0"><label class="lab" for="e-sec">Facultatif, en texte libre</label><div id="e-sec" class="input area">ne pas se blesser</div><p class="help">Pris en compte pour construire ton plan.</p></div>
 
-  <div class="btn btn-primary btn-disabled" role="button" aria-disabled="true" style="margin-top:24px">Créer mon plan</div>
+  <p class="why-off">Corrige la date pour continuer.</p>
+  <div class="btn btn-primary btn-disabled" role="button" aria-disabled="true" style="margin-top:8px">Créer mon plan</div>
 </div>
 </div>
 <div class="cap"><b>États d'erreur</b> — (1) chrono jugé irréaliste : bannière avertissement + raison chiffrée, « Garder mon chrono » ; <i>non bloquant</i>. (2) date à moins de 4 semaines : refusée en ligne, texte <i>warning</i> sous le champ ; « Créer mon plan » désactivé (40 %) à cause de la date seule</div>
