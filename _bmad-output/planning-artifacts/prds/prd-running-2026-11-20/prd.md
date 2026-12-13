@@ -2,7 +2,7 @@
 title: "PRD : application de course à pied personnelle"
 status: final
 created: 2026-11-20
-updated: 2026-11-25
+updated: 2026-12-13
 ---
 
 # PRD : application de course à pied personnelle
@@ -32,6 +32,7 @@ C'est aussi un outil qu'on construit soi-même, et bien. Il sert d'abord un util
 - **Mode Reprise** : l'état d'un Plan généré ou repris après au moins 14 jours sans Course (FR-24).
 - **Bilan de fin de Plan** : la synthèse déterministe d'un Plan terminé ou annulé, stockée dans le Profil coureur.
 - **Consigne** : instruction en langage naturel qui accompagne un refus de Plan et guide sa régénération.
+- **Révision recommandée** : la recommandation de revoir un Plan actif, après un arrêt ou quand les Séances ne suivent plus le Plan (FR-18).
 - **Séance** : un entraînement planifié à une date, composé de Blocs. États : *à venir*, *en attente de la course*, *réalisée*, *manquée*, *annulée*.
 - **Bloc** : une étape d'une Séance (échauffement, fractionné, tempo, récupération…) avec une durée ou une distance et **une seule** cible (allure ou FC).
 - **Publication** : l'écriture ou la mise à jour des Séances du Plan dans le calendrier intervals.icu, sans doublon. C'est la seule écriture vers intervals.icu.
@@ -84,11 +85,11 @@ Ces principes arbitrent les choix de l'UX, de l'architecture et des stories quan
 
 #### FR-1 : Import initial
 Le système importe depuis intervals.icu l'historique des Courses, les records, la charge, la CTL, la FC au repos et la durée de sommeil. HealthFit n'est jamais lu directement : ses données arrivent uniquement via intervals.icu.
-- La première synchronisation affiche sa progression ; elle peut durer plusieurs minutes sans être considérée comme une erreur.
+- La première synchronisation va du plus récent au plus ancien et affiche sa progression. L'utilisateur peut continuer dès que les 12 derniers mois, ou tout l'historique s'il est plus court, sont importés ; le reste arrive en arrière-plan, parfois sur plusieurs jours, sans être considéré comme une erreur.
 - Pour le sommeil, seule la durée est lue ; elle sert de signal au Seuil de surmenage (FR-16) ; les stades et scores de sommeil Apple ne sont pas utilisés (NFR-10).
 
 #### FR-2 : Complément et validation du Profil
-L'utilisateur complète par formulaire ce que l'import ne fournit pas (blessures actuelles et passées, disponibilités par jour, jour de la sortie longue, périodes d'indisponibilité) et corrige les valeurs importées.
+L'utilisateur complète par formulaire ce que l'import ne fournit pas (blessures actuelles et passées, disponibilités par jour, jour de la sortie longue, périodes d'indisponibilité). Les valeurs importées (records, FC, sommeil) sont en lecture seule : elles se corrigent dans intervals.icu. Seul le Seuil d'allure est corrigible dans l'application.
 - Aucun Plan ne peut être généré tant que le Profil n'a pas été validé une fois.
 - La validation affiche le Seuil d'allure estimé (FR-23) : l'utilisateur le confirme ou le corrige. Si l'historique des 16 dernières semaines ne suffit pas à l'estimer, l'estimation porte sur 12 mois ; à défaut, l'utilisateur saisit son seuil.
 - Le Profil reste modifiable ensuite.
@@ -103,7 +104,8 @@ Le système réestime automatiquement le Seuil d'allure, à la hausse comme à l
 - Il est calculé sur les meilleurs efforts des 16 dernières semaines (règle de calcul dans l'addendum §2). Il est réestimé dès qu'une Course améliore l'un de ces meilleurs efforts, et réestimé aussi toutes les 4 à 6 semaines (paramètre) : il baisse quand les efforts qui le fondaient sortent de la fenêtre.
 - En Mode Reprise (FR-24), il est réduit par le facteur de désentraînement, puis réestimé sur les seules Courses de la reprise : les efforts d'avant l'arrêt ne comptent plus. La revue périodique est suspendue pendant le Mode Reprise.
 - Le même Seuil d'allure sert aux cibles des Séances et à l'analyse des Courses. Il est propre à l'application : il n'est ni lu ni écrit dans intervals.icu, et les cibles sont publiées en allures absolues (§12 Q10).
-- Un changement du Seuil d'allure n'est jamais appliqué en silence : il produit un Ajustement proposé (« allures de la semaine prochaine plus rapides de 4 s/km : nouveau meilleur 5 km »), appliqué après confirmation aux Séances à partir du lendemain, puis republié (FR-19). Le seuil en vigueur est le dernier seuil confirmé : refuser laisse les cibles et l'analyse sur le seuil précédent. Une proposition refusée n'est pas représentée avant la revue suivante.
+- L'utilisateur peut corriger le Seuil d'allure à tout moment. La correction vaut confirmation, s'applique aux Séances à partir du lendemain et compte comme la dernière estimation ; l'application peut encore proposer mieux ensuite.
+- Un changement du Seuil d'allure venu de l'application n'est jamais appliqué en silence : il produit un Ajustement proposé (« allures de la semaine prochaine plus rapides de 4 s/km : nouveau meilleur 5 km »), appliqué après confirmation aux Séances à partir du lendemain, puis republié (FR-19). Le seuil en vigueur est le dernier seuil confirmé : refuser laisse les cibles et l'analyse sur le seuil précédent. Après un refus, une nouvelle proposition n'est faite qu'après un nouveau meilleur effort ou à la revue suivante.
 - Chaque changement est visible dans le Profil avec sa date et sa raison en une ligne.
 
 ### 5.2 Objectif et Plan
@@ -132,7 +134,7 @@ Le système génère un Plan à partir du Profil (y compris le dernier Bilan de 
 - La progression semaine par semaine est lisible avant l'acceptation.
 
 #### FR-24 : Mode Reprise
-Après au moins 14 jours sans Course (maladie, blessure, longue pause), le Plan généré ou repris (bouton « Reprendre », FR-17) passe en Mode Reprise. Si un Plan resté actif compte 14 jours sans Course, l'application propose de le régénérer en Mode Reprise. Une reprise est toujours régénérée puis relue et acceptée comme un Plan (FR-6) : refuser la laisse en l'état.
+Après au moins 14 jours sans Course (maladie, blessure, longue pause), le Plan généré ou repris (bouton « Reprendre », FR-17) passe en Mode Reprise. Si un Plan resté actif compte 14 jours sans Course, l'application recommande de le revoir (FR-18) ; la régénération n'est lancée que si l'utilisateur la demande, et la version proposée est en Mode Reprise. Une Course isolée après l'arrêt ne supprime pas le Mode Reprise. Une reprise est toujours régénérée puis relue et acceptée comme un Plan (FR-6) : refuser la laisse en l'état. Elle n'expire pas ; elle est revérifiée à l'acceptation (FR-6).
 - **Allures** : elles sont réduites par un facteur de désentraînement qui dépend de la durée de l'arrêt (facteurs de Daniels, paramètres [95]), via le Seuil d'allure (FR-23). Ce facteur ne s'applique qu'aux allures, jamais au volume.
 - **Volume** : la première semaine ne dépasse pas 50 % du volume de la dernière semaine normale avant l'arrêt `[ASSUMPTION]` (paramètre). La première Séance ne dépasse pas la plus longue Séance de cette semaine.
 - **Plafond par sortie** : il se calcule comme en FR-5, sur les seules Courses réalisées et Séances à venir depuis la reprise ; une Course d'avant l'arrêt n'ouvre jamais de droit à une sortie plus longue.
@@ -141,14 +143,15 @@ Après au moins 14 jours sans Course (maladie, blessure, longue pause), le Plan 
 #### FR-6 : Relecture (accepter, ou refuser avec Consigne)
 L'utilisateur accepte le Plan entier, ou le refuse avec une Consigne qui déclenche une régénération (soumise aux mêmes garde-fous et à la même limite de tentatives).
 - La relecture porte sur le Plan entier ; la modification d'une Séance se fait après acceptation (FR-22).
+- Un Plan proposé peut rester en attente. À l'acceptation, l'application revérifie : si une Séance est passée, si un garde-fou de sécurité physique n'est plus respecté ou si le constat d'arrêt (FR-24) a changé, le Plan n'est pas activé et une régénération est proposée, jamais lancée d'office. Un Plan révisé suit la même règle ; il est aussi à régénérer si un Imprévu, un Ajustement ou une modification est survenu depuis sa génération.
 
 #### FR-7 : Cycle de vie du Plan
-- Accepter un Plan le rend *actif* et le publie (FR-9).
+- Accepter un Plan, après la revérification de FR-6, le rend *actif* et le publie (FR-9).
 - L'utilisateur peut créer un nouvel Objectif alors qu'un Plan est actif ou suspendu ; l'acceptation du nouveau Plan, après confirmation, *annule* l'ancien et retire ses Séances à venir d'intervals.icu.
 - Un Plan passe à l'état *terminé* le lendemain de sa dernière Séance. L'accueil propose alors de définir un nouvel Objectif.
 
 #### FR-8 : Bilan de fin de Plan
-À la fin ou à l'annulation d'un Plan, le système calcule un Bilan de fin de Plan de façon déterministe : volume réalisé et volume prévu, Conformité moyenne, Séances manquées, évolution de la CTL et des records, répartition des Ressentis. À l'annulation, il porte sur les faits disponibles à cette date. L'évolution de la CTL y reste descriptive (NFR-10) : la génération suivante ne s'en sert pas pour décider.
+À la fin ou à l'annulation d'un Plan, le système calcule un Bilan de fin de Plan de façon déterministe : volume réalisé et volume prévu, Conformité moyenne, Séances manquées, évolution de la CTL et des records, répartition des Ressentis. À l'annulation, il porte sur les faits disponibles à cette date, même si intervals.icu est indisponible. L'évolution de la CTL y reste descriptive (NFR-10) : la génération suivante ne s'en sert pas pour décider.
 - Le Bilan est stocké dans le Profil coureur et lu par la génération du Plan suivant (FR-5).
 - Il est consultable par l'utilisateur.
 - Le volume prévu est celui du Plan après sa dernière modification ; une Séance déplacée n'est pas comptée comme manquée. Le Bilan ne dépend pas de « Mon avis (IA) ».
@@ -163,7 +166,7 @@ Le système publie chaque Séance avec ses Blocs et ses cibles dans le calendrie
 - Une Séance relue depuis intervals.icu après Publication est identique à la Séance du Plan (Blocs, durées, cibles).
 
 #### FR-10 : État de la synchro
-L'utilisateur voit la dernière Séance publiée, la dernière Course reçue, un statut ✅ / ⚠️ et un bouton « resynchroniser ».
+L'utilisateur voit la dernière Séance publiée, la dernière Course reçue, un statut ✅ / ⚠️ pour chacun des trois volets (publication, réception des Courses, sauvegarde) et un bouton « resynchroniser ».
 - Un échec de Publication est signalé dans cet écran avec sa cause, sans perte du Plan.
 
 ### 5.4 Feedback après chaque Course
@@ -178,7 +181,7 @@ Le système détecte les nouvelles Courses dans intervals.icu à l'ouverture de 
 
 #### FR-12 : Saisie du Ressenti
 Dès qu'une Course est récupérée, l'utilisateur pose son Ressenti (une seule question, 3 emojis) avant tout affichage de chiffres. Cela vaut pour toute Course courue après la première validation du Profil, planifiée ou non ; les Courses de l'historique importé (FR-1) n'ont pas de Ressenti.
-- Le Feedback n'est affiché qu'une fois le Ressenti posé.
+- Le Feedback n'est affiché qu'une fois le Ressenti posé. D'ici là, les chiffres de la Course sont masqués partout, listes et Bilan compris, et les records, volumes et tendances affichés l'ignorent.
 - La saisie est obligatoire : elle ne peut pas être ignorée ni reportée, et le Ressenti n'est plus modifiable une fois posé. Elle tient en un tap ; « Empêchement » (FR-17) est accessible juste après. Si plusieurs Courses attendent, les Ressentis sont demandés dans l'ordre chronologique.
 
 #### FR-13 : Conformité bloc par bloc
@@ -195,7 +198,7 @@ Le système affiche « Mon avis (IA) » et « Tes données », visuellement sép
 - « Mon avis (IA) » couvre trois niveaux (la Séance, son rôle dans le Plan, l'Objectif) et contient exactement 1 point fort, 1 point à améliorer et 1 conséquence pour la suite. Si la Séance n'est pas respectée, il dit ce qui a manqué et comment faire mieux.
 - « Tes données » montre 1 chiffre principal et 2 secondaires, choisis par une règle déterministe selon le type de Séance (ex. fractionné : allure moyenne des Blocs rapides par rapport à la cible) ; le détail complet reste dans intervals.icu. Peuvent aussi être retenus, en plus des chiffres de Conformité, deux indicateurs de tendance : la FC à allure comparable [70] et le découplage allure / FC sur les sorties longues [102]. Les données exclues par NFR-10 ne sont jamais retenues.
 - Chaque nombre cité dans « Mon avis (IA) » doit figurer dans les données calculées ; sinon, le texte est rejeté et régénéré, 3 tentatives au plus. Après 3 échecs, seuls « Tes données » et la Conformité s'affichent, avec la mention « avis indisponible ».
-- En cas d'erreur d'analyse, l'utilisateur peut « Relancer » (nouveau cycle de 3 tentatives au plus) ou « Arrêter l'analyse » (état « avis indisponible »). 2 relances au plus par Feedback, uniquement tant que le Plan est actif. Chaque relance compte dans le coût mesuré (NFR-4).
+- Un texte rejeté 3 fois donne « avis indisponible » ; une panne (réseau, LLM) donne « erreur d'analyse ». Dans les deux cas, l'utilisateur peut « Relancer » (nouveau cycle de 3 tentatives au plus) ou « Arrêter l'analyse » (état « avis indisponible »). 2 relances au plus par Feedback, uniquement tant que le Plan est actif. Chaque relance compte dans le coût mesuré (NFR-4).
 - Aucun compliment sans chiffre qui le justifie.
 
 ### 5.5 Matrice respect × ressenti et surmenage
@@ -240,15 +243,17 @@ L'utilisateur déclare un Imprévu en deux taps (« Empêchement », puis le typ
 
 #### FR-18 : Séance manquée
 Une Séance dont la date est dépassée, sans Course rattachée ni Imprévu déclaré, passe à l'état *manquée* le lendemain.
-- Le Plan ne bouge pas ; le Feedback suivant et le Bilan de fin de Plan en tiennent compte.
-- Seuls un Imprévu (FR-17), le Seuil de surmenage (FR-16) ou une modification à l'initiative de l'utilisateur (FR-22) changent le Plan.
+- Le Plan ne bouge pas de lui-même ; le Feedback suivant et le Bilan de fin de Plan en tiennent compte.
+- Seuls un Imprévu (FR-17), le Seuil de surmenage (FR-16), une modification à l'initiative de l'utilisateur (FR-22), un changement du Seuil d'allure (FR-23) ou une révision acceptée (FR-24) changent le Plan.
+- **Révision recommandée** : l'application recommande de revoir le Plan actif dans trois cas (paramètres) : 14 jours sans Course ; au moins la moitié des Séances prévues sur 14 jours manquées, avec 3 Séances prévues au minimum `[ASSUMPTION]` ; 3 Séances non respectées d'affilée. La recommandation ne change rien au Plan : « Revoir le plan » lance une régénération, relue et acceptée comme un Plan (FR-6). La fermer est définitif pour l'épisode en cours ; seul un nouvel épisode peut la rouvrir. « Revoir le plan » reste disponible à tout moment sur un Plan actif.
 
 #### FR-19 : Ajustement confirmé
 Tout Ajustement est proposé avec son « pourquoi » en une ligne et ne s'applique qu'après confirmation ; le Plan est ensuite republié (FR-9).
-- Annuler, déplacer, alléger ou transformer en footing est une opération déterministe, sans LLM. Reprendre après une blessure ou régénérer passe par la génération (FR-5) ; « Demander à l'IA » (FR-22) passe par le LLM.
+- Annuler, déplacer, alléger ou transformer en footing est une opération déterministe, sans LLM. Reprendre après une blessure, revoir le Plan ou régénérer passe par la génération (FR-5) ; « Demander à l'IA » (FR-22) passe par le LLM.
 - Une régénération repart du Plan courant et respecte les préférences du Profil : les modifications antérieures de l'utilisateur sur les Séances régénérées ne sont pas conservées, et le « pourquoi » le dit (« ton déplacement du 4 déc. n'est pas conservé »).
 - Tout Plan modifié repasse par les garde-fous de FR-5 avant d'être proposé.
 - Refuser la proposition laisse le Plan inchangé.
+- L'utilisateur peut remettre sa décision à plus tard : la proposition ne se rouvre pas seule. Un Imprévu et une demande à l'IA expirent à la fin du jour ; surmenage, Seuil d'allure et Plan révisé n'expirent pas et sont revérifiés à la confirmation.
 
 #### FR-22 : Modification du Plan par l'utilisateur
 Depuis le Plan actif, l'utilisateur modifie une Séance à venir de trois façons : la **déplacer** à un autre jour, la **modifier à la main** (distance, allure, type), ou **demander à l'IA** en une phrase (« décale ma sortie longue à dimanche », « réduis la semaine 6 »).
@@ -262,7 +267,7 @@ Depuis le Plan actif, l'utilisateur modifie une Séance à venir de trois façon
   - **préférences du Profil** : tout changement demandé par l'utilisateur (modification à la main, demande à l'IA, « déplacer » de FR-17) peut s'en écarter ponctuellement, sans changer le Profil. Les Plans générés par l'application les respectent toujours.
 - **Après un Ajustement de surmenage** (FR-16) : pendant 7 jours, toute hausse manuelle d'une Séance allégée est refusée.
 - **Publication** : toute modification enregistrée est republiée (FR-9) ; un déplacement retire la Séance de son ancienne date dans intervals.icu. Si la republication échoue, la modification est conservée et l'état de la synchro affiche ⚠️ (FR-10).
-- **Concurrence** : une proposition en attente (FR-16, FR-17, demande à l'IA) est revérifiée contre le Plan courant au moment de sa confirmation.
+- **Concurrence** : une proposition en attente (FR-16, FR-17, demande à l'IA) est revérifiée contre le Plan courant au moment de sa confirmation ; si son contenu change, la nouvelle version est montrée avant d'être appliquée. Une demande à l'IA périmée est à refaire.
 - **Comptage** : les modifications de l'utilisateur, y compris les propositions de l'IA qu'il a demandées, sont comptées à part des Ajustements (SM-C1).
 
 ### 5.7 Accueil et Séances
@@ -271,6 +276,7 @@ Depuis le Plan actif, l'utilisateur modifie une Séance à venir de trois façon
 #### FR-20 : Séance du jour
 L'accueil affiche une carte unique « Séance du jour » (son but, sa durée, son état) et un accès au Plan, aux Feedbacks récents et à l'état de la synchro.
 - Sans Plan actif, l'accueil propose de définir un Objectif.
+- L'accueil signale une proposition en attente ou un Plan proposé à relire.
 
 #### FR-21 : Détail d'une Séance
 L'utilisateur consulte le détail de toute Séance : son but dans le Plan (en une ligne), les sensations attendues (ex. « tu dois pouvoir parler en phrases complètes ») [59] et la liste de ses Blocs avec leur durée ou leur distance et leur cible.
@@ -295,7 +301,7 @@ Motivant et réaliste, jamais flatteur. Concret : chaque affirmation cite une do
 ## 8. Non-objectifs
 
 - Ce n'est pas un éditeur de séances libre : les modifications de l'utilisateur (FR-22) ne franchissent jamais les garde-fous de sécurité physique.
-- Ce n'est pas un réajustement continu : le Plan ne bouge pas après chaque Course, seulement sur Imprévu, au Seuil de surmenage ou à la demande de l'utilisateur.
+- Ce n'est pas un réajustement continu : le Plan ne bouge pas après chaque Course, seulement sur Imprévu, au Seuil de surmenage, sur changement confirmé du Seuil d'allure ou à la demande de l'utilisateur. Une révision recommandée ne change rien sans son accord.
 - Ce n'est pas un tableau de bord d'analyse : le détail des données reste dans intervals.icu.
 - Pas de Strava ni de lecture directe de HealthKit ou WorkoutKit.
 - Pas de choix manuel de la Méthode, ni de version « minimum vital » des Séances.
@@ -335,7 +341,7 @@ La v1 est **finie** quand SM-1 à SM-6 passent en conditions réelles.
 - **SM-8 Usage quotidien quasi nul** : un jour de course, hors lecture, la manipulation se limite à ouvrir HealthFit, ouvrir l'application et poser un Ressenti. Valide FR-11, FR-12, FR-20.
 
 **Contre-métriques (à ne pas optimiser)**
-- **SM-C1 Nombre d'Ajustements** : un Plan qui bouge souvent est un échec de la promesse de stabilité, même si chaque Ajustement est justifié. Les modifications de l'utilisateur (FR-22) sont comptées à part : elles mesurent l'écart entre le Plan proposé et la vie réelle, un signal sur la qualité des Plans. Contrebalance FR-16, FR-22.
+- **SM-C1 Nombre d'Ajustements** : un Plan qui bouge souvent est un échec de la promesse de stabilité, même si chaque Ajustement est justifié. Les modifications de l'utilisateur (FR-22) sont comptées à part : elles mesurent l'écart entre le Plan proposé et la vie réelle, un signal sur la qualité des Plans. Les révisions acceptées (FR-18) sont aussi comptées à part `[ASSUMPTION]`. Contrebalance FR-16, FR-22.
 - **SM-C2 Richesse du Feedback** : plus de chiffres ou plus de texte ne veut pas dire mieux ; le format (1 point fort, 1 point à améliorer, 1 conséquence ; 1 chiffre principal, 2 secondaires) est un plafond. Contrebalance FR-14.
 - **SM-C3 Vitesse de configuration** : on ne raccourcit pas UJ-1 au détriment de la complétude du Profil. Contrebalance SM-3.
 
@@ -351,13 +357,13 @@ La v1 est **finie** quand SM-1 à SM-6 passent en conditions réelles.
 
 ## 12. Questions ouvertes et points en attente
 
-Seule Q5 demande une mise à jour de l'UX. **Préalables au code** : Q4, Q9 et Q11 sont des vérifications empiriques (spikes OQ-4, OQ-5 et OQ-6 du [spine d'architecture](../../architecture/architecture-running-2026-11-22/ARCHITECTURE-SPINE.md)), levées avant de coder les stories concernées. Q2, Q3, Q7, Q8 et Q10 sont tranchées par l'architecture (25/11).
+**Préalables au code** : Q4, Q9 et Q11 sont des vérifications empiriques (spikes OQ-4, OQ-5 et OQ-6 du [spine d'architecture](../../architecture/architecture-running-2026-11-22/ARCHITECTURE-SPINE.md)), levées avant de coder les stories concernées. Q2, Q3, Q7, Q8 et Q10 sont tranchées par l'architecture (25/11).
 
 - **Q1.** **Vérification sur la montre** : WorkoutKit n'accepte-t-il qu'une cible par Bloc ? (addendum §5)
 - **Q2.** **Seuil d'écart du chrono irréaliste** : *tranchée* (AD-13) : alerte si la VDOT requise dépasse la VDOT actuelle + min(semaines du Plan ÷ 5 ; 4), paramètres ajustables.
 - **Q3.** **Bandes de répartition des Méthodes** : *tranchée* (AD-12) : bandes de l'addendum §2 en temps prévu ; bascule vers le polarisé quand la moyenne des 8 dernières semaines non allégées dépasse 70 km/semaine `[ASSUMPTION]` (paramètre). L'indice de Treff n'est pas utilisé en v1.
 - **Q4.** **Mécanismes intervals.icu** : à vérifier en architecture (addendum §1 et §5) : Publication, quotas, mise à jour du seuil d'allure propre à intervals.icu [108] (à revérifier en mars 2027), formule de charge et sa source pour une Course (allure, FC ou puissance), Form, bandes de conformité, mise à disposition de la GAP et de la température.
-- **Q5.** **Table type de Séance → chiffres de « Tes données »** : résolue en UX (`ux-designs/ux-running-2026-11-21/EXPERIENCE.md`), mais à mettre à jour pour intégrer la FC à allure comparable et le découplage (FR-14, 25/11), ainsi que les sensations attendues (FR-21). Libellés de la Matrice provisoires, ajustables à l'usage.
+- **Q5.** **Table type de Séance → chiffres de « Tes données »** : résolue en UX (`ux-designs/ux-running-2026-11-21/EXPERIENCE.md`, mise à jour du 13/12). Libellés de la Matrice provisoires, ajustables à l'usage.
 - **Q6.** **Saison de Plans enchaînés** : elle porte le « vrai moteur » du projet (la continuité), et la v1 n'en livre que la mémoire et le Bilan de fin de Plan (FR-3, FR-8). À avancer si la v1 se termine vite.
 - **Q7.** **Semaine allégée chiffrée** : *tranchée* (AD-12) : volume ≤ 75 % de la dernière semaine non allégée, une toutes les 3 ou 4 semaines (paramètres).
 - **Q8.** **Blessures testables** : *tranchée* (AD-12) : pas de garde-fou déterministe en v1 ; le LLM justifie chaque Séance concernée, et une blessure sérieuse passe par l'Imprévu « Blessé ». Les contraintes vérifiables sont prévues pour la v1.1 (FR-5).
@@ -386,7 +392,7 @@ Les contradictions entre le brainstorming, le brief et la revue party mode ont �
 16. Un Plan suspendu se réactive par un bouton « Reprendre ». → FR-17
 17. « Tes données » : 1 chiffre principal et 2 secondaires (et non 3 à 5). → FR-14
 18. Conformité : ±5 s/km pour l'allure, 80 % du temps dans la zone pour la FC, note globale en pourcentage de Blocs respectés. → FR-13 *(précisé par §15.5)*
-19. Une Séance manquée sans Imprévu ne déclenche aucun Ajustement. → FR-18
+19. Une Séance manquée sans Imprévu ne déclenche aucun Ajustement. → FR-18 *(précisé par §17.2)*
 20. L'Objectif a une date obligatoire, et un Plan dure au moins 4 semaines. → FR-4
 21. 3 tentatives de régénération au plus, puis un échec explicite. → FR-5, FR-14
 22. Chrono irréaliste : estimation par équivalence de performance (type VDOT) sur les records des 6 derniers mois ; avertissement non bloquant. → FR-4
@@ -440,8 +446,19 @@ Les contradictions entre le brainstorming, le brief et la revue party mode ont �
 3. Amorçage : le Seuil d'allure est confirmé ou corrigé à la validation du Profil (estimation sur 12 mois, puis saisie manuelle si l'historique est trop court). → FR-2
 4. Blessures : pas de garde-fou déterministe en v1 (Q8). → FR-5
 5. Règle secondaire du volume : +10 % par rapport à la dernière semaine non allégée. → FR-5, FR-22
-6. « Reprendre » régénère le Plan, qui est relu et accepté ; un Plan actif après 14 jours sans Course se voit proposer une reprise ; le Mode Reprise dure au moins 14 jours. → FR-17, FR-24
+6. « Reprendre » régénère le Plan, qui est relu et accepté ; un Plan actif après 14 jours sans Course se voit proposer une reprise ; le Mode Reprise dure au moins 14 jours. → FR-17, FR-24 *(précisé par §17.2)*
 7. GAP : une seule source, celle d'intervals.icu ; une Course sans GAP est jugée en allure brute. → FR-13
 8. Le Ressenti vaut pour toute Course postérieure à la validation du Profil, planifiée ou non ; pas de Ressenti pour l'historique importé. → FR-12
 9. Le Bilan à l'annulation porte sur les faits disponibles ; la CTL y reste descriptive. → FR-8
 10. Sauvegardes chiffrées chez un fournisseur de stockage ; aucune donnée de l'utilisateur dans le dépôt ni la CI. → NFR-2
+
+## 17. Arbitrages validés (13/12, après la mise à jour de l'UX)
+
+Décisions prises avec Badr pendant la mise à jour du [spine d'architecture](../../architecture/architecture-running-2026-11-22/ARCHITECTURE-SPINE.md) :
+1. Un Plan proposé laissé en attente est revérifié à la validation ; s'il n'est plus à jour, l'application propose de le régénérer. → FR-6, FR-7
+2. Révision recommandée : trois signaux, une seule fenêtre par épisode, fermeture définitive pour cet épisode, régénération seulement sur demande. → FR-18, FR-24
+3. Le Seuil d'allure se corrige à tout moment, et l'application peut encore proposer mieux ensuite. → FR-2, FR-23
+4. Import du plus récent au plus ancien ; on continue à 12 mois. → FR-1
+5. Records, FC et sommeil importés sont en lecture seule. → FR-2
+6. Les chiffres d'une Course restent masqués partout jusqu'au Ressenti. → FR-12
+7. « Arrêter le plan » fonctionne même si intervals.icu est indisponible. → FR-8
