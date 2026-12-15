@@ -17,6 +17,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",
+    "import-linter>=2.17",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
@@ -32,3 +33,22 @@ select = ["E", "F", "I", "TID251"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/running/adapters/clock/system.py" = ["TID251"]
+
+[tool.importlinter]
+root_package = "running"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Hexagonal layers"
+type = "layers"
+layers = [
+    "running.api | running.worker | running.adapters",
+    "running.application",
+    "running.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Core stays free of web frameworks"
+type = "forbidden"
+source_modules = ["running.domain", "running.application"]
+forbidden_modules = ["fastapi", "starlette", "uvicorn"]
