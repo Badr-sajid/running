@@ -8,7 +8,10 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
-app = FastAPI(title="running")
+app = FastAPI(
+    title="running",
+    generate_unique_id_function=lambda route: route.name,
+)
 
 
 @app.get("/health")
