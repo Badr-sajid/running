@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - name: Lint (dont now() hors du port Clock)
+        run: uv run ruff check
+      - name: Sens des dépendances (aucun SDK dans le domaine)
+        run: uv run lint-imports
+      - name: Tests
+        run: uv run pytest
+      - name: Contrat OpenAPI à jour
+        run: |
+          uv run python tools/export_openapi.py > ../frontend/openapi.json
+          test -z "$(git status --porcelain ../frontend/openapi.json)" || {
+            git diff ../frontend/openapi.json
+            echo "::error::frontend/openapi.json n'est pas à jour : relance tools/export_openapi.py"
+            exit 1
+          }
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Client généré à jour
+        run: |
+          pnpm generate:api
+          test -z "$(git status --porcelain src/api)" || {
+            git status --porcelain src/api
+            echo "::error::src/api diffère du contrat : relance pnpm generate:api"
+            exit 1
+          }
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
