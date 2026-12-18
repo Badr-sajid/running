@@ -82,6 +82,8 @@ flowchart LR
 
   Aucun SDK tiers (intervals.icu, `anthropic`, SQLAlchemy, DuckDB, Procrastinate) n'est importé hors de `adapters/` et `worker/`. La règle d'import est vérifiée en CI (import-linter).
 
+  Les adaptateurs sont branchés sur les ports par une couche d'assemblage, `running.bootstrap`, seule à connaître à la fois les entrées et les adaptateurs : voir [`docs/decisions/0002-assemblage-des-adaptateurs.md`](../../../../docs/decisions/0002-assemblage-des-adaptateurs.md).
+
 ### AD-2 — Deux magasins, une frontière en lecture seule
 
 - **Binds:** FR-1, FR-3, FR-8, FR-11, FR-13, FR-16, NFR-3, NFR-6
@@ -676,7 +678,7 @@ Versions vérifiées sur les registres le 13/12/2026. Ce sont des versions minim
 | Vite | 8.4.2 |
 | @vitejs/plugin-react | 6.3.1 |
 | vite-plugin-pwa | 2.0.0 |
-| openapi-typescript | 7.13.0 |
+| @hey-api/openapi-ts (générateur du client, OQ-7) | 0.99.0 |
 | pytest | 9.2.0 |
 | Vitest | 5.1.2 |
 | Playwright | 1.66.0 |
@@ -865,7 +867,7 @@ OQ-1, OQ-2, OQ-4, OQ-5 et OQ-7 se font au début de la tranche 1 (PRD §9.1), av
   - l'arrivée sur la montre, via HealthFit, d'une Séance à cibles d'allure **absolues**, avec un `threshold_pace` renseigné, vide, puis périmé : la même Séance de test est republiée sur le compte réel pour chaque cas (AD-19). Si les cibles se perdent, on rouvre l'écriture du seuil **par l'outbox** (AD-5), jamais par une manipulation manuelle à l'usage.
 - **OQ-5 — Contenu du FIT HealthFit (PRD Q9), test d'une soirée au début de la tranche 1.** Il se fait sur une Course réelle, dont le fichier reste hors du dépôt. On vérifie la fréquence de la FC, les laps et l'altitude, et on ajuste la durée minimale d'un Bloc jugé en FC (AD-11). Si les laps ne suivent pas les Blocs, ou si la FC est trop peu échantillonnée, la Conformité est `not_evaluable` (AD-22) et le Feedback est global.
 - **OQ-6 — Durée de sommeil (PRD Q11), avant la tranche 3.** On vérifie qu'elle arrive dans le wellness d'intervals.icu (`sleepSecs`) via HealthFit. Sinon, le signal sommeil de AD-29 reste ignoré et signalé.
-- **OQ-7 — Générateur du client TypeScript, au début de la tranche 1.** `openapi-typescript` est en maintenance depuis le 29/11/2026 et ne prend pas en charge TypeScript 7. Un court essai compare `orval` et `@hey-api/openapi-ts`. À défaut d'un candidat convaincant, on garde 7.13.0 et TypeScript 5.9.3 en v1. La règle de AD-18 (client généré, sans diff) ne change pas.
+- **OQ-7 — Générateur du client TypeScript : tranchée le 18/12/2026.** `@hey-api/openapi-ts` 0.99.0 est retenu, en version exacte, à la place d'`openapi-typescript`, en maintenance et sans prise en charge déclarée de TypeScript 7. Essai et raisons : [`docs/decisions/0001-generateur-client-typescript.md`](../../../../docs/decisions/0001-generateur-client-typescript.md). TypeScript reste en 5.9.3 en v1. La règle de AD-18 (client généré, sans diff) ne change pas.
 
 ## Deferred
 
@@ -873,7 +875,7 @@ OQ-1, OQ-2, OQ-4, OQ-5 et OQ-7 se font au début de la tranche 1 (PRD §9.1), av
 - **Contraintes de blessure structurées** vérifiées par le code : prévues pour la v1.1. Leur place est réservée (AD-12).
 - **Correction de prédiction du chrono** propre à une distance (Vickers & Vertosick pour le marathon) ou par le kilométrage : si elle est ajoutée, ce sera sous forme de paramètre (AD-10).
 - **DuckDB 2.0.x LTS / DuckLake 1.1** : décision au plus tard fin février 2027, avant la fin du support de DuckDB 1.5 (mars 2027). Migration faite si dbt-duckdb a déclaré sa compatibilité ; sinon, reportée avec sa raison et une nouvelle date. Elle est irréversible, à précéder d'un `pg_dump lake`.
-- **TypeScript 7** : quand le générateur de client retenu par OQ-7 le prendra en charge.
+- **TypeScript 7** : le générateur retenu par OQ-7 l'accepte déjà ; la montée de version est un choix à part, à faire quand le reste de l'outillage du front le permet.
 - **Passage au cloud** : Postgres managé et Parquet sur S3/GCS ou MotherDuck. C'est un changement de configuration.
 - **Valeurs par défaut des tables du Seuil d'allure** (pourcentages des zones d'allure et des allures Daniels, classement des références) et des facteurs de désentraînement : ce sont des paramètres (AD-11), dont les valeurs seront fixées dans les stories du constructeur de Blocs et du Mode Reprise.
 - **Écriture du Seuil d'allure dans intervals.icu** : exclue en v1 (Q10, option A). Elle ne sera rouverte que si OQ-4 le rend nécessaire, et alors par l'outbox.
