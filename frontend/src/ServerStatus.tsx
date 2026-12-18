@@ -24,10 +24,18 @@ export default function ServerStatus() {
       }
     }
 
+    // An app opened from the iPhone home screen often resumes without reloading,
+    // so the server is checked again each time it comes back to the foreground.
+    function checkWhenVisible() {
+      if (document.visibilityState === 'visible') void check()
+    }
+
     void check()
+    document.addEventListener('visibilitychange', checkWhenVisible)
 
     return () => {
       active = false
+      document.removeEventListener('visibilitychange', checkWhenVisible)
     }
   }, [])
 
