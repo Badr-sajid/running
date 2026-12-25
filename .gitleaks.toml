@@ -1,0 +1,10 @@
+title = "running"
+
+[extend]
+useDefault = true
+
+# BMAD tooling, not project code: its manifest stores SHA-256 file hashes and its
+# docs hold truncated example tokens, both of which look like keys to the default rules.
+[[allowlists]]
+description = "BMAD tooling: file hashes and documentation examples"
+paths = ['''^_bmad/''', '''^\.claude/''']
