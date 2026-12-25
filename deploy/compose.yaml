@@ -13,17 +13,26 @@ services:
       interval: 5s
       retries: 10
 
-  api:
+  # Runs the migrations once, then exits; the API only starts if they succeed.
+  migrate:
     build: ../backend
-    restart: unless-stopped
-    environment:
+    environment: &database
       DATABASE_HOST: postgres
       DATABASE_NAME: app
       DATABASE_USER: running
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+    command: ["/app/.venv/bin/alembic", "upgrade", "head"]
     depends_on:
       postgres:
         condition: service_healthy
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    environment: *database
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
       interval: 5s

@@ -1,0 +1,14 @@
+# Production overlay: run the images published on GHCR instead of building from source.
+# Usage: APP_VERSION=0.1.0 docker compose -f compose.yaml -f compose.prod.yaml up -d
+services:
+  migrate:
+    build: !reset null
+    image: ghcr.io/badr-sajid/running-api:${APP_VERSION:?set APP_VERSION, e.g. 0.1.0}
+
+  api:
+    build: !reset null
+    image: ghcr.io/badr-sajid/running-api:${APP_VERSION:?set APP_VERSION, e.g. 0.1.0}
+
+  web:
+    build: !reset null
+    image: ghcr.io/badr-sajid/running-web:${APP_VERSION:?set APP_VERSION, e.g. 0.1.0}
