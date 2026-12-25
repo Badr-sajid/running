@@ -1,4 +1,6 @@
-FROM node:26-slim AS build
+# The build output is plain HTML and JS: build it once on the native platform
+# instead of emulating each target architecture.
+FROM --platform=$BUILDPLATFORM node:26-slim AS build
 RUN npm install -g pnpm@12
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
