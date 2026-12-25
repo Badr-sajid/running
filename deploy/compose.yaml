@@ -16,6 +16,11 @@ services:
   api:
     build: ../backend
     restart: unless-stopped
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_NAME: app
+      DATABASE_USER: running
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
