@@ -63,6 +63,44 @@ def test_two_events_with_one_external_id_are_reported() -> None:
         calendar.get(TEST_WORKOUT.id)
 
 
+def test_get_asks_for_every_planned_workout() -> None:
+    # The fake ignores the query, so only this test notices a narrowed window.
+    server = FakeIntervals()
+
+    make_calendar(server.transport).get(TEST_WORKOUT.id)
+
+    params = server.requests[-1].url.params
+    assert params["oldest"] == "1970-01-01"
+    assert params["newest"] == "2100-12-31"
+    assert params["category"] == "WORKOUT"
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        pytest.param(lambda e: e.pop("workout_doc"), id="no workout_doc"),
+        pytest.param(lambda e: e.update(workout_doc=None), id="null workout_doc"),
+        pytest.param(
+            lambda e: e["workout_doc"]["steps"][0].pop("intensity"), id="no intensity"
+        ),
+        pytest.param(
+            lambda e: e["workout_doc"]["steps"][0].update(hr={"units": "bpm"}),
+            id="target in bpm",
+        ),
+    ],
+)
+def test_an_unreadable_event_is_reported_as_unavailable(damage) -> None:
+    server = FakeIntervals()
+    calendar = make_calendar(server.transport)
+    calendar.upsert(TEST_WORKOUT)
+    event = server.events[-1]
+    event["workout_doc"] = json.loads(json.dumps(event["workout_doc"]))  # own copy
+    damage(event)
+
+    with pytest.raises(CalendarUnavailable):
+        calendar.get(TEST_WORKOUT.id)
+
+
 def test_all_events_lists_events_of_every_category() -> None:
     server = FakeIntervals()
 
