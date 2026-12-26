@@ -1,6 +1,6 @@
 import pytest
-from calendar_contract import CalendarContract
-from fake_calendar import InMemoryCalendar
+from support.calendar_contract import CalendarContract
+from support.fake_calendar import InMemoryCalendar
 
 
 class TestInMemoryCalendar(CalendarContract):
