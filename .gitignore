@@ -17,3 +17,6 @@ dist/
 
 # Notes personnelles
 commande.md
+
+# Claude Code : réglages locaux, peuvent contenir des jetons
+.claude/settings.local.json

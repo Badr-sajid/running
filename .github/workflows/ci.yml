@@ -69,10 +69,14 @@ jobs:
       - run: pnpm build
       - name: Aucune clé dans le bundle
         run: |
-          if grep -rEn 'sk-ant-|ANTHROPIC|INTERVALS' dist; then
-            echo "::error::le bundle du front contient une clé ou un nom de variable secrète"
+          test -d dist || { echo "::error::dist absent : le bundle n'a pas été construit"; exit 1; }
+          # -l lists the files only, so a leaked key is not copied into the CI log.
+          if grep -rlE 'sk-ant-|ANTHROPIC|INTERVALS' dist; then
+            echo "::error::le bundle du front contient une clé ou un nom de variable secrète (fichiers ci-dessus)"
             exit 1
           fi
+          # A key value has no fixed name: gitleaks also looks for key-shaped strings.
+          docker run --rm -v "$PWD/dist:/dist" ghcr.io/gitleaks/gitleaks:v8.30.1 dir /dist --no-banner --redact
 
   smoke:
     needs: [backend, frontend]
@@ -81,6 +85,9 @@ jobs:
       POSTGRES_PASSWORD: ci-only
     steps:
       - uses: actions/checkout@v7
+      - name: La configuration de prod est valide
+        # deploy.sh runs compose.yaml with this overlay on the server; check it resolves here.
+        run: APP_VERSION=0.0.0 docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml config --quiet
       - name: Démarrer la stack Docker Compose
         run: docker compose -f deploy/compose.yaml up --build --detach --wait
       - name: Les migrations ont réussi

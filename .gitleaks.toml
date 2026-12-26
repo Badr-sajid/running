@@ -7,4 +7,4 @@ useDefault = true
 # docs hold truncated example tokens, both of which look like keys to the default rules.
 [[allowlists]]
 description = "BMAD tooling: file hashes and documentation examples"
-paths = ['''^_bmad/''', '''^\.claude/''']
+paths = ['''^_bmad/''', '''^\.claude/skills/''']
