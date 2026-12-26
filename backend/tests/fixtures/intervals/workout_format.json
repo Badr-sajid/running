@@ -1,0 +1,78 @@
+{
+  "description": "- 15m Z2 HR intensity=warmup\n\n5x\n- 1km 4:30-4:40/km Pace intensity=active\n- 90s Z1 HR intensity=recovery\n\n3x\n- 400mtr 4:05-4:15/km Pace intensity=active\n- 2m Z1-Z2 HR intensity=recovery\n\n- 10m Z1 HR intensity=cooldown",
+  "workout_doc": {
+    "steps": [
+      {
+        "hr": {
+          "units": "hr_zone",
+          "value": 2
+        },
+        "warmup": true,
+        "duration": 900,
+        "intensity": "warmup"
+      },
+      {
+        "reps": 5,
+        "text": "5x",
+        "steps": [
+          {
+            "pace": {
+              "end": 280,
+              "start": 270,
+              "units": "secs/km"
+            },
+            "distance": 1000,
+            "duration": 275,
+            "intensity": "active"
+          },
+          {
+            "hr": {
+              "units": "hr_zone",
+              "value": 1
+            },
+            "duration": 90,
+            "intensity": "recovery"
+          }
+        ],
+        "distance": 5000,
+        "duration": 1825
+      },
+      {
+        "reps": 3,
+        "text": "3x",
+        "steps": [
+          {
+            "pace": {
+              "end": 255,
+              "start": 245,
+              "units": "secs/km"
+            },
+            "distance": 400,
+            "duration": 100,
+            "intensity": "active"
+          },
+          {
+            "hr": {
+              "end": 2,
+              "start": 1,
+              "units": "hr_zone"
+            },
+            "duration": 120,
+            "intensity": "recovery"
+          }
+        ],
+        "distance": 1200,
+        "duration": 660
+      },
+      {
+        "hr": {
+          "units": "hr_zone",
+          "value": 1
+        },
+        "cooldown": true,
+        "duration": 600,
+        "intensity": "cooldown"
+      }
+    ]
+  }
+}
