@@ -55,6 +55,7 @@ set -euo pipefail
 umask 077 # backups will hold personal data: readable by the deploy user only
 cd "$REMOTE_DIR"
 [ -f .env ] || { echo "✗ $REMOTE_DIR/.env manquant" >&2; exit 1; }
+mkdir -p backups # absent on a fresh server; created 0700 by the umask above
 export APP_VERSION
 compose() { docker compose -f compose.yaml -f compose.prod.yaml "$@"; }
 

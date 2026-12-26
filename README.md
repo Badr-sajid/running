@@ -64,7 +64,8 @@ L'outil d'essai, depuis `backend/` :
 
 ```bash
 uv run python tools/trial_workout.py scenario --day 2027-01-05   # publier, republier, modifier, déplacer, supprimer
-uv run python tools/trial_workout.py publish --day 2027-01-05    # la laisser dans le calendrier pour la regarder
+uv run python tools/trial_workout.py publish --day 2027-01-05    # la laisser dans le calendrier pour la regarder (--edited : version modifiée)
+uv run python tools/trial_workout.py show                        # la relire telle qu'intervals.icu l'a comprise
 uv run python tools/trial_workout.py delete
 ```
 
@@ -73,6 +74,8 @@ Le contrat du calendrier contre le vrai compte de test, exclu de `pytest` par d�
 ```bash
 set -a; . ./.env; set +a; uv run pytest -m live
 ```
+
+La CI ne tourne que sur les réponses enregistrées : **lancer ce contrat réel avant chaque tag**. C'est l'aller-retour réel sur le compte de test demandé par AR42 ; il reste manuel pour ne pas mettre la clé du compte dans les secrets GitHub.
 
 Le format de publication est décrit dans [`docs/decisions/0003-publication-intervals.md`](docs/decisions/0003-publication-intervals.md).
 
@@ -98,7 +101,11 @@ pnpm test
 pnpm build
 ```
 
-La CI démarre aussi la stack Docker Compose et vérifie que `/api/health` répond à travers Caddy.
+La CI démarre aussi la stack Docker Compose et vérifie que `/api/health` répond à travers Caddy. Elle vérifie avant que la configuration de prod, utilisée par `deploy/deploy.sh`, se résout. Depuis la racine du dépôt :
+
+```bash
+APP_VERSION=0.0.0 POSTGRES_PASSWORD=x docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml config --quiet
+```
 
 ## Décisions
 
