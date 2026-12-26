@@ -51,6 +51,31 @@ pnpm generate:api
 
 Le contrat `frontend/openapi.json` et le client `frontend/src/api/` sont commités ; la CI échoue s'ils ne sont plus à jour.
 
+## Publier dans intervals.icu (compte de test)
+
+Jusqu'à l'epic 3, seule la Séance de test est écrite dans intervals.icu, et seulement sur le **compte de test** (AD-19). La clé API de ce compte va dans `backend/.env`, ignoré par git :
+
+```bash
+INTERVALS_API_KEY=...
+INTERVALS_ATHLETE_ID=0
+```
+
+L'outil d'essai, depuis `backend/` :
+
+```bash
+uv run python tools/trial_workout.py scenario --day 2027-01-05   # publier, republier, modifier, déplacer, supprimer
+uv run python tools/trial_workout.py publish --day 2027-01-05    # la laisser dans le calendrier pour la regarder
+uv run python tools/trial_workout.py delete
+```
+
+Le contrat du calendrier contre le vrai compte de test, exclu de `pytest` par défaut :
+
+```bash
+set -a; . ./.env; set +a; uv run pytest -m live
+```
+
+Le format de publication est décrit dans [`docs/decisions/0003-publication-intervals.md`](docs/decisions/0003-publication-intervals.md).
+
 ## Vérifier comme la CI
 
 Backend, depuis `backend/` :
