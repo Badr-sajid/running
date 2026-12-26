@@ -61,3 +61,12 @@ def test_two_events_with_one_external_id_are_reported() -> None:
 
     with pytest.raises(CalendarUnavailable):
         calendar.get(TEST_WORKOUT.id)
+
+
+def test_all_events_lists_events_of_every_category() -> None:
+    server = FakeIntervals()
+
+    events = make_calendar(server.transport).all_events()
+
+    assert [e["name"] for e in events] == ["Événement témoin"]
+    assert "category" not in server.requests[-1].url.params

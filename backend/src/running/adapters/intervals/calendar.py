@@ -20,7 +20,8 @@ from running.domain.workout import Workout
 BASE_URL = "https://intervals.icu/api/v1"
 
 # intervals.icu has no lookup by external_id: get() lists every planned workout.
-ALL_TIME = {"oldest": "1970-01-01", "newest": "2100-12-31", "category": "WORKOUT"}
+ALL_TIME = {"oldest": "1970-01-01", "newest": "2100-12-31"}
+ALL_WORKOUTS = {**ALL_TIME, "category": "WORKOUT"}
 
 
 class RateLimiter:
@@ -88,7 +89,7 @@ class IntervalsCalendar:
         )
 
     def get(self, workout_id: UUID) -> Workout | None:
-        events = self._request("GET", "/events", params=ALL_TIME).json()
+        events = self._request("GET", "/events", params=ALL_WORKOUTS).json()
         matches = [e for e in events if e.get("external_id") == str(workout_id)]
         if not matches:
             return None
@@ -101,6 +102,14 @@ class IntervalsCalendar:
             name=event["name"],
             blocks=from_workout_doc(event["workout_doc"]),
         )
+
+    def all_events(self) -> list[dict[str, Any]]:
+        """Every calendar event, of any category, as intervals.icu returns it.
+
+        Not part of the Calendar port: the trial tool uses it to prove that the other
+        events were left alone.
+        """
+        return self._request("GET", "/events", params=ALL_TIME).json()
 
     def _request(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
         for attempt in range(1, self._max_attempts + 1):
