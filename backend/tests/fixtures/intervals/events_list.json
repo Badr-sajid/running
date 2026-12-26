@@ -1,0 +1,75 @@
+[
+  {
+    "id": 1001,
+    "category": "WORKOUT",
+    "type": "Run",
+    "start_date_local": "2026-12-30T00:00:00",
+    "name": "Événement témoin",
+    "external_id": null,
+    "description": null,
+    "workout_doc": {
+      "steps": [],
+      "duration": 0,
+      "distance": 0
+    }
+  },
+  {
+    "id": 1002,
+    "category": "WORKOUT",
+    "type": "Run",
+    "start_date_local": "2027-01-05T00:00:00",
+    "name": "Séance de test",
+    "external_id": "0194f3a0-0000-7000-8000-000000000001",
+    "description": "- 15m Z2 HR intensity=warmup\n\n5x\n- 1km 4:30-4:40/km Pace intensity=active\n- 2m Z1 HR intensity=recovery\n\n- 10m Z1 HR intensity=cooldown",
+    "workout_doc": {
+      "steps": [
+        {
+          "hr": {
+            "units": "hr_zone",
+            "value": 2
+          },
+          "warmup": true,
+          "duration": 900,
+          "intensity": "warmup"
+        },
+        {
+          "reps": 5,
+          "text": "5x",
+          "steps": [
+            {
+              "pace": {
+                "end": 280,
+                "start": 270,
+                "units": "secs/km"
+              },
+              "distance": 1000,
+              "duration": 275,
+              "intensity": "active"
+            },
+            {
+              "hr": {
+                "units": "hr_zone",
+                "value": 1
+              },
+              "duration": 120,
+              "intensity": "recovery"
+            }
+          ],
+          "distance": 5000,
+          "duration": 1975
+        },
+        {
+          "hr": {
+            "units": "hr_zone",
+            "value": 1
+          },
+          "cooldown": true,
+          "duration": 600,
+          "intensity": "cooldown"
+        }
+      ],
+      "duration": 3475,
+      "distance": 5000
+    }
+  }
+]

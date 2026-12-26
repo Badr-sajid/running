@@ -101,6 +101,8 @@ Chaque décision indique l'AD du spine qui la porte.
 
 **Ce qui a été décidé.** Une cible de Bloc est d'abord une **référence** (« zone 2 », « allure T »). Le domaine la transforme en plage absolue `{low, high}` à partir de ton Seuil d'allure, puis la stocke avec un instantané des réglages utilisés. La Conformité compare toujours ta Course à cette plage stockée.
 
+**À la publication.** L'allure part en valeurs absolues. intervals.icu n'accepte pas de FC en bpm : un Bloc en FC part donc en zone d'intervals.icu (« Z2 HR »). La montre suit ainsi tes zones en vigueur, mais la Conformité reste jugée sur la plage stockée ([ADR 0003](decisions/0003-publication-intervals.md)).
+
 **Pourquoi.** Si tes réglages changent demain, l'analyse d'hier reste juste : on sait exactement contre quoi tu as été jugé.
 
 ### 2.6 Le Seuil d'allure appartient à l'app (AD-27)
@@ -114,7 +116,7 @@ Chaque décision indique l'AD du spine qui la porte.
 **Pourquoi.**
 - Avoir deux vérités sur la même allure, celle de l'app et celle d'intervals.icu, c'est la garantie d'une divergence.
 - Écrire dans intervals.icu ajouterait une deuxième voie d'écriture, et tu ne consultes pas intervals.icu.
-- Les Séances sont publiées en allures absolues, donc la montre n'a pas besoin du seuil d'intervals.icu. Un spike (OQ-4) vérifie que c'est bien vrai côté HealthFit.
+- Les Séances sont publiées en allures absolues : la valeur du seuil d'intervals.icu ne change pas la cible. L'essai d'OQ-1 a montré qu'un seuil doit pourtant **exister**, sinon le fichier envoyé à la montre n'a pas de cible d'allure. Un spike (OQ-4) vérifie ce comportement côté HealthFit.
 
 **Le piège évité par la relecture.** Sans fenêtre bornée, une estimation faite pendant une reprise après blessure aurait réintégré tes efforts d'avant l'arrêt, et effacé la prudence du Mode Reprise. La fenêtre commence donc à la date de reprise (AD-27, AD-28).
 
@@ -172,7 +174,7 @@ Chaque décision indique l'AD du spine qui la porte.
 **Ce qui a été décidé.**
 - DuckDB reste épinglé en 1.5.6, et non en 2.0, sortie trop récemment. PostgreSQL reste en 18, pas en 19.
 - Chaque point incertain devient un spike d'une demi-journée en tête de son epic :
-  - OQ-1 : publication avec une clé API ;
+  - OQ-1 : publication avec une clé API, tranchée : elle fonctionne ([ADR 0003](decisions/0003-publication-intervals.md)) ;
   - OQ-2 : DuckLake avec dbt ;
   - OQ-4 : GAP et cibles d'allure sur la montre ;
   - OQ-5 : contenu du FIT HealthFit ;
