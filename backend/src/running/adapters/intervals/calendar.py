@@ -96,12 +96,19 @@ class IntervalsCalendar:
         if len(matches) > 1:
             raise CalendarUnavailable(f"{len(matches)} events share one external_id")
         (event,) = matches
-        return Workout(
-            id=workout_id,
-            day=date.fromisoformat(event["start_date_local"][:10]),
-            name=event["name"],
-            blocks=from_workout_doc(event["workout_doc"]),
-        )
+        try:
+            return Workout(
+                id=workout_id,
+                day=date.fromisoformat(event["start_date_local"][:10]),
+                name=event["name"],
+                blocks=from_workout_doc(event["workout_doc"]),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            # A missing or unexpected field (UnreadableWorkout is a ValueError): the
+            # calendar did not answer with a workout this app can read.
+            raise CalendarUnavailable(
+                f"event {workout_id} cannot be read back: {error!r}"
+            ) from error
 
     def all_events(self) -> list[dict[str, Any]]:
         """Every calendar event, of any category, as intervals.icu returns it.
