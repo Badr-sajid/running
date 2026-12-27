@@ -12,7 +12,7 @@ Application personnelle d'entraînement à la course à pied : une PWA React ser
 ## Lancer l'application
 
 ```bash
-cp deploy/.env.example deploy/.env   # puis y choisir un mot de passe, avant le premier lancement
+cp deploy/.env.example deploy/.env   # puis y choisir les quatre mots de passe (openssl rand -hex 24), avant le premier lancement
 docker compose -f deploy/compose.yaml up --build -d
 ```
 

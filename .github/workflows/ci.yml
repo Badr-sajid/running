@@ -83,6 +83,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       POSTGRES_PASSWORD: ci-only
+      APP_DB_PASSWORD: ci-only-app
+      DBT_DB_PASSWORD: ci-only-dbt
+      LAKE_DB_PASSWORD: ci-only-lake
     steps:
       - uses: actions/checkout@v7
       - name: La configuration de prod est valide
@@ -94,6 +97,17 @@ jobs:
         run: |
           test "$(docker compose -f deploy/compose.yaml ps -a migrate --format '{{.ExitCode}}')" = 0
           docker compose -f deploy/compose.yaml exec -T api /app/.venv/bin/alembic current | grep -q '(head)'
+      - name: Les rôles Postgres imposent leurs droits
+        run: |
+          # Over the network, like the API and dbt: inside the postgres container, local connections skip the password.
+          psql_as() { docker compose -f deploy/compose.yaml run --rm --no-deps -T -e PGPASSWORD="$2" db-init psql -h postgres -U "$1" -d "$3" -v ON_ERROR_STOP=1 -qAtc "$4"; }
+          refused() { if psql_as "$@" 2>/dev/null; then echo "::error::$1 a pu exécuter : $4"; exit 1; fi; }
+          test "$(psql_as app_rw "$APP_DB_PASSWORD" app 'select count(*) from alembic_version')" = 1
+          refused dbt_ro_app "$DBT_DB_PASSWORD" app 'create table intrus (i int)'
+          refused dbt_ro_app "$DBT_DB_PASSWORD" app "insert into alembic_version values ('x')"
+          refused dbt_ro_app "$DBT_DB_PASSWORD" lake 'select 1'
+          refused lake_rw "$LAKE_DB_PASSWORD" app 'select 1'
+          psql_as lake_rw "$LAKE_DB_PASSWORD" lake 'create table essai (i int); drop table essai'
       - name: L'API répond à travers Caddy
         run: test "$(curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/api/health)" = '{"status":"ok"}'
       - name: Le front est servi

@@ -13,18 +13,36 @@ services:
       interval: 5s
       retries: 10
 
+  # Creates the `lake` database and the three roles of AD-2, then exits. Safe to rerun.
+  db-init:
+    image: postgres:18.7
+    environment:
+      PGHOST: postgres
+      PGUSER: running
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in deploy/.env}
+      DBT_DB_PASSWORD: ${DBT_DB_PASSWORD:?set DBT_DB_PASSWORD in deploy/.env}
+      LAKE_DB_PASSWORD: ${LAKE_DB_PASSWORD:?set LAKE_DB_PASSWORD in deploy/.env}
+    volumes:
+      - ./postgres-roles.sql:/postgres-roles.sql:ro
+    command: ["psql", "--quiet", "--no-psqlrc", "--file", "/postgres-roles.sql"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # Runs the migrations once, then exits; the API only starts if they succeed.
   migrate:
     build: ../backend
     environment: &database
       DATABASE_HOST: postgres
       DATABASE_NAME: app
-      DATABASE_USER: running
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE_USER: app_rw
+      DATABASE_PASSWORD: ${APP_DB_PASSWORD}
     command: ["/app/.venv/bin/alembic", "upgrade", "head"]
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
 
   api:
     build: ../backend
