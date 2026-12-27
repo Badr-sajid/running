@@ -22,8 +22,11 @@ jobs:
         include:
           - image: running-api
             context: backend
+            # The dbt project is copied into the API image (backend/Dockerfile).
+            build-contexts: dbt=data/dbt
           - image: running-web
             context: frontend
+            build-contexts: ""
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4
@@ -43,6 +46,7 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
+          build-contexts: ${{ matrix.build-contexts }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

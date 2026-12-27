@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Raw facts appended by the ingestion (AD-15). dbt only reads them.
+    database: lake
+    schema: bronze
+    tables:
+      - name: intervals__activities
+        description: One row per fetch of an intervals.icu activity, with its raw JSON.
+        columns:
+          - name: icu_activity_id
+          - name: fetched_at
+          - name: raw

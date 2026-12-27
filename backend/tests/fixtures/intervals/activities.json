@@ -1,0 +1,44 @@
+[
+  {
+    "id": "i000002",
+    "type": "Run",
+    "name": "Course synthetique",
+    "start_date_local": "2026-12-20T09:00:01",
+    "distance": 10511.2,
+    "moving_time": 3474,
+    "average_heartrate": 147,
+    "average_speed": 3.0231302,
+    "gap": 3.0747757,
+    "gap_model": "STRAVA_RUN",
+    "average_temp": null,
+    "average_weather_temp": null,
+    "icu_training_load": 67,
+    "hr_load": 53,
+    "hr_load_type": "HRSS",
+    "pace_load": 67,
+    "pace_load_type": "RUN",
+    "power_load": null,
+    "source": "UPLOAD",
+    "file_type": "tcx",
+    "stream_types": [
+      "time",
+      "heartrate",
+      "distance",
+      "altitude",
+      "latlng",
+      "velocity_smooth",
+      "fixed_altitude"
+    ],
+    "icu_lap_count": 12,
+    "paired_event_id": 1000003,
+    "compliance": 131.37254,
+    "icu_hr_zones": [
+      119,
+      149,
+      160,
+      184,
+      194
+    ],
+    "threshold_pace": 3.7037036
+  }
+]

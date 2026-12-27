@@ -13,21 +13,45 @@ services:
       interval: 5s
       retries: 10
 
-  # Runs the migrations once, then exits; the API only starts if they succeed.
-  migrate:
-    build: ../backend
-    environment: &database
-      DATABASE_HOST: postgres
-      DATABASE_NAME: app
-      DATABASE_USER: running
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
-    command: ["/app/.venv/bin/alembic", "upgrade", "head"]
+  # Creates the `lake` database and the three roles of AD-2, then exits. Safe to rerun.
+  db-init:
+    image: postgres:18.7
+    environment:
+      PGHOST: postgres
+      PGUSER: running
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in deploy/.env}
+      DBT_DB_PASSWORD: ${DBT_DB_PASSWORD:?set DBT_DB_PASSWORD in deploy/.env}
+      LAKE_DB_PASSWORD: ${LAKE_DB_PASSWORD:?set LAKE_DB_PASSWORD in deploy/.env}
+    volumes:
+      - ./postgres-roles.sql:/postgres-roles.sql:ro
+    command: ["psql", "--quiet", "--no-psqlrc", "--file", "/postgres-roles.sql"]
     depends_on:
       postgres:
         condition: service_healthy
 
+  # Runs the migrations once, then exits; the API only starts if they succeed.
+  migrate:
+    build:
+      context: ../backend
+      additional_contexts:
+        dbt: ../data/dbt
+    environment: &database
+      DATABASE_HOST: postgres
+      DATABASE_NAME: app
+      DATABASE_USER: app_rw
+      DATABASE_PASSWORD: ${APP_DB_PASSWORD}
+    command: ["/app/.venv/bin/alembic", "upgrade", "head"]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
   api:
-    build: ../backend
+    build:
+      context: ../backend
+      additional_contexts:
+        dbt: ../data/dbt
     restart: unless-stopped
     environment: *database
     depends_on:
@@ -37,6 +61,40 @@ services:
       test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
       interval: 5s
       retries: 10
+
+  # Trial sync of story 1.4: synthetic Courses through bronze, silver and gold.
+  # Only started on demand: docker compose --profile trial run --rm lake-trial
+  lake-trial:
+    profiles: [trial]
+    build:
+      context: ../backend
+      additional_contexts:
+        dbt: ../data/dbt
+    environment:
+      DATABASE_HOST: postgres
+      LAKE_DB_PASSWORD: ${LAKE_DB_PASSWORD}
+      DBT_DB_PASSWORD: ${DBT_DB_PASSWORD}
+      LAKE_DATA_PATH: /data/lake/
+      DBT_PROJECT_DIR: /app/dbt
+    volumes:
+      - lakedata:/data/lake
+    command: ["/app/.venv/bin/python", "tools/trial_sync.py"]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  # Trial tools of epic 1 (stories 1.5 and 1.6), on demand only:
+  #   docker compose --profile trial run --rm intervals-trial tools/trial_workout.py account
+  #   docker compose --profile trial run --rm intervals-trial tools/inspect_run.py run
+  intervals-trial:
+    profiles: [trial]
+    build:
+      context: ../backend
+      additional_contexts:
+        dbt: ../data/dbt
+    environment:
+      INTERVALS_API_KEY: ${INTERVALS_API_KEY:-}
+    entrypoint: ["/app/.venv/bin/python"]
 
   web:
     build: ../frontend
@@ -51,3 +109,4 @@ services:
 
 volumes:
   pgdata:
+  lakedata:

@@ -1,0 +1,18 @@
+# Transformations of the lake (AD-2): bronze is written by the ingestion, never by dbt;
+# dbt builds silver and gold. Run with --project-dir and --profiles-dir pointing here.
+name: running
+profile: running
+config-version: 2
+
+model-paths: [models]
+macro-paths: [macros]
+
+models:
+  running:
+    +database: lake
+    silver:
+      +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
+      +materialized: table

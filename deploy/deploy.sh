@@ -44,7 +44,7 @@ for image in running-api running-web; do
 done
 
 step "Fichiers vers $host:$REMOTE_DIR"
-scp -q "$here/compose.yaml" "$here/compose.prod.yaml" "$here/Caddyfile" "$host:$REMOTE_DIR/"
+scp -q "$here/compose.yaml" "$here/compose.prod.yaml" "$here/Caddyfile" "$here/postgres-roles.sql" "$host:$REMOTE_DIR/"
 
 step "Déploiement sur $host"
 # The quoted heredoc runs as-is on the server; only APP_VERSION and REMOTE_DIR come from here,

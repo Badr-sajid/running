@@ -1,12 +1,16 @@
 """Trial tool of epic 1: publish, edit, move and delete THE test workout (AD-5, AD-19).
 
-Only for the intervals.icu test account. It calls the adapter directly, which only this
-tool may do; the outbox replaces it in epic 3. From backend/, with the key in .env:
+It calls the adapter directly, which only this tool may do; the outbox replaces it in
+epic 3. It writes nothing but the one test workout, and only to the account named by
+--athlete: the test account from the Mac (story 1.3), the real account from the
+version deployed on the VPS (story 1.5, AD-19). From backend/, key in .env:
 
-    uv run python tools/trial_workout.py scenario --day 2027-01-05
-    uv run python tools/trial_workout.py publish --day 2027-01-05 [--edited]
+    uv run python tools/trial_workout.py account
+    uv run python tools/trial_workout.py scenario --athlete i123456 --day 2027-01-05
+    uv run python tools/trial_workout.py publish --athlete i123456 --day 2027-01-05
     uv run python tools/trial_workout.py show
-    uv run python tools/trial_workout.py delete
+    uv run python tools/trial_workout.py fit
+    uv run python tools/trial_workout.py delete --athlete i123456
 """
 
 import argparse
@@ -18,7 +22,10 @@ from uuid import UUID
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from running.adapters.intervals.account import IntervalsAccount
 from running.adapters.intervals.calendar import IntervalsCalendar
+from running.adapters.intervals.client import IntervalsClient
+from running.adapters.intervals.fit import planned_steps
 from running.domain.workout import (
     HrZones,
     PaceRange,
@@ -114,31 +121,72 @@ def scenario(trial: Trial, day: date) -> None:
     trial.check(trial.others() == before, "aucun autre événement touché")
 
 
+def show_account(account: IntervalsAccount) -> None:
+    settings = account.run_settings()
+    pace = settings.threshold_pace_s_per_km
+    print(f"Compte : {account.athlete_id()}")
+    print(f"  zones FC (course) : {len(settings.hr_zones)}, bornes {settings.hr_zones}")
+    print(
+        f"  seuil d'allure : {f'{pace // 60}:{pace % 60:02d}/km' if pace else 'vide'}"
+    )
+    print(f"  modèle GAP : {settings.gap_model}")
+
+
+def show_fit(calendar: IntervalsCalendar) -> None:
+    content = calendar.planned_fit(TRIAL_ID)
+    if content is None:
+        print("Aucune Séance de test publiée.")
+        return
+    print("Ce que la montre recevra :")
+    for step in planned_steps(content):
+        print(f"  {step.intensity or '':9} {step.duration:>8}  {step.target}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("scenario", "publish"):
+    for name in ("scenario", "publish", "delete"):
         command = commands.add_parser(name)
-        command.add_argument("--day", type=date.fromisoformat, required=True)
+        # Writes only go to the account the user names: a wrong key is refused.
+        command.add_argument("--athlete", required=True, help="e.g. i123456")
+    for name in ("scenario", "publish"):
+        commands.choices[name].add_argument(
+            "--day", type=date.fromisoformat, required=True
+        )
     commands.choices["publish"].add_argument("--edited", action="store_true")
-    commands.add_parser("show")
-    commands.add_parser("delete")
+    for name in ("show", "fit", "account"):
+        commands.add_parser(name)
     args = parser.parse_args()
 
     settings = Settings()  # type: ignore[call-arg]  # values come from the environment
-    with IntervalsCalendar(
+    client = IntervalsClient(
         settings.intervals_api_key.get_secret_value(), settings.intervals_athlete_id
-    ) as calendar:
+    )
+    try:
+        calendar = IntervalsCalendar.on(client)
+        account = IntervalsAccount(client)
+        if getattr(args, "athlete", None) and account.athlete_id() != args.athlete:
+            print(
+                f"Refusé : la clé appartient au compte {account.athlete_id()},"
+                f" pas à {args.athlete}."
+            )
+            return 2
         trial = Trial(calendar)
         match args.command:
             case "scenario":
                 scenario(trial, args.day)
             case "publish":
                 trial.publish(trial_workout(args.day, args.edited))
-            case "show":
-                print(calendar.get(TRIAL_ID) or "Aucune Séance de test publiée.")
             case "delete":
                 trial.delete()
+            case "show":
+                print(calendar.get(TRIAL_ID) or "Aucune Séance de test publiée.")
+            case "fit":
+                show_fit(calendar)
+            case "account":
+                show_account(account)
+    finally:
+        client.close()
     return 1 if trial.failures else 0
 
 

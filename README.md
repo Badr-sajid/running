@@ -12,7 +12,7 @@ Application personnelle d'entraînement à la course à pied : une PWA React ser
 ## Lancer l'application
 
 ```bash
-cp deploy/.env.example deploy/.env   # puis y choisir un mot de passe, avant le premier lancement
+cp deploy/.env.example deploy/.env   # puis y choisir les quatre mots de passe (openssl rand -hex 24), avant le premier lancement
 docker compose -f deploy/compose.yaml up --build -d
 ```
 
@@ -63,11 +63,24 @@ INTERVALS_ATHLETE_ID=0
 L'outil d'essai, depuis `backend/` :
 
 ```bash
-uv run python tools/trial_workout.py scenario --day 2027-01-05   # publier, republier, modifier, déplacer, supprimer
-uv run python tools/trial_workout.py publish --day 2027-01-05    # la laisser dans le calendrier pour la regarder (--edited : version modifiée)
-uv run python tools/trial_workout.py show                        # la relire telle qu'intervals.icu l'a comprise
-uv run python tools/trial_workout.py delete
+uv run python tools/trial_workout.py account                                    # le compte de la clé : id, zones FC, seuil, modèle GAP
+uv run python tools/trial_workout.py scenario --athlete i… --day 2027-01-05     # publier, republier, modifier, déplacer, supprimer
+uv run python tools/trial_workout.py publish --athlete i… --day 2027-01-05      # la laisser dans le calendrier (--edited : version modifiée)
+uv run python tools/trial_workout.py show                                       # la relire telle qu'intervals.icu l'a comprise
+uv run python tools/trial_workout.py fit                                        # le fichier FIT que la montre recevra
+uv run python tools/trial_workout.py delete --athlete i…
 ```
+
+Chaque commande qui écrit exige `--athlete` et refuse une clé d'un autre compte.
+
+Relire une Course, sans rien écrire (story 1.6) :
+
+```bash
+uv run python tools/inspect_run.py run --day 2027-01-05        # laps face aux Blocs, puis le rapport FC, altitude, GAP, température, charge
+uv run python tools/inspect_run.py inventory --since 2025-01-01  # zones FC et Courses structurées passées (AR72)
+```
+
+Sur le **vrai compte**, ces deux outils ne tournent que depuis la version déployée sur le VPS (service `intervals-trial`, AD-19) : voir [`docs/procedures/`](docs/procedures/).
 
 Le contrat du calendrier contre le vrai compte de test, exclu de `pytest` par défaut :
 
@@ -78,6 +91,19 @@ set -a; . ./.env; set +a; uv run pytest -m live
 La CI ne tourne que sur les réponses enregistrées : **lancer ce contrat réel avant chaque tag**. C'est l'aller-retour réel sur le compte de test demandé par AR42 ; il reste manuel pour ne pas mettre la clé du compte dans les secrets GitHub.
 
 Le format de publication est décrit dans [`docs/decisions/0003-publication-intervals.md`](docs/decisions/0003-publication-intervals.md).
+
+## Le lake (DuckLake et dbt)
+
+Les faits lus dans intervals.icu vivent dans le lake : un catalogue DuckLake dans la base Postgres `lake`, et des fichiers Parquet dans le volume `lakedata` (`/data/lake/` dans les conteneurs). L'ingestion écrit `bronze` ; dbt construit `silver` et `gold` à partir du projet [`data/dbt/`](data/dbt/).
+
+Tout ce qui touche au lake tourne dans un conteneur, sur le Mac comme sur le VPS : DuckLake enregistre le chemin des fichiers à la première écriture et refuse ensuite tout autre chemin.
+
+L'essai de la story 1.4 charge des Courses synthétiques, lance dbt, vérifie les droits et mesure les durées, puis efface ses données :
+
+```bash
+docker compose -f deploy/compose.yaml --profile trial run --rm lake-trial
+docker compose -f deploy/compose.yaml --profile trial run --rm lake-trial /app/.venv/bin/python tools/trial_sync.py --history 300 --syncs 2   # version courte, celle de la CI
+```
 
 ## Vérifier comme la CI
 
