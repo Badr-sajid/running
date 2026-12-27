@@ -108,6 +108,9 @@ jobs:
           refused dbt_ro_app "$DBT_DB_PASSWORD" lake 'select 1'
           refused lake_rw "$LAKE_DB_PASSWORD" app 'select 1'
           psql_as lake_rw "$LAKE_DB_PASSWORD" lake 'create table essai (i int); drop table essai'
+      - name: Le lake transforme des Courses (bronze, silver, gold)
+        # Story 1.4: dbt twice, model paths, dbt refused in app. Synthetic data only.
+        run: docker compose -f deploy/compose.yaml --profile trial run --rm lake-trial /app/.venv/bin/python tools/trial_sync.py --history 300 --syncs 2
       - name: L'API répond à travers Caddy
         run: test "$(curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/api/health)" = '{"status":"ok"}'
       - name: Le front est servi

@@ -1,0 +1,8 @@
+version: 2
+
+models:
+  - name: gold_daily_volume
+    description: Runs and distance per day, from silver_activity.
+    columns:
+      - name: day
+        data_tests: [unique, not_null]

@@ -12,3 +12,11 @@ services:
   web:
     build: !reset null
     image: ghcr.io/badr-sajid/running-web:${APP_VERSION:?set APP_VERSION, e.g. 0.1.0}
+
+  lake-trial:
+    build: !reset null
+    image: ghcr.io/badr-sajid/running-api:${APP_VERSION:?set APP_VERSION, e.g. 0.1.0}
+
+  intervals-trial:
+    build: !reset null
+    image: ghcr.io/badr-sajid/running-api:${APP_VERSION:?set APP_VERSION, e.g. 0.1.0}

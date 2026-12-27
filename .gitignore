@@ -20,3 +20,9 @@ commande.md
 
 # Claude Code : réglages locaux, peuvent contenir des jetons
 .claude/settings.local.json
+
+# Lake (Parquet) and dbt outputs
+data/lake/
+data/dbt/target/
+data/dbt/logs/
+data/dbt/dbt_packages/
