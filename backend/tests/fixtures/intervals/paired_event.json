@@ -1,0 +1,86 @@
+{
+  "id": 1000003,
+  "category": "WORKOUT",
+  "start_date_local": "2026-12-20T00:00:00",
+  "external_id": "0194f3a1-7c00-7000-8000-00000000c0de",
+  "name": "Séance de test",
+  "workout_doc": {
+    "steps": [
+      {
+        "hr": {
+          "units": "hr_zone",
+          "value": 2
+        },
+        "warmup": true,
+        "duration": 900,
+        "intensity": "warmup"
+      },
+      {
+        "reps": 5,
+        "text": "5x",
+        "steps": [
+          {
+            "pace": {
+              "end": 280,
+              "start": 270,
+              "units": "secs/km"
+            },
+            "distance": 1000,
+            "duration": 275,
+            "intensity": "active"
+          },
+          {
+            "hr": {
+              "units": "hr_zone",
+              "value": 1
+            },
+            "duration": 120,
+            "intensity": "recovery"
+          }
+        ],
+        "distance": 5000,
+        "duration": 1975
+      },
+      {
+        "hr": {
+          "units": "hr_zone",
+          "value": 1
+        },
+        "cooldown": true,
+        "duration": 600,
+        "intensity": "cooldown"
+      }
+    ],
+    "locales": [],
+    "options": {},
+    "distance": 5000,
+    "duration": 3475,
+    "zoneTimes": [
+      {
+        "id": "Z1",
+        "secs": 1200
+      },
+      {
+        "id": "Z2",
+        "secs": 900
+      },
+      {
+        "id": "Z3",
+        "secs": 0
+      },
+      {
+        "id": "Z4",
+        "secs": 1375
+      },
+      {
+        "id": "Z5",
+        "secs": 0
+      }
+    ],
+    "strain_score": null,
+    "average_watts": 0,
+    "normalized_power": 0,
+    "variability_index": null,
+    "polarization_index": 0
+  }
+}
