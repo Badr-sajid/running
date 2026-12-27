@@ -1,0 +1,254 @@
+"""In-memory stand-ins for the ports, for the use case and API tests."""
+
+import uuid
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime
+from uuid import UUID
+
+from running.application.ports.facts import BestEffort, LoadDay, ReceivedRun, RestDay
+from running.application.ports.jobs import JobState
+from running.application.ports.source import Raw, SourceFailure
+from running.application.ports.store import SyncStatus
+from running.domain.history import Batch, BatchStatus, HistoryImport
+from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
+from running.domain.parameters import Parameters
+from running.domain.runner_profile import RunnerProfile
+
+ATHLETE = UUID("01940000-0000-7000-8000-000000000001")
+
+
+class Clock:
+    def __init__(
+        self, now: datetime = datetime(2026, 12, 27, 18, 0, tzinfo=UTC)
+    ) -> None:
+        self.instant = now
+
+    def now(self) -> datetime:
+        return self.instant
+
+
+@dataclass
+class Memory:
+    parameters: list[tuple[UUID, UUID, int, Parameters]] = field(default_factory=list)
+    history: dict[UUID, HistoryImport] = field(default_factory=dict)
+    thresholds: dict[UUID, list[ThresholdVersion]] = field(default_factory=dict)
+    profiles: dict[UUID, RunnerProfile] = field(default_factory=dict)
+    sync: dict[UUID, SyncStatus] = field(default_factory=dict)
+    progress: dict[int, tuple] = field(default_factory=dict)
+
+
+class FakeTx:
+    def __init__(self, memory: Memory) -> None:
+        self.m = memory
+
+    def current_parameters(self, athlete_id):
+        found = [p for p in self.m.parameters if p[1] == athlete_id]
+        return (found[-1][0], found[-1][3]) if found else None
+
+    def add_parameters(self, athlete_id, version, parameters, at):
+        new_id = uuid.uuid7()
+        self.m.parameters.append((new_id, athlete_id, version, parameters))
+        return new_id
+
+    def history(self, athlete_id, *, for_update=False):
+        return self.m.history.get(athlete_id)
+
+    def create_history(
+        self, athlete_id, started_at, first_activity_on, parameter_set_id, batches
+    ):
+        import_id = uuid.uuid7()
+        self.m.history[athlete_id] = HistoryImport(
+            import_id, started_at, first_activity_on, parameter_set_id, tuple(batches)
+        )
+        return import_id
+
+    def set_batch(self, import_id, seq, status, error_code, at):
+        for athlete_id, history in self.m.history.items():
+            if history.id == import_id:
+                batches = tuple(
+                    replace(b, status=status, error_code=error_code)
+                    if b.seq == seq
+                    else b
+                    for b in history.batches
+                )
+                self.m.history[athlete_id] = replace(history, batches=batches)
+
+    def thresholds(self, athlete_id):
+        return list(self.m.thresholds.get(athlete_id, []))
+
+    def add_threshold(self, athlete_id, version, parameter_set_id, at):
+        self.m.thresholds.setdefault(athlete_id, []).append(version)
+
+    def set_threshold_status(
+        self, threshold_id, status, effective_from=None, confirmed_at=None
+    ):
+        for versions in self.m.thresholds.values():
+            for i, v in enumerate(versions):
+                if v.id == threshold_id:
+                    versions[i] = replace(
+                        v,
+                        status=status,
+                        effective_from=effective_from,
+                        confirmed_at=confirmed_at,
+                    )
+
+    def profile(self, athlete_id):
+        return self.m.profiles.get(athlete_id)
+
+    def save_profile(self, athlete_id, profile, at):
+        self.m.profiles[athlete_id] = profile
+
+    def sync_status(self, athlete_id):
+        return self.m.sync.get(athlete_id)
+
+    def save_sync_status(self, athlete_id, status, at):
+        self.m.sync[athlete_id] = status
+
+    def save_progress(
+        self, job_id, athlete_id, kind, steps_done, steps_total, step, error_code, at
+    ):
+        self.m.progress[job_id] = (kind, steps_done, steps_total, step, error_code)
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.memory = Memory()
+
+    @contextmanager
+    def transaction(self) -> Iterator[FakeTx]:
+        yield FakeTx(self.memory)
+
+
+class FakeJobs:
+    def __init__(self) -> None:
+        self.batches: list[int] = []
+        self.syncs = 0
+        self.running_batch: int | None = None
+        self.running_sync: int | None = None
+
+    def request_sync(self, athlete_id: UUID) -> int:
+        if self.running_sync is None:
+            self.syncs += 1
+            self.running_sync = 100 + self.syncs
+        return self.running_sync
+
+    def enqueue_batch(self, athlete_id: UUID, seq: int) -> int:
+        self.batches.append(seq)
+        return seq
+
+    def active_sync(self, athlete_id: UUID) -> int | None:
+        return self.running_sync
+
+    def active_batch(self, athlete_id: UUID) -> int | None:
+        return self.running_batch
+
+    def state(self, job_id: int) -> JobState | None:
+        if job_id != self.running_sync:
+            return None
+        return JobState(job_id, "sync", "running", 1, 2, "transformation", None)
+
+
+def run(icu_id: str, day: str, metres: int = 5000) -> Raw:
+    return {
+        "id": icu_id,
+        "type": "Run",
+        "start_date_local": f"{day}T07:30:00",
+        "distance": metres,
+    }
+
+
+class FakeSource:
+    def __init__(
+        self, activities: Sequence[Raw] = (), first_day: date | None = None
+    ) -> None:
+        self.listed = list(activities)
+        self.first_day = first_day
+        self.failure: str | None = None
+        self.calls: list[str] = []
+
+    def _maybe_fail(self) -> None:
+        if self.failure:
+            raise SourceFailure(self.failure)
+
+    def first_activity_day(self) -> date | None:
+        self._maybe_fail()
+        return self.first_day
+
+    def activities(self, oldest: date, newest: date) -> list[Raw]:
+        self._maybe_fail()
+        self.calls.append(f"activities {oldest} {newest}")
+        return [
+            a
+            for a in self.listed
+            if oldest <= date.fromisoformat(a["start_date_local"][:10]) <= newest
+        ]
+
+    def streams(self, activity_id: str) -> Raw:
+        self.calls.append(f"streams {activity_id}")
+        return {"time": [0, 1], "distance": [0.0, 4.0]}
+
+    def wellness(self, oldest: date, newest: date) -> list[Raw]:
+        return []
+
+    def run_settings(self) -> Raw:
+        return {"hr_zones": [120, 150, 160, 180, 195]}
+
+
+class FakeBronze:
+    def __init__(self) -> None:
+        self.appends: list[dict] = []
+
+    def append(self, fetched_at, **parts) -> None:
+        self.appends.append(parts)
+
+
+class FakeTransformer:
+    def __init__(self) -> None:
+        self.builds = 0
+        self.fail = False
+
+    def build(self, sources) -> None:
+        if self.fail:
+            raise RuntimeError("dbt build failed")
+        self.builds += 1
+
+
+class FakeFacts:
+    def __init__(self) -> None:
+        self.efforts: list[BestEffort] = []
+        self.rest: list[RestDay] = []
+        self.load: list[LoadDay] = []
+        self.zones: tuple[int, ...] = (120, 150, 160, 180, 195)
+        self.latest: ReceivedRun | None = None
+        self.known: dict[str, date] = {}  # activity id → day
+        self.cover_since: date | None = None
+
+    def best_efforts(self, since: date) -> list[BestEffort]:
+        return [e for e in self.efforts if e.day >= since]
+
+    def streams_cover_since(self) -> date | None:
+        return self.cover_since
+
+    def rest_days(self, since: date) -> list[RestDay]:
+        return [r for r in self.rest if r.day >= since]
+
+    def hr_zone_bounds(self) -> tuple[int, ...]:
+        return self.zones
+
+    def latest_run(self) -> ReceivedRun | None:
+        return self.latest
+
+    def activity_ids(self, oldest: date, newest: date) -> set[str]:
+        return {i for i, day in self.known.items() if oldest <= day <= newest}
+
+    def load_days(self, since: date) -> list[LoadDay]:
+        return [d for d in self.load if d.day >= since]
+
+
+def batch_statuses(store: FakeStore) -> list[BatchStatus]:
+    return [b.status for b in store.memory.history[ATHLETE].batches]
+
+
+__all__ = ["Batch", "ThresholdStatus"]

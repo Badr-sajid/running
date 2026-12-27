@@ -1,0 +1,31 @@
+version: 2
+
+# Interface models carry meta.interface: true and exactly one meta.usage, decision or
+# descriptive (AD-26). backend/tests/unit/test_lake_models.py checks it.
+models:
+  - name: gold_daily_volume
+    description: Runs and distance per day, from silver_activity.
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: gold_run
+    columns:
+      - name: icu_activity_id
+        data_tests: [unique, not_null]
+  - name: gold_run_context
+    columns:
+      - name: icu_activity_id
+        data_tests: [unique, not_null]
+  - name: gold_best_effort
+    data_tests:
+      - unique_columns:
+          columns: [icu_activity_id, distance_m, basis]
+  - name: gold_daily_rest
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: gold_daily_load
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: gold_hr_zones

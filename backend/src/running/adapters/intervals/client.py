@@ -15,7 +15,14 @@ BASE_URL = "https://intervals.icu/api/v1"
 
 
 class IntervalsUnavailable(Exception):
-    """intervals.icu refused the request, or kept failing after the retries."""
+    """intervals.icu refused the request, or kept failing after the retries.
+
+    `status` is the last HTTP status, None after network errors only.
+    """
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class RateLimiter:
@@ -87,7 +94,8 @@ class IntervalsClient:
                     if response.is_error:
                         raise IntervalsUnavailable(
                             f"intervals.icu answered {response.status_code}"
-                            f" to {method} {path}"
+                            f" to {method} {path}",
+                            response.status_code,
                         )
                     return response
             if attempt == self._max_attempts:
@@ -99,7 +107,10 @@ class IntervalsClient:
             if wait_s > self._max_wait_s:
                 break
             self._sleep(wait_s)
-        raise IntervalsUnavailable(f"intervals.icu kept failing on {method} {path}")
+        raise IntervalsUnavailable(
+            f"intervals.icu kept failing on {method} {path}",
+            response.status_code if response is not None else None,
+        )
 
 
 def _retryable(status: int) -> bool:

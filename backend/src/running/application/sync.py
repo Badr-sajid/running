@@ -1,0 +1,120 @@
+"""The sync (FR-1, FR-3, FR-11, AD-6): new runs in, then the transformations."""
+
+import logging
+from datetime import date, datetime, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from running.application.calendar_day import today
+from running.application.history_import import (
+    SOURCES,
+    Reader,
+    fetch_period,
+    resume_import,
+)
+from running.application.parameters import current_parameters
+from running.application.ports.clock import Clock
+from running.application.ports.jobs import Jobs
+from running.application.ports.source import SourceFailure
+from running.application.ports.store import Store, SyncStatus
+from running.domain.local_date import local_date
+from running.domain.parameters import Parameters
+
+log = logging.getLogger(__name__)
+
+KIND = "sync"
+STEPS = ("ingestion", "transformation")
+DAILY_HOUR = 3  # 03:00, local time of the athlete (AD-20)
+
+
+def request_sync(jobs: Jobs, athlete_id: UUID) -> int:
+    """POST /sync: the sync already queued or running, else a new one (AR24)."""
+    return jobs.request_sync(athlete_id)
+
+
+def run_sync(
+    store: Store,
+    reader: Reader,
+    jobs: Jobs,
+    clock: Clock,
+    athlete_id: UUID,
+    job_id: int,
+) -> None:
+    def progress(done: int, error: str | None = None) -> None:
+        step = STEPS[done] if done < len(STEPS) else None
+        with store.transaction() as tx:
+            tx.save_progress(
+                job_id, athlete_id, KIND, done, len(STEPS), step, error, clock.now()
+            )
+
+    done = 0
+    progress(done)
+    with store.transaction() as tx:
+        history = tx.history(athlete_id)
+        previous = tx.sync_status(athlete_id)
+        _, parameters = current_parameters(tx, athlete_id, clock.now())
+        day = today(tx, clock, athlete_id)
+    last_success = previous.last_sync_at if previous else None
+    try:
+        if history is not None:
+            oldest = _window_start(history.started_at, last_success, parameters)
+            streams_since = day - timedelta(days=parameters.stream_depth_days)
+            activities, streams, wellness = fetch_period(
+                reader.source, oldest, day, streams_since
+            )
+            listed = {str(a["id"]) for a in activities}
+            absent = sorted(reader.facts.activity_ids(oldest, day) - listed)
+            reader.bronze.append(
+                clock.now(),
+                activities=activities,
+                streams=streams,
+                wellness=wellness,
+                sport_settings=[reader.source.run_settings()],
+                absent_activity_ids=absent,
+            )
+        done = 1
+        progress(done)
+        if history is not None:
+            reader.transformer.build(SOURCES)
+    except SourceFailure as failure:
+        # last_sync_at stays the last successful one.
+        _save_status(
+            store, clock, athlete_id, SyncStatus(False, failure.code, last_success)
+        )
+        progress(done, failure.code)  # steps never go back (AD-6)
+        log.warning("sync failed: %s", failure.code)
+        return
+    if history is None:
+        progress(len(STEPS))  # nothing to receive before the import (onboarding)
+        return
+    _save_status(store, clock, athlete_id, SyncStatus(True, None, clock.now()))
+    progress(len(STEPS))
+    # An import batch left unfinished goes back in the queue, below this sync (AD-2).
+    resume_import(store, jobs, clock, athlete_id)
+
+
+def _window_start(
+    import_started_at: datetime, last_success: datetime | None, parameters: Parameters
+) -> date:
+    """A few days before the last success (else the import start): late uploads, edits
+    and deletions of recent runs are seen, and the window does not grow with the
+    history. The import batches cover what is older."""
+    since = last_success or import_started_at
+    overlap = timedelta(days=parameters.sync_overlap_days)
+    return local_date(since, ZoneInfo("UTC")) - overlap
+
+
+def _save_status(
+    store: Store, clock: Clock, athlete_id: UUID, status: SyncStatus
+) -> None:
+    with store.transaction() as tx:
+        tx.save_sync_status(athlete_id, status, clock.now())
+
+
+def daily_sync_due(store: Store, clock: Clock, athlete_id: UUID) -> bool:
+    """True during the 03:00 hour of the athlete's local time (AD-20)."""
+    with store.transaction() as tx:
+        profile = tx.profile(athlete_id)
+    if profile is None:
+        return False
+    return clock.now().astimezone(ZoneInfo(profile.timezone)).hour == DAILY_HOUR

@@ -1,6 +1,6 @@
 # 0002 — Assemblage des adaptateurs (composition root)
 
-- Statut : accepté, à mettre en œuvre à la première story qui branche un adaptateur
+- Statut : accepté, mis en œuvre par la story 2.1 (2026-12-27) : `running.bootstrap.api:app`, `running.api.app.create_app(Services)`
 - Date : 2026-12-18
 
 ## Contexte

@@ -75,7 +75,7 @@ compose exec -T postgres pg_dump -U running -d app --format=custom < /dev/null >
 echo "  migrations, API et front"
 if ! compose up -d --wait --remove-orphans; then
   compose ps -a
-  compose logs --tail 50 migrate api
+  compose logs --tail 50 migrate api worker
   echo "✗ démarrage en échec ; sauvegarde : $dump" >&2
   exit 1
 fi

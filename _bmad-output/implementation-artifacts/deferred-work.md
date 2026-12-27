@@ -36,3 +36,22 @@
 - **Essais réels sur le vrai compte, depuis le VPS (AD-19).** Les outils sont prêts et passent sur le compte de test : `trial_workout.py` (commandes `account` et `fit`, garde `--athlete`) et `inspect_run.py` (`run` et `inventory`), lancés par le service `intervals-trial`. Il reste les trois cas de seuil d'AR69 sur la montre, la Course réelle envoyée par HealthFit, l'inventaire AR72, puis le choix des replis avec Badr. Les procédures sont dans `docs/procedures/`. Les stories 1.5 et 1.6 restent `in-progress` jusque-là.
 - **Porte AR3 levée en partie pour l'epic 2 seulement** (ARCHITECTURE-SPINE, Open Questions). Elle reste exigée avant l'epic 3.
 - **`inventory` lit les laps de chaque Course associée, une requête par Course.** C'est acceptable pour un inventaire unique. L'import de l'epic 2 passera par le lake.
+
+## Report de la story 2-1-être-accueilli-et-naviguer-dans-l-application (2026-12-27)
+
+- **VoiceOver et texte à 200 % à vérifier sur l'iPhone (UX-DR46, UX-DR47, UX-DR49).** Les tests vérifient les rôles, les libellés, `aria-invalid`, l'erreur reliée au champ et le bouton désactivé atteignable. Les tailles sont en `rem` sur `-apple-system-body`, sans hauteur fixe. Le parcours réel avec VoiceOver et en Grand texte reste à faire sur l'iPhone par Badr.
+- ~~**Écrans Plan actuel, Historique et Profil coureur : « Cet écran arrive bientôt. »**~~ Résolu par l'epic 2 : Profil coureur est construit, et le hub Plan ne propose plus que lui (story 2.7). Plan actuel et Historique reviennent avec les epics 3 et 5.
+- **`current_athlete` est mis en cache par le processus de l'API.** C'est sûr en v1 avec un seul athlète. Si un athlète est supprimé de la base pendant que l'API tourne (cas des tests d'intégration lancés sur une base servie), il faut redémarrer l'API.
+
+## Report des stories 2-2 à 2-10 (2026-12-27)
+
+- **L'import réel sur le vrai compte, depuis le VPS (AD-19).** Tout l'epic est vérifié de bout en bout sur une stack locale avec le compte de test : import en 14 lots, seuil proposé, profil validé, correction, synchro d'une nouvelle Course, suppression détectée. Avant le VPS, le compte réel ne doit pas être branché sur une stack du Mac (critère « mon compte réel sur le VPS » de la story 2.2).
+- **Données synthétiques laissées sur le compte de test i868657.** 84 Courses TCX (du 7 nov. 2025 au 27 déc. 2026, dont 3 courses test à allure connue) et environ 53 jours de wellness. Une Course du 25 déc. a été supprimée pour l'essai de suppression. À effacer quand ce n'est plus utile, ou à garder comme jeu d'essai.
+- **VoiceOver et texte à 200 % sur l'iPhone** pour les nouveaux écrans : import, formulaire du Profil (puces, rôles checkbox et radio), Seuil d'allure, Synchro, bannières hors ligne.
+- **Tirer pour rafraîchir sans retour visuel pendant le geste.** Le geste lance la synchro, et « Synchro… » s'affiche ensuite. Une vraie animation viendra si le geste paraît mort sur l'iPhone.
+- **Date d'effet d'une correction du seuil.** Une correction entre en vigueur le jour même (story 2.8 : « elle entre en vigueur »), et le message dit « Tes séances changent à partir de demain. ». Quand des Séances existeront (epic 3), il faudra vérifier que celles du jour gardent l'ancien seuil.
+- **Records et tendances comptent aussi les Courses sans Ressenti.** La règle AD-23 (rien ne compte avant le Ressenti) arrive avec le Ressenti (epic 4) ; aucune Course n'en a avant.
+- **`sync_status` ne couvre que la réception des Courses.** La publication (epic 3) et la sauvegarde (epic 6) ajouteront leurs volets ; l'écran Synchro montre « Publication désactivée » en attendant.
+- **Propositions de seuil (`best_effort`, `periodic`, `recovery`) et revues après synchro.** L'origine existe dans `pace_threshold`, mais rien ne les crée encore : epic 4.
+- **Une synchro ne relit que 7 jours avant la dernière réussie (`sync_overlap_days`).** Une Course plus ancienne modifiée ou supprimée dans intervals.icu n'est pas vue. Si ça arrive, une relecture complète des lots est à prévoir.
+- **Premier build après le passage à l'incrémental : tout recalculer une fois.** Sur 83 Courses, il prend 126 s ; ensuite 7 à 9 s par lot et 4 à 9 s par synchro (NFR9 : 30 s). Sur un long historique réel, mesurer la durée d'un `--full-refresh` sur le VPS.

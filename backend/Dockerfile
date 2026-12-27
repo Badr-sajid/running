@@ -24,4 +24,4 @@ COPY tools ./tools
 
 EXPOSE 8000
 # Caddy serves the API under /api and strips the prefix; --root-path lets /api/docs find its schema.
-CMD ["/app/.venv/bin/uvicorn", "running.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--root-path", "/api"]
+CMD ["/app/.venv/bin/uvicorn", "running.bootstrap.api:app", "--host", "0.0.0.0", "--port", "8000", "--root-path", "/api"]

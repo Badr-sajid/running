@@ -22,10 +22,462 @@
           }
         }
       }
+    },
+    "/me": {
+      "get": {
+        "summary": "Get Me",
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/first-name": {
+      "put": {
+        "summary": "Put First Name",
+        "operationId": "put_first_name",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/history-import": {
+      "get": {
+        "summary": "Get History Import",
+        "operationId": "get_history_import",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryImportOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Post History Import",
+        "description": "Start the import, or resume it at its first batch not done (Réessayer).",
+        "operationId": "post_history_import",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryImportOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sync": {
+      "post": {
+        "summary": "Post Sync",
+        "description": "Idempotent: the sync already queued or running, else a new one (AR24).",
+        "operationId": "post_sync",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "summary": "Get Job",
+        "operationId": "get_job",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sync-status": {
+      "get": {
+        "summary": "Get Sync Status",
+        "operationId": "get_sync_status",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncStatusOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runner-profile": {
+      "get": {
+        "summary": "Get Runner Profile",
+        "operationId": "get_runner_profile",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Runner Profile",
+        "description": "« Valider mon profil » : profile and pace threshold together, once (FR-2).",
+        "operationId": "put_runner_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileValidation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runner-profile/details": {
+      "put": {
+        "summary": "Put Runner Profile Details",
+        "description": "Availability, injuries… without validating the profile again (FR-3).",
+        "operationId": "put_runner_profile_details",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pace-threshold": {
+      "get": {
+        "summary": "Get Pace Threshold",
+        "operationId": "get_pace_threshold",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThresholdOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pace-threshold/corrections": {
+      "post": {
+        "summary": "Post Pace Threshold Correction",
+        "description": "« Corriger » : in force at once, reason « Corrigé par toi » (FR-23).",
+        "operationId": "post_pace_threshold_correction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Correction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThresholdOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Correction": {
+        "properties": {
+          "s_per_km": {
+            "type": "integer",
+            "title": "S Per Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "s_per_km"
+        ],
+        "title": "Correction"
+      },
+      "FirstName": {
+        "properties": {
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_name"
+        ],
+        "title": "FirstName"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -39,6 +491,827 @@
           "status"
         ],
         "title": "HealthResponse"
+      },
+      "HistoryImportOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "running",
+              "failed",
+              "done"
+            ],
+            "title": "Status"
+          },
+          "batches_done": {
+            "type": "integer",
+            "title": "Batches Done"
+          },
+          "batches_total": {
+            "type": "integer",
+            "title": "Batches Total"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "active_job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "batches_done",
+          "batches_total",
+          "ready",
+          "error_code",
+          "active_job_id"
+        ],
+        "title": "HistoryImportOut"
+      },
+      "HrZonesOut": {
+        "properties": {
+          "bounds": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Bounds"
+          },
+          "imported_count": {
+            "type": "integer",
+            "title": "Imported Count"
+          },
+          "too_few": {
+            "type": "boolean",
+            "title": "Too Few"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bounds",
+          "imported_count",
+          "too_few"
+        ],
+        "title": "HrZonesOut"
+      },
+      "JobAccepted": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "title": "JobAccepted"
+      },
+      "JobOut": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "steps_done": {
+            "type": "integer",
+            "title": "Steps Done"
+          },
+          "steps_total": {
+            "type": "integer",
+            "title": "Steps Total"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "kind",
+          "status",
+          "steps_done",
+          "steps_total",
+          "step",
+          "error_code"
+        ],
+        "title": "JobOut"
+      },
+      "LastRun": {
+        "properties": {
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "moving_time_s": {
+            "type": "integer",
+            "title": "Moving Time S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "started_at",
+          "distance_m",
+          "moving_time_s"
+        ],
+        "title": "LastRun"
+      },
+      "Me": {
+        "properties": {
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "onboarding": {
+            "type": "string",
+            "enum": [
+              "welcome",
+              "import",
+              "done"
+            ],
+            "title": "Onboarding"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_name",
+          "onboarding"
+        ],
+        "title": "Me"
+      },
+      "Problem": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "default": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "status",
+          "code"
+        ],
+        "title": "Problem"
+      },
+      "ProfileFields": {
+        "properties": {
+          "injuries_current": {
+            "type": "string",
+            "title": "Injuries Current",
+            "default": ""
+          },
+          "injuries_past": {
+            "type": "string",
+            "title": "Injuries Past",
+            "default": ""
+          },
+          "available_days": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ]
+            },
+            "type": "array",
+            "title": "Available Days"
+          },
+          "long_run_day": {
+            "type": "string",
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "title": "Long Run Day"
+          },
+          "unavailabilities": {
+            "items": {
+              "$ref": "#/components/schemas/UnavailabilityIO"
+            },
+            "type": "array",
+            "title": "Unavailabilities",
+            "default": []
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available_days",
+          "long_run_day",
+          "timezone"
+        ],
+        "title": "ProfileFields"
+      },
+      "ProfileOut": {
+        "properties": {
+          "validated": {
+            "type": "boolean",
+            "title": "Validated"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "records": {
+            "$ref": "#/components/schemas/RecordsOut"
+          },
+          "resting_hr": {
+            "$ref": "#/components/schemas/TrendOut"
+          },
+          "sleep_s": {
+            "$ref": "#/components/schemas/TrendOut"
+          },
+          "ctl": {
+            "$ref": "#/components/schemas/TrendOut",
+            "description": "Descriptive: shown as indicative only (AD-26)."
+          },
+          "hr_zones": {
+            "$ref": "#/components/schemas/HrZonesOut"
+          },
+          "threshold_in_force": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThresholdValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "threshold_proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "threshold_min_s_per_km": {
+            "type": "integer",
+            "title": "Threshold Min S Per Km"
+          },
+          "threshold_max_s_per_km": {
+            "type": "integer",
+            "title": "Threshold Max S Per Km"
+          },
+          "trend_days": {
+            "type": "integer",
+            "title": "Trend Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "validated",
+          "profile",
+          "records",
+          "resting_hr",
+          "sleep_s",
+          "ctl",
+          "hr_zones",
+          "threshold_in_force",
+          "threshold_proposal",
+          "threshold_min_s_per_km",
+          "threshold_max_s_per_km",
+          "trend_days"
+        ],
+        "title": "ProfileOut"
+      },
+      "ProfileValidation": {
+        "properties": {
+          "injuries_current": {
+            "type": "string",
+            "title": "Injuries Current",
+            "default": ""
+          },
+          "injuries_past": {
+            "type": "string",
+            "title": "Injuries Past",
+            "default": ""
+          },
+          "available_days": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ]
+            },
+            "type": "array",
+            "title": "Available Days"
+          },
+          "long_run_day": {
+            "type": "string",
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "title": "Long Run Day"
+          },
+          "unavailabilities": {
+            "items": {
+              "$ref": "#/components/schemas/UnavailabilityIO"
+            },
+            "type": "array",
+            "title": "Unavailabilities",
+            "default": []
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "threshold_s_per_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold S Per Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available_days",
+          "long_run_day",
+          "timezone",
+          "threshold_s_per_km"
+        ],
+        "title": "ProfileValidation"
+      },
+      "ProposalOut": {
+        "properties": {
+          "s_per_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S Per Km"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "s_per_km",
+          "reason"
+        ],
+        "title": "ProposalOut"
+      },
+      "RecordOut": {
+        "properties": {
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "time_s": {
+            "type": "integer",
+            "title": "Time S"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "time_s",
+          "day"
+        ],
+        "title": "RecordOut"
+      },
+      "RecordsOut": {
+        "properties": {
+          "basis": {
+            "type": "string",
+            "enum": [
+              "gap",
+              "real"
+            ],
+            "title": "Basis"
+          },
+          "covers_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covers Since"
+          },
+          "efforts": {
+            "items": {
+              "$ref": "#/components/schemas/RecordOut"
+            },
+            "type": "array",
+            "title": "Efforts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "basis",
+          "covers_since",
+          "efforts"
+        ],
+        "title": "RecordsOut"
+      },
+      "SyncStatusOut": {
+        "properties": {
+          "reception_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Ok"
+          },
+          "reception_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Code"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reception_ok",
+          "reception_code",
+          "last_sync_at",
+          "last_run",
+          "active_job_id"
+        ],
+        "title": "SyncStatusOut"
+      },
+      "ThresholdChange": {
+        "properties": {
+          "s_per_km": {
+            "type": "integer",
+            "title": "S Per Km"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "s_per_km",
+          "effective_from",
+          "reason",
+          "origin"
+        ],
+        "title": "ThresholdChange"
+      },
+      "ThresholdOut": {
+        "properties": {
+          "in_force": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThresholdValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdChange"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "min_s_per_km": {
+            "type": "integer",
+            "title": "Min S Per Km"
+          },
+          "max_s_per_km": {
+            "type": "integer",
+            "title": "Max S Per Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "in_force",
+          "history",
+          "min_s_per_km",
+          "max_s_per_km"
+        ],
+        "title": "ThresholdOut"
+      },
+      "ThresholdValue": {
+        "properties": {
+          "s_per_km": {
+            "type": "integer",
+            "title": "S Per Km"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "s_per_km",
+          "effective_from"
+        ],
+        "title": "ThresholdValue"
+      },
+      "TrendOut": {
+        "properties": {
+          "latest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "latest_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Day"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latest",
+          "latest_day",
+          "before"
+        ],
+        "title": "TrendOut"
+      },
+      "UnavailabilityIO": {
+        "properties": {
+          "start_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Start On"
+          },
+          "end_on": {
+            "type": "string",
+            "format": "date",
+            "title": "End On"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_on",
+          "end_on"
+        ],
+        "title": "UnavailabilityIO"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

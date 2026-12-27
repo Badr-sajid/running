@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-14-2026 00:17
-last_updated: 12-27-2026 19:30
+last_updated: 12-27-2026 23:45
 project: running
 project_key: NOKEY
 tracking_system: file-system
@@ -44,17 +44,17 @@ development_status:
   1-6-relire-ma-course-et-ouvrir-la-suite-du-projet: in-progress
   epic-1-retrospective: optional
 
-  epic-2: backlog
-  2-1-être-accueilli-et-naviguer-dans-l-application: backlog
-  2-2-voir-mon-historique-arriver: backlog
-  2-3-retrouver-ma-charge-et-mes-données-de-repos: backlog
-  2-4-retrouver-mes-records: backlog
-  2-5-connaître-mon-seuil-d-allure-estimé: backlog
-  2-6-compléter-et-valider-mon-profil: backlog
-  2-7-consulter-et-modifier-mon-profil: backlog
-  2-8-corriger-mon-seuil-d-allure: backlog
-  2-9-recevoir-mes-nouvelles-courses-et-savoir-si-tout-va-bien: backlog
-  2-10-consulter-l-application-hors-ligne: backlog
+  epic-2: in-progress
+  2-1-être-accueilli-et-naviguer-dans-l-application: review
+  2-2-voir-mon-historique-arriver: review
+  2-3-retrouver-ma-charge-et-mes-données-de-repos: review
+  2-4-retrouver-mes-records: review
+  2-5-connaître-mon-seuil-d-allure-estimé: review
+  2-6-compléter-et-valider-mon-profil: review
+  2-7-consulter-et-modifier-mon-profil: review
+  2-8-corriger-mon-seuil-d-allure: review
+  2-9-recevoir-mes-nouvelles-courses-et-savoir-si-tout-va-bien: review
+  2-10-consulter-l-application-hors-ligne: review
   epic-2-retrospective: optional
 
   epic-3: backlog

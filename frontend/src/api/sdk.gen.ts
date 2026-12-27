@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses } from './types.gen';
+import type { GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetRunnerProfileData, GetRunnerProfileResponses, GetSyncStatusData, GetSyncStatusResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -22,3 +22,101 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * Get Health
  */
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({ url: '/health', ...options });
+
+/**
+ * Get Me
+ */
+export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, unknown, ThrowOnError>({ url: '/me', ...options });
+
+/**
+ * Put First Name
+ */
+export const putFirstName = <ThrowOnError extends boolean = false>(options: Options<PutFirstNameData, ThrowOnError>): RequestResult<PutFirstNameResponses, PutFirstNameErrors, ThrowOnError> => (options.client ?? client).put<PutFirstNameResponses, PutFirstNameErrors, ThrowOnError>({
+    url: '/me/first-name',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get History Import
+ */
+export const getHistoryImport = <ThrowOnError extends boolean = false>(options?: Options<GetHistoryImportData, ThrowOnError>): RequestResult<GetHistoryImportResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHistoryImportResponses, unknown, ThrowOnError>({ url: '/history-import', ...options });
+
+/**
+ * Post History Import
+ *
+ * Start the import, or resume it at its first batch not done (Réessayer).
+ */
+export const postHistoryImport = <ThrowOnError extends boolean = false>(options?: Options<PostHistoryImportData, ThrowOnError>): RequestResult<PostHistoryImportResponses, PostHistoryImportErrors, ThrowOnError> => (options?.client ?? client).post<PostHistoryImportResponses, PostHistoryImportErrors, ThrowOnError>({ url: '/history-import', ...options });
+
+/**
+ * Post Sync
+ *
+ * Idempotent: the sync already queued or running, else a new one (AR24).
+ */
+export const postSync = <ThrowOnError extends boolean = false>(options?: Options<PostSyncData, ThrowOnError>): RequestResult<PostSyncResponses, unknown, ThrowOnError> => (options?.client ?? client).post<PostSyncResponses, unknown, ThrowOnError>({ url: '/sync', ...options });
+
+/**
+ * Get Job
+ */
+export const getJob = <ThrowOnError extends boolean = false>(options: Options<GetJobData, ThrowOnError>): RequestResult<GetJobResponses, GetJobErrors, ThrowOnError> => (options.client ?? client).get<GetJobResponses, GetJobErrors, ThrowOnError>({ url: '/jobs/{job_id}', ...options });
+
+/**
+ * Get Sync Status
+ */
+export const getSyncStatus = <ThrowOnError extends boolean = false>(options?: Options<GetSyncStatusData, ThrowOnError>): RequestResult<GetSyncStatusResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetSyncStatusResponses, unknown, ThrowOnError>({ url: '/sync-status', ...options });
+
+/**
+ * Get Runner Profile
+ */
+export const getRunnerProfile = <ThrowOnError extends boolean = false>(options?: Options<GetRunnerProfileData, ThrowOnError>): RequestResult<GetRunnerProfileResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetRunnerProfileResponses, unknown, ThrowOnError>({ url: '/runner-profile', ...options });
+
+/**
+ * Put Runner Profile
+ *
+ * « Valider mon profil » : profile and pace threshold together, once (FR-2).
+ */
+export const putRunnerProfile = <ThrowOnError extends boolean = false>(options: Options<PutRunnerProfileData, ThrowOnError>): RequestResult<PutRunnerProfileResponses, PutRunnerProfileErrors, ThrowOnError> => (options.client ?? client).put<PutRunnerProfileResponses, PutRunnerProfileErrors, ThrowOnError>({
+    url: '/runner-profile',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Put Runner Profile Details
+ *
+ * Availability, injuries… without validating the profile again (FR-3).
+ */
+export const putRunnerProfileDetails = <ThrowOnError extends boolean = false>(options: Options<PutRunnerProfileDetailsData, ThrowOnError>): RequestResult<PutRunnerProfileDetailsResponses, PutRunnerProfileDetailsErrors, ThrowOnError> => (options.client ?? client).put<PutRunnerProfileDetailsResponses, PutRunnerProfileDetailsErrors, ThrowOnError>({
+    url: '/runner-profile/details',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Pace Threshold
+ */
+export const getPaceThreshold = <ThrowOnError extends boolean = false>(options?: Options<GetPaceThresholdData, ThrowOnError>): RequestResult<GetPaceThresholdResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPaceThresholdResponses, unknown, ThrowOnError>({ url: '/pace-threshold', ...options });
+
+/**
+ * Post Pace Threshold Correction
+ *
+ * « Corriger » : in force at once, reason « Corrigé par toi » (FR-23).
+ */
+export const postPaceThresholdCorrection = <ThrowOnError extends boolean = false>(options: Options<PostPaceThresholdCorrectionData, ThrowOnError>): RequestResult<PostPaceThresholdCorrectionResponses, PostPaceThresholdCorrectionErrors, ThrowOnError> => (options.client ?? client).post<PostPaceThresholdCorrectionResponses, PostPaceThresholdCorrectionErrors, ThrowOnError>({
+    url: '/pace-threshold/corrections',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
