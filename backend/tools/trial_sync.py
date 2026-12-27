@@ -112,8 +112,10 @@ class Trial:
 
     def read_gold(self) -> tuple[int, int]:
         with open_lake(self.lake, read_only=True) as lake:
+            # Only the trial's own rows: the lake may already hold real Courses.
             runs = lake.sql(
-                "SELECT coalesce(sum(runs), 0) FROM lake.gold.gold_daily_volume"
+                "SELECT count(*) FROM lake.gold.gold_run WHERE icu_activity_id LIKE ?",
+                params=[TRIAL_PREFIX + "%"],
             )
             ids = lake.sql(
                 f"SELECT count(DISTINCT icu_activity_id) FROM {ACTIVITIES}"

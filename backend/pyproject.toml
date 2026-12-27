@@ -13,6 +13,7 @@ dependencies = [
     "fastapi>=0.168.0",
     "garmin-fit-sdk>=21.171",
     "httpx2>=2.18.1",
+    "procrastinate>=3.12.0",
     "psycopg[binary]>=3.3.10",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -58,6 +59,8 @@ include_external_packages = true
 name = "Hexagonal layers"
 type = "layers"
 layers = [
+    # ADR 0002: only the composition root knows both the entry points and the adapters.
+    "running.bootstrap",
     "running.api | running.worker | running.adapters",
     "running.application",
     "running.domain",
@@ -85,6 +88,9 @@ forbidden_modules = [
 ]
 
 [tool.pytest.ini_options]
-markers = ["live: calls the real intervals.icu test account"]
-addopts = "-m 'not live'"
+markers = [
+    "live: calls the real intervals.icu test account",
+    "integration: needs a Postgres migrated to head (DATABASE_*)",
+]
+addopts = "-m 'not live and not integration'"
 pythonpath = ["tests"]

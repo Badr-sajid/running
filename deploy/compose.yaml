@@ -53,7 +53,15 @@ services:
       additional_contexts:
         dbt: ../data/dbt
     restart: unless-stopped
-    environment: *database
+    environment: &app
+      <<: *database
+      # The lake: the api reads gold, the worker writes it (AD-2, AD-6).
+      LAKE_DB_PASSWORD: ${LAKE_DB_PASSWORD}
+      LAKE_DATA_PATH: /data/lake/
+      # Read-only access to the athlete's intervals.icu (AD-16): never in the images.
+      INTERVALS_API_KEY: ${INTERVALS_API_KEY:-}
+    volumes:
+      - lakedata:/data/lake:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -61,6 +69,24 @@ services:
       test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
       interval: 5s
       retries: 10
+
+  # Import batches, syncs and dbt: the only writer of the lake (AD-6).
+  worker:
+    build:
+      context: ../backend
+      additional_contexts:
+        dbt: ../data/dbt
+    restart: unless-stopped
+    environment:
+      <<: *app
+      DBT_DB_PASSWORD: ${DBT_DB_PASSWORD}
+      DBT_PROJECT_DIR: /app/dbt
+    volumes:
+      - lakedata:/data/lake
+    command: ["/app/.venv/bin/python", "-m", "running.bootstrap.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   # Trial sync of story 1.4: synthetic Courses through bronze, silver and gold.
   # Only started on demand: docker compose --profile trial run --rm lake-trial

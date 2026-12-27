@@ -8,7 +8,11 @@ sources:
     tables:
       - name: intervals__activities
         description: One row per fetch of an intervals.icu activity, with its raw JSON.
-        columns:
-          - name: icu_activity_id
-          - name: fetched_at
-          - name: raw
+      - name: intervals__streams
+        description: One row per fetch of the streams of a run, by type.
+      - name: intervals__wellness
+        description: One row per fetch of a wellness day.
+      - name: intervals__sport_settings
+        description: One row per fetch of the run settings.
+      - name: intervals__activity_absences
+        description: An activity missing from a later listing of its days.

@@ -1,0 +1,7 @@
+# Development only, on the Mac: opens Postgres on the loopback interface so that
+# uvicorn and the integration tests can reach it. Never used on the VPS.
+#   docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml up -d --wait migrate
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-5433}:5432"

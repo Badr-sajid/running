@@ -26,11 +26,19 @@ Les conteneurs redémarrent seuls avec Docker. Ne jamais utiliser `tailscale fun
 
 ## Développer
 
-Dans deux terminaux, depuis la racine du dépôt :
+L'API a besoin de la base `app`. Lance Postgres et les migrations de la stack, avec Postgres ouvert sur la boucle locale (`127.0.0.1:5433`) :
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml up -d --wait migrate
+```
+
+Ajoute ensuite dans `backend/.env` (ignoré par git) les variables `DATABASE_HOST=127.0.0.1`, `DATABASE_PORT=5433`, `DATABASE_NAME=app`, `DATABASE_USER=app_rw`, et `DATABASE_PASSWORD` avec la valeur de `APP_DB_PASSWORD` de `deploy/.env`.
+
+Puis, dans deux terminaux, depuis la racine du dépôt :
 
 ```bash
 cd backend
-uv run uvicorn running.api.main:app --reload --root-path /api
+uv run --env-file .env uvicorn running.bootstrap.api:app --reload --root-path /api
 ```
 
 ```bash
@@ -39,6 +47,21 @@ pnpm dev
 ```
 
 Le front est alors sur <http://localhost:5173> ; Vite transmet `/api` au backend, et la doc de l'API est sur <http://localhost:5173/api/docs>.
+
+L'import de l'historique et les synchros tournent dans le `worker` (Procrastinate), le seul à écrire dans le lake. Comme tout ce qui touche au lake, il tourne dans un conteneur, et l'API du conteneur lit `gold` dans le même volume. Pour suivre un import de bout en bout, lance plutôt toute la stack, avec la clé intervals.icu dans `deploy/.env` (`INTERVALS_API_KEY`, celle du **compte de test** tant que l'app n'est pas sur le VPS) :
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml up -d --build --wait
+docker compose -f deploy/compose.yaml logs -f worker
+```
+
+L'app est alors sur <http://127.0.0.1:8080>. L'API et le worker ne font que lire intervals.icu.
+
+Les tests des dépôts Postgres et de la file de jobs, exclus de `pytest` par défaut, tournent sur cette même base. Ils vident les tables de l'app puis les remettent en état :
+
+```bash
+cd backend && uv run --env-file .env pytest -m integration
+```
 
 ## Après un changement de l'API
 
@@ -97,6 +120,12 @@ Le format de publication est décrit dans [`docs/decisions/0003-publication-inte
 Les faits lus dans intervals.icu vivent dans le lake : un catalogue DuckLake dans la base Postgres `lake`, et des fichiers Parquet dans le volume `lakedata` (`/data/lake/` dans les conteneurs). L'ingestion écrit `bronze` ; dbt construit `silver` et `gold` à partir du projet [`data/dbt/`](data/dbt/).
 
 Tout ce qui touche au lake tourne dans un conteneur, sur le Mac comme sur le VPS : DuckLake enregistre le chemin des fichiers à la première écriture et refuse ensuite tout autre chemin.
+
+Les modèles dbt ont leurs tests dans `backend/tests/lake/`, lancés par `pytest` : un DuckLake local (catalogue fichier, cible dbt `test`), des Courses synthétiques aux temps connus, deux builds pour vérifier l'incrémental. `silver_best_effort` est incrémental : un build ne calcule que les streams reçus depuis le précédent. Après un changement de son calcul, reconstruis-le en entier dans le worker :
+
+```bash
+docker compose -f deploy/compose.yaml exec worker /app/.venv/bin/dbt build --full-refresh --select silver_best_effort+ --project-dir /app/dbt --profiles-dir /app/dbt
+```
 
 L'essai de la story 1.4 charge des Courses synthétiques, lance dbt, vérifie les droits et mesure les durées, puis efface ses données :
 

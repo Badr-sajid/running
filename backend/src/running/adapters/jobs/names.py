@@ -1,0 +1,10 @@
+"""Names and settings of the tasks the worker runs (AD-6), shared by both sides."""
+
+NAMESPACE = "running"
+SYNC = f"{NAMESPACE}:sync"
+IMPORT_BATCH = f"{NAMESPACE}:import_batch"
+
+LAKE_QUEUE = "lake"
+LAKE_LOCK = "lake"  # one lake writer at a time
+SYNC_PRIORITY = 10  # a new run before old batches (higher first)
+BATCH_PRIORITY = 0

@@ -5,6 +5,36 @@ export type ClientOptions = {
 };
 
 /**
+ * Correction
+ */
+export type Correction = {
+    /**
+     * S Per Km
+     */
+    s_per_km: number;
+};
+
+/**
+ * FirstName
+ */
+export type FirstName = {
+    /**
+     * First Name
+     */
+    first_name: string;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -12,6 +42,445 @@ export type HealthResponse = {
      * Status
      */
     status: 'ok';
+};
+
+/**
+ * HistoryImportOut
+ */
+export type HistoryImportOut = {
+    /**
+     * Status
+     */
+    status: 'not_started' | 'running' | 'failed' | 'done';
+    /**
+     * Batches Done
+     */
+    batches_done: number;
+    /**
+     * Batches Total
+     */
+    batches_total: number;
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Active Job Id
+     */
+    active_job_id: number | null;
+};
+
+/**
+ * HrZonesOut
+ */
+export type HrZonesOut = {
+    /**
+     * Bounds
+     */
+    bounds: Array<number>;
+    /**
+     * Imported Count
+     */
+    imported_count: number;
+    /**
+     * Too Few
+     */
+    too_few: boolean;
+};
+
+/**
+ * JobAccepted
+ */
+export type JobAccepted = {
+    /**
+     * Job Id
+     */
+    job_id: number;
+};
+
+/**
+ * JobOut
+ */
+export type JobOut = {
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Status
+     */
+    status: 'queued' | 'running' | 'succeeded' | 'failed';
+    /**
+     * Steps Done
+     */
+    steps_done: number;
+    /**
+     * Steps Total
+     */
+    steps_total: number;
+    /**
+     * Step
+     */
+    step: string | null;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+};
+
+/**
+ * LastRun
+ */
+export type LastRun = {
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Moving Time S
+     */
+    moving_time_s: number;
+};
+
+/**
+ * Me
+ */
+export type Me = {
+    /**
+     * First Name
+     */
+    first_name: string | null;
+    /**
+     * Onboarding
+     */
+    onboarding: 'welcome' | 'import' | 'done';
+};
+
+/**
+ * Problem
+ */
+export type Problem = {
+    /**
+     * Type
+     */
+    type?: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+};
+
+/**
+ * ProfileFields
+ */
+export type ProfileFields = {
+    /**
+     * Injuries Current
+     */
+    injuries_current?: string;
+    /**
+     * Injuries Past
+     */
+    injuries_past?: string;
+    /**
+     * Available Days
+     */
+    available_days: Array<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'>;
+    /**
+     * Long Run Day
+     */
+    long_run_day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+    /**
+     * Unavailabilities
+     */
+    unavailabilities?: Array<UnavailabilityIo>;
+    /**
+     * Timezone
+     */
+    timezone: string;
+};
+
+/**
+ * ProfileOut
+ */
+export type ProfileOut = {
+    /**
+     * Validated
+     */
+    validated: boolean;
+    profile: ProfileFields | null;
+    records: RecordsOut;
+    resting_hr: TrendOut;
+    sleep_s: TrendOut;
+    /**
+     * Descriptive: shown as indicative only (AD-26).
+     */
+    ctl: TrendOut;
+    hr_zones: HrZonesOut;
+    threshold_in_force: ThresholdValue | null;
+    threshold_proposal: ProposalOut | null;
+    /**
+     * Threshold Min S Per Km
+     */
+    threshold_min_s_per_km: number;
+    /**
+     * Threshold Max S Per Km
+     */
+    threshold_max_s_per_km: number;
+    /**
+     * Trend Days
+     */
+    trend_days: number;
+};
+
+/**
+ * ProfileValidation
+ */
+export type ProfileValidation = {
+    /**
+     * Injuries Current
+     */
+    injuries_current?: string;
+    /**
+     * Injuries Past
+     */
+    injuries_past?: string;
+    /**
+     * Available Days
+     */
+    available_days: Array<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'>;
+    /**
+     * Long Run Day
+     */
+    long_run_day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+    /**
+     * Unavailabilities
+     */
+    unavailabilities?: Array<UnavailabilityIo>;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    /**
+     * Threshold S Per Km
+     */
+    threshold_s_per_km: number | null;
+};
+
+/**
+ * ProposalOut
+ */
+export type ProposalOut = {
+    /**
+     * S Per Km
+     */
+    s_per_km: number | null;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
+ * RecordOut
+ */
+export type RecordOut = {
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Time S
+     */
+    time_s: number;
+    /**
+     * Day
+     */
+    day: string;
+};
+
+/**
+ * RecordsOut
+ */
+export type RecordsOut = {
+    /**
+     * Basis
+     */
+    basis: 'gap' | 'real';
+    /**
+     * Covers Since
+     */
+    covers_since: string | null;
+    /**
+     * Efforts
+     */
+    efforts: Array<RecordOut>;
+};
+
+/**
+ * SyncStatusOut
+ */
+export type SyncStatusOut = {
+    /**
+     * Reception Ok
+     */
+    reception_ok: boolean | null;
+    /**
+     * Reception Code
+     */
+    reception_code: string | null;
+    /**
+     * Last Sync At
+     */
+    last_sync_at: string | null;
+    last_run: LastRun | null;
+    /**
+     * Active Job Id
+     */
+    active_job_id: number | null;
+};
+
+/**
+ * ThresholdChange
+ */
+export type ThresholdChange = {
+    /**
+     * S Per Km
+     */
+    s_per_km: number;
+    /**
+     * Effective From
+     */
+    effective_from: string;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Origin
+     */
+    origin: string;
+};
+
+/**
+ * ThresholdOut
+ */
+export type ThresholdOut = {
+    in_force: ThresholdValue | null;
+    /**
+     * History
+     */
+    history: Array<ThresholdChange>;
+    /**
+     * Min S Per Km
+     */
+    min_s_per_km: number;
+    /**
+     * Max S Per Km
+     */
+    max_s_per_km: number;
+};
+
+/**
+ * ThresholdValue
+ */
+export type ThresholdValue = {
+    /**
+     * S Per Km
+     */
+    s_per_km: number;
+    /**
+     * Effective From
+     */
+    effective_from: string;
+};
+
+/**
+ * TrendOut
+ */
+export type TrendOut = {
+    /**
+     * Latest
+     */
+    latest: number | null;
+    /**
+     * Latest Day
+     */
+    latest_day: string | null;
+    /**
+     * Before
+     */
+    before: number | null;
+};
+
+/**
+ * UnavailabilityIO
+ */
+export type UnavailabilityIo = {
+    /**
+     * Start On
+     */
+    start_on: string;
+    /**
+     * End On
+     */
+    end_on: string;
+    /**
+     * Note
+     */
+    note?: string;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
 };
 
 export type GetHealthData = {
@@ -29,3 +498,270 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type GetMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me';
+};
+
+export type GetMeResponses = {
+    /**
+     * Successful Response
+     */
+    200: Me;
+};
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type PutFirstNameData = {
+    body: FirstName;
+    path?: never;
+    query?: never;
+    url: '/me/first-name';
+};
+
+export type PutFirstNameErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PutFirstNameError = PutFirstNameErrors[keyof PutFirstNameErrors];
+
+export type PutFirstNameResponses = {
+    /**
+     * Successful Response
+     */
+    200: Me;
+};
+
+export type PutFirstNameResponse = PutFirstNameResponses[keyof PutFirstNameResponses];
+
+export type GetHistoryImportData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/history-import';
+};
+
+export type GetHistoryImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: HistoryImportOut;
+};
+
+export type GetHistoryImportResponse = GetHistoryImportResponses[keyof GetHistoryImportResponses];
+
+export type PostHistoryImportData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/history-import';
+};
+
+export type PostHistoryImportErrors = {
+    /**
+     * Bad Gateway
+     */
+    502: Problem;
+};
+
+export type PostHistoryImportError = PostHistoryImportErrors[keyof PostHistoryImportErrors];
+
+export type PostHistoryImportResponses = {
+    /**
+     * Successful Response
+     */
+    202: HistoryImportOut;
+};
+
+export type PostHistoryImportResponse = PostHistoryImportResponses[keyof PostHistoryImportResponses];
+
+export type PostSyncData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sync';
+};
+
+export type PostSyncResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type PostSyncResponse = PostSyncResponses[keyof PostSyncResponses];
+
+export type GetJobData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/jobs/{job_id}';
+};
+
+export type GetJobErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobError = GetJobErrors[keyof GetJobErrors];
+
+export type GetJobResponses = {
+    /**
+     * Successful Response
+     */
+    200: JobOut;
+};
+
+export type GetJobResponse = GetJobResponses[keyof GetJobResponses];
+
+export type GetSyncStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sync-status';
+};
+
+export type GetSyncStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: SyncStatusOut;
+};
+
+export type GetSyncStatusResponse = GetSyncStatusResponses[keyof GetSyncStatusResponses];
+
+export type GetRunnerProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/runner-profile';
+};
+
+export type GetRunnerProfileResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileOut;
+};
+
+export type GetRunnerProfileResponse = GetRunnerProfileResponses[keyof GetRunnerProfileResponses];
+
+export type PutRunnerProfileData = {
+    body: ProfileValidation;
+    path?: never;
+    query?: never;
+    url: '/runner-profile';
+};
+
+export type PutRunnerProfileErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PutRunnerProfileError = PutRunnerProfileErrors[keyof PutRunnerProfileErrors];
+
+export type PutRunnerProfileResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileOut;
+};
+
+export type PutRunnerProfileResponse = PutRunnerProfileResponses[keyof PutRunnerProfileResponses];
+
+export type PutRunnerProfileDetailsData = {
+    body: ProfileFields;
+    path?: never;
+    query?: never;
+    url: '/runner-profile/details';
+};
+
+export type PutRunnerProfileDetailsErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PutRunnerProfileDetailsError = PutRunnerProfileDetailsErrors[keyof PutRunnerProfileDetailsErrors];
+
+export type PutRunnerProfileDetailsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileOut;
+};
+
+export type PutRunnerProfileDetailsResponse = PutRunnerProfileDetailsResponses[keyof PutRunnerProfileDetailsResponses];
+
+export type GetPaceThresholdData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/pace-threshold';
+};
+
+export type GetPaceThresholdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThresholdOut;
+};
+
+export type GetPaceThresholdResponse = GetPaceThresholdResponses[keyof GetPaceThresholdResponses];
+
+export type PostPaceThresholdCorrectionData = {
+    body: Correction;
+    path?: never;
+    query?: never;
+    url: '/pace-threshold/corrections';
+};
+
+export type PostPaceThresholdCorrectionErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostPaceThresholdCorrectionError = PostPaceThresholdCorrectionErrors[keyof PostPaceThresholdCorrectionErrors];
+
+export type PostPaceThresholdCorrectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThresholdOut;
+};
+
+export type PostPaceThresholdCorrectionResponse = PostPaceThresholdCorrectionResponses[keyof PostPaceThresholdCorrectionResponses];

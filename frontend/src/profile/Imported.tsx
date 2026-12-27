@@ -1,0 +1,92 @@
+import type { ProfileOut } from '../data/api'
+import {
+  bpm,
+  distanceName,
+  hoursMinutes,
+  monthYear,
+  dayMonthYear,
+  plain,
+  raceTime,
+  trendLine,
+  type Said,
+} from '../format'
+import Spoken from '../ui/Spoken'
+
+export const ZONES_TOO_FEW =
+  'Tes zones FC d’intervals.icu ne conviennent pas : il m’en faut au moins cinq. Corrige-les dans intervals.icu, puis rafraîchis.'
+
+function Row({ label, value, sub }: { label: string; value: Said | string; sub?: string }) {
+  const said = typeof value === 'string' ? { text: value, spoken: value } : value
+  return (
+    <li className="list-row list-row--static">
+      <span className="list-row__label">
+        {label}
+        {sub && <span className="list-row__sub">{sub}</span>}
+      </span>
+      <Spoken said={said} className="list-row__value" />
+    </li>
+  )
+}
+
+// Imported values, read-only: they come from intervals.icu (FR-2, UX-DR11, UX-DR12).
+export default function Imported({ profile }: { profile: ProfileOut }) {
+  const { records, trend_days: days } = profile
+  const gapNote = records.basis === 'real' ? 'En allure brute : pas d’allure ajustée à la pente.' : undefined
+  return (
+    <>
+      <section className="section" aria-labelledby="records">
+        <h2 id="records" className="section-label">
+          Records
+        </h2>
+        {records.efforts.length === 0 ? (
+          <p className="body">Pas encore de record : ils arrivent avec tes courses.</p>
+        ) : (
+          <ul className="list">
+            {records.efforts.map((effort) => {
+              const time = raceTime(effort.time_s)
+              const when = monthYear(effort.day)
+              return (
+                <Row
+                  key={effort.distance_m}
+                  label={distanceName(effort.distance_m)}
+                  value={{ text: `${time.text} · ${when}`, spoken: `${time.spoken}, ${when}` }}
+                />
+              )
+            })}
+          </ul>
+        )}
+        {records.covers_since && (
+          <p className="meta">Sur tes courses depuis le {dayMonthYear(records.covers_since)}.</p>
+        )}
+        {gapNote && <p className="meta">{gapNote}</p>}
+      </section>
+
+      <section className="section" aria-labelledby="form">
+        <h2 id="form" className="section-label">
+          Forme
+        </h2>
+        <ul className="list">
+          <Row label="FC au repos" value={trendLine(profile.resting_hr.latest, profile.resting_hr.before, days, bpm)} />
+          <Row
+            label="Durée de sommeil"
+            value={trendLine(profile.sleep_s.latest, profile.sleep_s.before, days, hoursMinutes)}
+          />
+          <Row label="CTL" sub="indicatif" value={trendLine(profile.ctl.latest, profile.ctl.before, days, plain)} />
+          <Row
+            label="Zones FC"
+            value={
+              profile.hr_zones.bounds.length
+                ? { text: `${profile.hr_zones.bounds.join(' · ')} bpm`, spoken: `${profile.hr_zones.bounds.join(', ')} battements par minute` }
+                : 'Pas de zones'
+            }
+          />
+        </ul>
+        {profile.hr_zones.too_few && (
+          <p role="status" className="banner banner--warning">
+            {ZONES_TOO_FEW}
+          </p>
+        )}
+      </section>
+    </>
+  )
+}
