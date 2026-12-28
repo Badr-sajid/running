@@ -71,4 +71,19 @@ Le type de Bloc s'écrit avec `intensity=warmup|active|recovery|cooldown`, et un
 - Sans seuil d'allure dans intervals.icu, la montre recevrait les Blocs d'allure sans cible.
   Le seuil n'influe pas sur la valeur, qui reste absolue, mais sa présence est nécessaire.
   OQ-4 le vérifie sur la montre, via HealthFit. L'application n'écrit jamais ce seuil (AD-27).
+  Vérifié le 28/12/2026 : la montre garde les mêmes allures, avec ou sans seuil (voir plus bas).
 - La traduction vers `description` et la lecture du `workout_doc` sont deux fonctions déterministes, testées ensemble par un aller-retour (AD-9).
+
+## Essai sur la montre (story 1.5, AR69, 28/12/2026)
+
+La Séance de test a été publiée depuis la version 0.3.0 déployée sur le VPS. Le compte était le compte de test, sur lequel la montre de Badr est branchée (le vrai compte n'est pas encore utilisé). Elle a été envoyée par HealthFit, pour un même jour, dans trois cas :
+
+| Seuil d'allure dans intervals.icu | Sur la montre |
+| --- | --- |
+| Renseigné | Bons Blocs, bonnes allures absolues |
+| Vide | Les mêmes allures |
+| Périmé (6:00/km) | Les mêmes allures |
+
+Aucune cible ne se perd. HealthFit garde les allures absolues même sans seuil, alors que le FIT exporté par intervals.icu est `open` dans ce cas (essai du 26/12). L'application continue donc de ne jamais écrire le seuil (AD-27), et l'écriture du seuil par l'outbox n'est pas rouverte. Le seuil d'origine a été remis et vérifié avec `trial account`.
+
+À refaire sur le vrai compte, au moment de basculer : la story 1.5 reste `review` d'ici là.

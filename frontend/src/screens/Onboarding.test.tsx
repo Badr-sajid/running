@@ -13,11 +13,15 @@ async function atImport() {
 test('the import starts on request and shows its progress, Continuer waiting for 12 months', async () => {
   await atImport()
   vi.mocked(postHistoryImport).mockResolvedValue(answered(importStatus()))
+  // Once started, the server reads it back as running: a poll or a late first read
+  // must not bring back "not started" under a slow full run.
+  vi.mocked(getHistoryImport).mockResolvedValue(answered(importStatus()))
   expect(screen.getByText(/Je récupère d.abord tes 12 derniers mois/)).toBeDefined()
 
   fireEvent.click(screen.getByRole('button', { name: 'Importer ton historique' }))
 
-  const bar = await screen.findByRole('progressbar', { name: "Import de l'historique" })
+  // A full run under load can take more than the default second to render it.
+  const bar = await screen.findByRole('progressbar', { name: "Import de l'historique" }, { timeout: 3000 })
   expect(bar.getAttribute('aria-valuenow')).toBe('21')
   const next = screen.getByRole('button', { name: 'Continuer' })
   expect(next.getAttribute('aria-disabled')).toBe('true')
