@@ -10,7 +10,13 @@ from pydantic import BaseModel
 from running.api.plans import WorkoutSummary, _summary
 from running.api.problems import problems
 from running.api.services import S
-from running.application import ai_edit, disruption, plans, proposals
+from running.application import (
+    ai_edit,
+    disruption,
+    plans,
+    proposals,
+    revision_advice,
+)
 from running.domain.proposal import ProposalKind
 
 
@@ -82,6 +88,11 @@ class AiEditIn(BaseModel):
 
 class AiEditAccepted(BaseModel):
     job_id: int  # GET /jobs/{id}: step « proposal:<id> », or an error_code
+
+
+class AdvisedRevision(BaseModel):
+    plan_id: UUID  # the revision: generating, or already proposed
+    status: str
 
 
 class ConfirmationIn(BaseModel):
@@ -228,6 +239,20 @@ def post_proposal_refusal(proposal_id: UUID, s: S) -> Response:
         s.store, s.decision_facts, s.clock, s.current_athlete(), proposal_id
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/proposals/{proposal_id}/revision",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=problems(404, 409),
+)
+def post_advised_revision(proposal_id: UUID, s: S) -> AdvisedRevision:
+    """« Revoir le plan » from the advice (story 7.9): a revision starts; refused
+    (409, RECOVERY_TOO_LATE among others), the advice stays open."""
+    started = revision_advice.start(
+        s.store, s.decision_facts, s.jobs(), s.clock, s.current_athlete(), proposal_id
+    )
+    return AdvisedRevision(plan_id=started.id, status=started.status.value)
 
 
 @router.post(

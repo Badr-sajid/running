@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getEditOptions, postAbandon, postBackToPlan, postRevision, getInjury, postInjury, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
+import { getEditOptions, postAdvisedRevision, postProposalRefusal, postAbandon, postBackToPlan, postRevision, getInjury, postInjury, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
 import App from '../App'
 import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PendingProposalOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -882,4 +882,34 @@ test('new paces: the sheet shows the threshold before and after, then « Confirm
   expect(within(sheet).getByText('4:25 /km')).toBeDefined()
   expect(within(sheet).getByText('4:09 /km')).toBeDefined()
   expect(within(sheet).getByRole('button', { name: 'Confirmer' })).toBeDefined()
+})
+
+const advice = () =>
+  disruption({ id: 'pr7', kind: 'plan_revision', subject: 'Revoir ton Plan ?', why: '15 jours sans Course : ton Plan ne colle plus à ce que tu fais.', changes: [], expires_on: null })
+
+test('the advice opens by itself with its figure; « Revoir le plan » starts a revision', async () => {
+  serve('done')
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [advice()] }))
+  render(<App />)
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText(/15 jours sans Course/)).toBeDefined()
+  expect(within(sheet).queryByRole('button', { name: 'Décider plus tard' })).toBeNull()
+  vi.mocked(postAdvisedRevision).mockResolvedValue(answered({ plan_id: 'r1', status: 'generating' }))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan({ id: 'r1', status: 'generating', revises_id: 'p1', not_kept: [] })))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Revoir le plan' }))
+  expect(postAdvisedRevision).toHaveBeenCalledWith(expect.objectContaining({ path: { proposal_id: 'pr7' } }))
+  expect(await screen.findByRole('heading', { name: 'Révision du plan' })).toBeDefined()
+})
+
+test('refused, the advice stays open with why; « Fermer » closes it for the episode', async () => {
+  serve('done')
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [advice()] }))
+  render(<App />)
+  const sheet = await screen.findByRole('dialog')
+  vi.mocked(postAdvisedRevision).mockResolvedValue(refused('RECOVERY_TOO_LATE', '20 jours sans courir, et ton Objectif est le 23/01/2027.'))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Revoir le plan' }))
+  expect(await within(sheet).findByText(/20 jours sans courir/)).toBeDefined()
+  vi.mocked(postProposalRefusal).mockResolvedValue(answered({}))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }))
+  expect(postProposalRefusal).toHaveBeenCalledWith(expect.objectContaining({ path: { proposal_id: 'pr7' } }))
 })

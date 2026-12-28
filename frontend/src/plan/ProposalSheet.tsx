@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
-import { confirmProposal, freshProposal, laterProposal, refuseProposal, type ProposalOut } from '../data/proposals'
+import { confirmProposal, freshProposal, laterProposal, refuseProposal, reviseFromAdvice, type ProposalOut } from '../data/proposals'
+import { useNavigation } from '../shell/navigation'
 import { fullDay, km, pace } from '../format'
 import Spoken from '../ui/Spoken'
 import PrimaryButton from '../ui/PrimaryButton'
@@ -38,6 +39,10 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
   const [shown, setShown] = useState(proposal)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const { push } = useNavigation()
+  // The advice to revise the Plan (story 7.9, UX-DR27): « Revoir le plan » or
+  // « Fermer »; a swipe or a tap on the veil closes it too.
+  const advice = shown.kind === 'plan_revision'
 
   useEffect(() => {
     const node = dialog.current
@@ -76,6 +81,20 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
     setBusy(true)
     refuseProposal(shown.id).then(() => onDone('Rien n’a changé.'), failed)
   }
+  const revise = () => {
+    setBusy(true)
+    setNote(null)
+    reviseFromAdvice(shown.id).then((started) => {
+      onDone('Révision demandée : ton Plan continue en attendant.')
+      push(started.status === 'proposed' ? `plan-view:${started.plan_id}` : `generating:${started.plan_id}`)
+    }, failed)
+  }
+  const close = () => {
+    refuseProposal(shown.id).then(
+      () => onDone('Ton Plan ne change pas.'),
+      () => onDone('Ton Plan ne change pas.'),
+    )
+  }
   const later = () => {
     laterProposal(shown.id).then(onLater, onLater)
   }
@@ -84,7 +103,18 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
   const paces = shown.threshold_from_s_per_km != null && shown.threshold_to_s_per_km != null
   const empty = shown.changes.length === 0 && !shown.ends_on && !paces
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby="proposal-title" onCancel={(event) => event.preventDefault()}>
+    <dialog
+      ref={dialog}
+      className="sheet"
+      aria-labelledby="proposal-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (advice) close()
+      }}
+      onClick={(event) => {
+        if (advice && event.target === dialog.current) close()
+      }}
+    >
       <h2 id="proposal-title" ref={title} tabIndex={-1} className="title-md">
         {shown.subject}
       </h2>
@@ -108,13 +138,24 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
           {note}
         </p>
       )}
-      {!empty && (
-        <PrimaryButton onPress={confirm} busy={busy} disabledReason={offlineReason(reach)}>
-          Confirmer
-        </PrimaryButton>
+      {advice ? (
+        <>
+          <PrimaryButton onPress={revise} busy={busy} disabledReason={offlineReason(reach)}>
+            Revoir le plan
+          </PrimaryButton>
+          <SecondaryButton onPress={close}>Fermer</SecondaryButton>
+        </>
+      ) : (
+        <>
+          {!empty && (
+            <PrimaryButton onPress={confirm} busy={busy} disabledReason={offlineReason(reach)}>
+              Confirmer
+            </PrimaryButton>
+          )}
+          <SecondaryButton onPress={refuse}>Refuser</SecondaryButton>
+          <SecondaryButton onPress={later}>Décider plus tard</SecondaryButton>
+        </>
       )}
-      <SecondaryButton onPress={refuse}>Refuser</SecondaryButton>
-      <SecondaryButton onPress={later}>Décider plus tard</SecondaryButton>
     </dialog>
   )
 }

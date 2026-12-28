@@ -6,6 +6,7 @@ import {
   getSick,
   getPendingActions,
   postAiEdit,
+  postAdvisedRevision,
   postConfirmation,
   postLastMinute,
   postLater,
@@ -43,6 +44,8 @@ const path = (id: string) => ({ path: { proposal_id: id } })
 export const confirmProposal = (p: ProposalOut) =>
   send((signal) => postConfirmation({ ...path(p.id), body: { digest: p.digest }, signal }))
 export const refuseProposal = (id: string) => send((signal) => postProposalRefusal({ ...path(id), signal }))
+// « Revoir le plan » from the advice (story 7.9): a revision starts.
+export const reviseFromAdvice = (id: string) => send((signal) => postAdvisedRevision({ ...path(id), signal }))
 export const laterProposal = (id: string) => send((signal) => postLater({ ...path(id), signal }))
 // Read again after PROPOSAL_STALE: the same kind, recomputed on the Plan as it is.
 export const freshProposal = async (kind: ProposalOut['kind']) => {

@@ -2817,6 +2817,77 @@
         }
       }
     },
+    "/proposals/{proposal_id}/revision": {
+      "post": {
+        "summary": "Post Advised Revision",
+        "description": "« Revoir le plan » from the advice (story 7.9): a revision starts; refused\n(409, RECOVERY_TOO_LATE among others), the advice stays open.",
+        "operationId": "post_advised_revision",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvisedRevision"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/proposals/{proposal_id}/later": {
       "post": {
         "summary": "Post Later",
@@ -2956,6 +3027,25 @@
           "week_total"
         ],
         "title": "ActiveOut"
+      },
+      "AdvisedRevision": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plan Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "status"
+        ],
+        "title": "AdvisedRevision"
       },
       "AiCostOut": {
         "properties": {

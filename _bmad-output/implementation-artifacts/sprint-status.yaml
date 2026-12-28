@@ -121,7 +121,7 @@ development_status:
   6-7-demander-un-changement-à-l-ia: review
   epic-6-retrospective: optional
 
-  epic-7: in-progress
+  epic-7: done
   7-1-déclarer-une-blessure: review
   7-2-vivre-avec-un-plan-en-pause: review
   7-3-demander-et-relire-une-nouvelle-version-de-mon-plan: review
@@ -130,10 +130,10 @@ development_status:
   7-6-repartir-en-douceur-après-un-long-arrêt: review
   7-7-être-prévenu-quand-ma-date-est-trop-proche: review
   7-8-sortir-du-mode-reprise: review
-  7-9-recevoir-un-conseil-quand-le-plan-ne-me-correspond-plus: backlog
+  7-9-recevoir-un-conseil-quand-le-plan-ne-me-correspond-plus: review
   epic-7-retrospective: optional
 
-  epic-8: backlog
+  epic-8: in-progress
   8-1-connaître-mes-valeurs-habituelles: backlog
   8-2-observer-mes-signes-de-fatigue: backlog
   8-3-calibrer-la-détection-sur-mon-passé: backlog

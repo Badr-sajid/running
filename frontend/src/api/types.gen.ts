@@ -47,6 +47,20 @@ export type ActiveOut = {
 };
 
 /**
+ * AdvisedRevision
+ */
+export type AdvisedRevision = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
  * AiCostOut
  */
 export type AiCostOut = {
@@ -3905,6 +3919,44 @@ export type PostProposalRefusalResponses = {
 };
 
 export type PostProposalRefusalResponse = PostProposalRefusalResponses[keyof PostProposalRefusalResponses];
+
+export type PostAdvisedRevisionData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: string;
+    };
+    query?: never;
+    url: '/proposals/{proposal_id}/revision';
+};
+
+export type PostAdvisedRevisionErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostAdvisedRevisionError = PostAdvisedRevisionErrors[keyof PostAdvisedRevisionErrors];
+
+export type PostAdvisedRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    202: AdvisedRevision;
+};
+
+export type PostAdvisedRevisionResponse = PostAdvisedRevisionResponses[keyof PostAdvisedRevisionResponses];
 
 export type PostLaterData = {
     body?: never;

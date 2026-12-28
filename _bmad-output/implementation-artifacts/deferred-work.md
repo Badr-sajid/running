@@ -225,3 +225,10 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - La réestimation de sortie est d'origine `periodic` (pas d'origine dédiée dans la contrainte) ; écart minimal `threshold_change_min_s = 3` s/km, à valider.
 - `in_force` départage désormais deux versions confirmées au même instant par leur id uuid7.
 - Le module `new_paces` (proposition `pace_threshold`) servira à la story 8.5.
+
+## Story 7.9 — Recevoir un conseil quand le Plan ne me correspond plus
+
+- Le conseil vit dans `proposal` de kind `plan_revision` (payload reason, ended) : « Fermer » = refus, fin d'épisode = `ended` quand les signaux retombent.
+- **Maquette et textes du conseil à valider par Badr (UX-DR45, UX-DR51)** — c'est un critère de la story, non fait.
+- « Plan en attente de l'Épreuve » exclu via `_awaiting_race`, sans test dédié.
+- Une génération de révision qui échoue après coup n'est pas renvoyée vers le conseil : l'échec s'affiche sur la carte « Révision non créée ».
