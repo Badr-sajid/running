@@ -159,3 +159,17 @@ def test_without_enough_efforts_there_is_no_estimate_and_it_says_why() -> None:
     assert store.memory.thresholds == {}
     assert view.proposal.s_per_km is None
     assert "il en faut 2" in view.proposal.reason
+
+
+def test_the_fatigue_follow_up_counts_the_days_of_its_ligne_de_base() -> None:
+    """Story 8.1: 12 measured days out of 28, the signal is not used (UX-DR12)."""
+    store, clock, f = FakeStore(), Clock(), facts()
+    today = date(2026, 12, 27)
+    f.rest = [
+        RestDay(today - timedelta(days=7 + i), 50 + i % 3, 27000) for i in range(12)
+    ]
+    view = profile_view(store, f, f, clock, ATHLETE)
+    hr, sleep = view.signals
+    assert (hr.days, hr.needed, hr.ready) == (12, 28, False)
+    assert (sleep.days, sleep.ready) == (12, False)
+    assert view.observation_only

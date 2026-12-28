@@ -39,6 +39,13 @@ export const profile = (changes: Partial<ProfileOut> = {}): ProfileOut => ({
   threshold_min_s_per_km: 150,
   threshold_max_s_per_km: 600,
   trend_days: 28,
+  fatigue: {
+    observation_only: true,
+    signals: [
+      { name: 'resting_hr', days: 12, needed: 28, ready: false, mean: null, recent: null, gap: null },
+      { name: 'sleep', days: 0, needed: 28, ready: false, mean: null, recent: null, gap: null },
+    ],
+  },
   ...changes,
 })
 

@@ -452,6 +452,20 @@ export type FailedOut = {
 };
 
 /**
+ * FatigueOut
+ */
+export type FatigueOut = {
+    /**
+     * Observation Only
+     */
+    observation_only: boolean;
+    /**
+     * Signals
+     */
+    signals: Array<SignalOut>;
+};
+
+/**
  * FeedbackOut
  *
  * « Mon avis (IA) »: polled while it is written (no push, AD-6).
@@ -1426,6 +1440,7 @@ export type ProfileOut = {
      * Trend Days
      */
     trend_days: number;
+    fatigue: FatigueOut;
 };
 
 /**
@@ -1890,6 +1905,48 @@ export type SickOut = {
      */
     alarm_signs: string;
     today: WorkoutSummary | null;
+};
+
+/**
+ * SignalOut
+ */
+export type SignalOut = {
+    /**
+     * Name
+     */
+    name: 'resting_hr' | 'sleep';
+    /**
+     * Days
+     *
+     * Measured days in the Ligne de base.
+     */
+    days: number;
+    /**
+     * Needed
+     */
+    needed: number;
+    /**
+     * Ready
+     *
+     * False: the signal is ignored (AD-29).
+     */
+    ready: boolean;
+    /**
+     * Mean
+     */
+    mean: number | null;
+    /**
+     * Recent
+     *
+     * Mean of the last 7 days.
+     */
+    recent: number | null;
+    /**
+     * Gap
+     *
+     * In spreads; > 0 is the worse side.
+     */
+    gap: number | null;
 };
 
 /**

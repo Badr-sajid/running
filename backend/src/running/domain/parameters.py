@@ -118,6 +118,21 @@ class Parameters:
     recovery_min_days: int = 14
     recovery_volume_pct: int = 50
     recovery_factor_pct: tuple[tuple[int, int], ...] = ((14, 95), (28, 90))
+    # Surmenage (epic 8, AD-29): Ligne de base of at least 28 measured days within
+    # the 60 before the last 7; a signal is degraded when the mean of the last 7 days
+    # (4 measured at least) is this many spreads on the worse side. Provisional
+    # until tools/calibrate (story 8.3); observation only by default (AR45).
+    overload_baseline_min_days: int = 28
+    overload_baseline_window_days: int = 60
+    overload_recent_days: int = 7
+    overload_recent_min_days: int = 4
+    overload_gap_spreads: float = 1.0
+    overload_hard_streak: int = 3
+    overload_observation_only: bool = True
+    overload_calibrated: bool = False  # set by a retained calibration (story 8.3)
+    # The lightening (story 8.4, addendum §2.2): one signal, then both; all endurance.
+    overload_light_pct: tuple[int, int] = (20, 40)
+    overload_light_days: int = 7
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)

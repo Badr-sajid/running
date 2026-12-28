@@ -3741,6 +3741,27 @@
         ],
         "title": "FailedOut"
       },
+      "FatigueOut": {
+        "properties": {
+          "observation_only": {
+            "type": "boolean",
+            "title": "Observation Only"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/SignalOut"
+            },
+            "type": "array",
+            "title": "Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observation_only",
+          "signals"
+        ],
+        "title": "FatigueOut"
+      },
       "FeedbackOut": {
         "properties": {
           "status": {
@@ -5615,6 +5636,9 @@
           "trend_days": {
             "type": "integer",
             "title": "Trend Days"
+          },
+          "fatigue": {
+            "$ref": "#/components/schemas/FatigueOut"
           }
         },
         "type": "object",
@@ -5630,7 +5654,8 @@
           "threshold_proposal",
           "threshold_min_s_per_km",
           "threshold_max_s_per_km",
-          "trend_days"
+          "trend_days",
+          "fatigue"
         ],
         "title": "ProfileOut"
       },
@@ -6523,6 +6548,78 @@
           "today"
         ],
         "title": "SickOut"
+      },
+      "SignalOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "resting_hr",
+              "sleep"
+            ],
+            "title": "Name"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days",
+            "description": "Measured days in the Ligne de base."
+          },
+          "needed": {
+            "type": "integer",
+            "title": "Needed"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "False: the signal is ignored (AD-29)."
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "recent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent",
+            "description": "Mean of the last 7 days."
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap",
+            "description": "In spreads; > 0 is the worse side."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "days",
+          "needed",
+          "ready",
+          "mean",
+          "recent",
+          "gap"
+        ],
+        "title": "SignalOut"
       },
       "StaleOut": {
         "properties": {

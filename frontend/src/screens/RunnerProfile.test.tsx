@@ -29,6 +29,14 @@ test('Profil coureur shows records, trends in words, the dated threshold and the
   expect(screen.getByText('10 janv. – 17 janv. 2027 (Ski)')).toBeDefined()
 })
 
+test('the fatigue follow-up counts the days of its Ligne de base, and says when sleep is missing', async () => {
+  await atRunnerProfile()
+  const section = within(await screen.findByRole('region', { name: 'Suivi de la fatigue' }))
+  expect(section.getByText('12 jours sur 28')).toBeDefined()
+  expect(section.getByText('Non reçue : signal ignoré')).toBeDefined()
+  expect(section.getByText(/Observation seule/)).toBeDefined()
+})
+
 test('details are edited without validating the whole profile again', async () => {
   await atRunnerProfile()
   vi.mocked(putRunnerProfileDetails).mockResolvedValue(answered(validated()))

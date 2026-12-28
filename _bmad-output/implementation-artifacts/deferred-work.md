@@ -232,3 +232,10 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - **Maquette et textes du conseil à valider par Badr (UX-DR45, UX-DR51)** — c'est un critère de la story, non fait.
 - « Plan en attente de l'Épreuve » exclu via `_awaiting_race`, sans test dédié.
 - Une génération de révision qui échoue après coup n'est pas renvoyée vers le conseil : l'échec s'affiche sur la carte « Révision non créée ».
+
+## Story 8.1 — Connaître mes valeurs habituelles
+
+- **AR10 à vérifier par Badr sur le vrai compte** : la durée de sommeil arrive-t-elle par HealthFit dans le wellness (`sleepSecs`) ? Le Profil affiche « Non reçue : signal ignoré » si aucun jour n'en a ; l'outil de calibrage (8.3) donnera le nombre de jours reçus.
+- Ligne de base : jours mesurés dans les 60 jours qui précèdent les 7 derniers, 28 au moins ; variabilité = écart-type des jours ; moyenne récente = 7 derniers jours, 4 mesurés au moins. Écart exprimé en écarts-types, du côté défavorable. Seuil provisoire 1,0 (`overload_gap_spreads`), à calibrer en 8.3.
+- Une FC au repos ou un sommeil à 0 est traité comme absent.
+- Textes du « Suivi de la fatigue » (UX-DR12) à valider.

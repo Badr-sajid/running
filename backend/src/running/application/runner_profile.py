@@ -12,6 +12,7 @@ from running.application.ports.facts import BestEffort, DecisionFacts, Descripti
 from running.application.ports.store import Store
 from running.application.threshold import Proposal, confirm_in, first_proposal
 from running.domain.hr_zones import HrZones, to_five
+from running.domain.overload import Signal, objective_signals
 from running.domain.runner_profile import InvalidProfile, RunnerProfile, check
 from running.domain.trends import Trend, trend
 
@@ -41,6 +42,9 @@ class ProfileView:
     hr_zones: HrZones
     proposal: Proposal | None  # only before validation
     trend_days: int
+    # Fatigue follow-up (epic 8): the two objective signals and their Ligne de base.
+    signals: tuple[Signal, Signal]
+    observation_only: bool
 
 
 def records(facts: DecisionFacts, hidden: frozenset[str] = frozenset()) -> Records:
@@ -73,7 +77,12 @@ def profile_view(
         day = today(tx, clock, athlete_id)
         proposal = None if profile else first_proposal(tx, decision, clock, athlete_id)
         waiting = hidden(tx, athlete_id)
-    since = day - timedelta(days=parameters.trend_days + 7)
+    since = day - timedelta(
+        days=max(
+            parameters.trend_days + 7,
+            parameters.overload_baseline_window_days + parameters.overload_recent_days,
+        )
+    )
     rest = decision.rest_days(since)
     load = descriptive.load_days(since)
     if waiting.first_day is not None:
@@ -89,6 +98,10 @@ def profile_view(
         hr_zones=to_five(decision.hr_zone_bounds(), parameters.hr_zone_count),
         proposal=proposal,
         trend_days=days,
+        signals=objective_signals(
+            [(r.day, r.resting_hr, r.sleep_s) for r in rest], day, parameters
+        ),
+        observation_only=parameters.overload_observation_only,
     )
 
 

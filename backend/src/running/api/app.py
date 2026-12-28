@@ -151,6 +151,21 @@ class ProposalOut(BaseModel):
     reason: str
 
 
+class SignalOut(BaseModel):
+    name: Literal["resting_hr", "sleep"]
+    days: int = Field(description="Measured days in the Ligne de base.")
+    needed: int
+    ready: bool = Field(description="False: the signal is ignored (AD-29).")
+    mean: float | None
+    recent: float | None = Field(description="Mean of the last 7 days.")
+    gap: float | None = Field(description="In spreads; > 0 is the worse side.")
+
+
+class FatigueOut(BaseModel):
+    observation_only: bool
+    signals: list[SignalOut]
+
+
 class ProfileOut(BaseModel):
     validated: bool
     profile: ProfileFields | None
@@ -164,6 +179,7 @@ class ProfileOut(BaseModel):
     threshold_min_s_per_km: int
     threshold_max_s_per_km: int
     trend_days: int
+    fatigue: FatigueOut
 
 
 class ThresholdChange(BaseModel):
@@ -270,6 +286,21 @@ def _profile_out(s: Services) -> ProfileOut:
         threshold_min_s_per_km=thresholds.min_s_per_km,
         threshold_max_s_per_km=thresholds.max_s_per_km,
         trend_days=view.trend_days,
+        fatigue=FatigueOut(
+            observation_only=view.observation_only,
+            signals=[
+                SignalOut(
+                    name=sig.name,  # type: ignore[arg-type]
+                    days=sig.days,
+                    needed=sig.needed,
+                    ready=sig.ready,
+                    mean=sig.mean,
+                    recent=sig.recent,
+                    gap=None if sig.gap is None else round(sig.gap, 1),
+                )
+                for sig in view.signals
+            ],
+        ),
     )
 
 
