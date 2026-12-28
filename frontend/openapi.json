@@ -1167,6 +1167,86 @@
         }
       }
     },
+    "/attachments/{icu_activity_id}/answer": {
+      "post": {
+        "summary": "Post Attachment Answer",
+        "description": "« C'est ta séance de … ? » : one tap, then the Ressenti of this run (FR11).",
+        "operationId": "post_attachment_answer",
+        "parameters": [
+          {
+            "name": "icu_activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Icu Activity Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/feelings": {
       "post": {
         "summary": "Post Feeling",
@@ -1324,6 +1404,56 @@
           "calls"
         ],
         "title": "AiCostOut"
+      },
+      "AnswerIn": {
+        "properties": {
+          "yes": {
+            "type": "boolean",
+            "title": "Yes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "yes"
+        ],
+        "title": "AnswerIn"
+      },
+      "AttachmentOut": {
+        "properties": {
+          "icu_activity_id": {
+            "type": "string",
+            "title": "Icu Activity Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "confirmed",
+              "rejected",
+              "unplanned"
+            ],
+            "title": "Status"
+          },
+          "workout_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workout Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icu_activity_id",
+          "status",
+          "workout_id"
+        ],
+        "title": "AttachmentOut"
       },
       "BlockOut": {
         "properties": {
@@ -2142,14 +2272,68 @@
             },
             "type": "array",
             "title": "Feelings"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/PendingAttachmentOut"
+            },
+            "type": "array",
+            "title": "Attachments"
           }
         },
         "type": "object",
         "required": [
-          "feelings"
+          "feelings",
+          "attachments"
         ],
         "title": "PendingActionsOut",
-        "description": "The automatic sheets, in their order (UX-DR9): the Ressentis, oldest first."
+        "description": "The automatic sheets, in their order (UX-DR9): the Ressentis of the settled\nruns, oldest first, then the attachments to confirm, each followed by the\nRessenti of its run."
+      },
+      "PendingAttachmentOut": {
+        "properties": {
+          "icu_activity_id": {
+            "type": "string",
+            "title": "Icu Activity Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "workout_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workout Id"
+          },
+          "workout_name": {
+            "type": "string",
+            "title": "Workout Name"
+          },
+          "workout_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Workout Day"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "day_before",
+              "day_after",
+              "short"
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icu_activity_id",
+          "started_at",
+          "workout_id",
+          "workout_name",
+          "workout_day",
+          "reason"
+        ],
+        "title": "PendingAttachmentOut"
       },
       "PendingFeelingOut": {
         "properties": {

@@ -57,6 +57,34 @@ export type AiCostOut = {
 };
 
 /**
+ * AnswerIn
+ */
+export type AnswerIn = {
+    /**
+     * Yes
+     */
+    yes: boolean;
+};
+
+/**
+ * AttachmentOut
+ */
+export type AttachmentOut = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Status
+     */
+    status: 'proposed' | 'confirmed' | 'rejected' | 'unplanned';
+    /**
+     * Workout Id
+     */
+    workout_id: string | null;
+};
+
+/**
  * BlockOut
  */
 export type BlockOut = {
@@ -509,13 +537,49 @@ export type PaceOut = {
 /**
  * PendingActionsOut
  *
- * The automatic sheets, in their order (UX-DR9): the Ressentis, oldest first.
+ * The automatic sheets, in their order (UX-DR9): the Ressentis of the settled
+ * runs, oldest first, then the attachments to confirm, each followed by the
+ * Ressenti of its run.
  */
 export type PendingActionsOut = {
     /**
      * Feelings
      */
     feelings: Array<PendingFeelingOut>;
+    /**
+     * Attachments
+     */
+    attachments: Array<PendingAttachmentOut>;
+};
+
+/**
+ * PendingAttachmentOut
+ */
+export type PendingAttachmentOut = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Workout Id
+     */
+    workout_id: string;
+    /**
+     * Workout Name
+     */
+    workout_name: string;
+    /**
+     * Workout Day
+     */
+    workout_day: string;
+    /**
+     * Reason
+     */
+    reason: 'day_before' | 'day_after' | 'short';
 };
 
 /**
@@ -1910,6 +1974,44 @@ export type GetPendingActionsResponses = {
 };
 
 export type GetPendingActionsResponse = GetPendingActionsResponses[keyof GetPendingActionsResponses];
+
+export type PostAttachmentAnswerData = {
+    body: AnswerIn;
+    path: {
+        /**
+         * Icu Activity Id
+         */
+        icu_activity_id: string;
+    };
+    query?: never;
+    url: '/attachments/{icu_activity_id}/answer';
+};
+
+export type PostAttachmentAnswerErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostAttachmentAnswerError = PostAttachmentAnswerErrors[keyof PostAttachmentAnswerErrors];
+
+export type PostAttachmentAnswerResponses = {
+    /**
+     * Successful Response
+     */
+    200: AttachmentOut;
+};
+
+export type PostAttachmentAnswerResponse = PostAttachmentAnswerResponses[keyof PostAttachmentAnswerResponses];
 
 export type PostFeelingData = {
     body: FeelingIn;

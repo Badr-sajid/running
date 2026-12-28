@@ -1,15 +1,16 @@
 """The Ressenti gate (FR12, AD-23): one tap per run, before any of its figures."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from uuid import UUID
 
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
+from running.application.ports.jobs import Jobs
 from running.application.ports.store import Store, Tx
-from running.domain.attachment import AttachmentStatus
+from running.domain.attachment import Attachment, AttachmentStatus
 from running.domain.feeling import Feeling, GivenFeeling
-from running.domain.plan import PlanStatus
+from running.domain.plan import PlanStatus, WorkoutStatus
 
 
 class FeelingError(Exception):
@@ -124,3 +125,89 @@ def latest_run(
     if run.icu_activity_id in hidden_runs(store, athlete_id).activity_ids:
         return LatestRun(run.started_at, None, None, True)
     return LatestRun(run.started_at, run.distance_m, run.moving_time_s, False)
+
+
+@dataclass(frozen=True)
+class PendingAttachment:
+    """« C'est ta séance de … ? » (story 4.3): asked before the Ressenti."""
+
+    icu_activity_id: str
+    started_at: datetime
+    workout_id: UUID
+    workout_name: str
+    workout_day: date
+    reason: str  # day_before, day_after or short
+
+
+def pending_attachments(store: Store, athlete_id: UUID) -> list[PendingAttachment]:
+    with store.transaction() as tx:
+        out = []
+        for a in tx.attachments(athlete_id):
+            if a.status is not AttachmentStatus.PROPOSED or a.workout_id is None:
+                continue
+            w = tx.workout(a.workout_id)
+            if w is None or a.reason is None:
+                continue
+            out.append(
+                PendingAttachment(
+                    a.icu_activity_id,
+                    a.started_at,
+                    w.id,
+                    str(w.snapshot.get("name", "")),
+                    w.day,
+                    a.reason.value,
+                )
+            )
+    return out
+
+
+def answer_attachment(
+    store: Store,
+    jobs: Jobs,
+    clock: Clock,
+    athlete_id: UUID,
+    icu_activity_id: str,
+    yes: bool,
+) -> Attachment:
+    """« Oui, c'est elle » makes the Séance réalisée, and takes tomorrow's off the
+    calendar; « Non, course libre » leaves the Séance as it was (FR11)."""
+    removed = False
+    with store.transaction() as tx:
+        tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
+        current = next(
+            (
+                a
+                for a in tx.attachments(athlete_id)
+                if a.icu_activity_id == icu_activity_id
+            ),
+            None,
+        )
+        if current is None:
+            raise FeelingError("RUN_NOT_FOUND", "Course introuvable.")
+        if (
+            current.status is not AttachmentStatus.PROPOSED
+            or current.workout_id is None
+        ):
+            return current  # already answered: a double tap changes nothing
+        if not yes:
+            answered = replace(current, status=AttachmentStatus.REJECTED)
+            tx.save_attachments(athlete_id, [answered], clock.now())
+            return answered
+        workout = tx.workout(current.workout_id)
+        if workout is None or workout.status not in (
+            WorkoutStatus.PLANNED,
+            WorkoutStatus.MISSED,
+        ):
+            raise FeelingError(
+                "WORKOUT_NOT_OPEN", "Cette Séance n'est plus à faire : course libre."
+            )
+        answered = replace(current, status=AttachmentStatus.CONFIRMED)
+        tx.save_attachments(athlete_id, [answered], clock.now())
+        tx.set_workout_status(workout.id, WorkoutStatus.DONE)
+        if workout.day > current.day:
+            # Tomorrow's Séance is done today: off the watch (AD-22).
+            tx.enqueue_publication(athlete_id, workout.id, "delete", clock.now())
+            removed = True
+    if removed:
+        jobs.request_publication(athlete_id)
+    return answered

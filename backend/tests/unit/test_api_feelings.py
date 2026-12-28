@@ -43,7 +43,8 @@ def test_a_waiting_run_shows_no_figure_anywhere() -> None:
                 "started_at": STARTED.isoformat(),
                 "workout_name": None,
             }
-        ]
+        ],
+        "attachments": [],
     }
 
     last = api.http.get("/sync-status").json()["last_run"]
@@ -70,7 +71,7 @@ def test_a_feeling_once_given_opens_the_figures_and_never_changes() -> None:
     assert other.status_code == 409
     assert other.json()["code"] == "FEELING_ALREADY_GIVEN"
 
-    assert api.http.get("/pending-actions").json() == {"feelings": []}
+    assert api.http.get("/pending-actions").json()["feelings"] == []
     last = api.http.get("/sync-status").json()["last_run"]
     assert (last["distance_m"], last["figures_hidden"]) == (10000, False)
     profile = api.http.get("/runner-profile").json()
@@ -92,6 +93,6 @@ def test_an_imported_run_asks_nothing_and_shows_its_figures() -> None:
     api.facts.latest = old
     attach_runs(api.store, api.facts, FixedClock(), ATHLETE_ID)
 
-    assert api.http.get("/pending-actions").json() == {"feelings": []}
+    assert api.http.get("/pending-actions").json()["feelings"] == []
     last = api.http.get("/sync-status").json()["last_run"]
     assert (last["distance_m"], last["figures_hidden"]) == (12000, False)
