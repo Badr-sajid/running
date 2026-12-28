@@ -151,3 +151,10 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 ## 6.2 — Modifier une Séance à la main
 - « Baisse jamais refusée » est lue sur la distance : si la distance ne monte pas, un plafond franchi devient un avertissement. Le garde-fou d'intensité (3.3) ne tourne pas sur une modification à la main.
 - Les modifications de Badr sont comptées dans `snapshot.athlete_edits` (SM-C1), à part des futurs Ajustements.
+
+## 6.3 / 6.4 — Imprévu « Dernière minute » et propositions
+- Table `proposal` (migration f2b4d6e90d12, à déployer) : au plus une ouverte par `kind` (index unique partiel). Effacée avec l'essai.
+- « Dernière minute » vise la prochaine Séance à venir (aujourd'hui ou plus tard), jamais l'Épreuve. « Déplacer » choisit le premier jour libre dans les 7 jours qui garde les plafonds, de préférence un jour habituel.
+- Confirmation : l'effet est recalculé ; si son empreinte diffère, 409 PROPOSAL_STALE et le front relit la proposition à jour (pas de `replacement` dans le problème : la liste des actions en attente la recalcule).
+- Les réductions de plafond dans la proposition (FR19) viennent avec la story 6.6.
+- « Empêchement » est sur la Séance du jour et sur « Plan actuel » ; les autres Séances gardent l'annulation simple.

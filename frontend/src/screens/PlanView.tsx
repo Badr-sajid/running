@@ -12,6 +12,7 @@ import {
 } from '../data/plans'
 import { useResource } from '../data/useResource'
 import { dayMonth, km, minutes, pace, raceTime, weekdayDayMonth } from '../format'
+import Impediment from '../plan/Impediment'
 import { KIND_NAMES, METHOD_NAMES, STATUS_NAMES, USAGE_RULE } from '../plan/names'
 import { useNavigation } from '../shell/navigation'
 import BackLink from '../ui/BackLink'
@@ -219,6 +220,7 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
           </div>
         ) : (
           <>
+            <Impediment onChanged={plan.reload} />
             <p className="meta">{USAGE_RULE}</p>
             <SecondaryButton onPress={() => setConfirm('stop')}>Arrêter le plan</SecondaryButton>
           </>

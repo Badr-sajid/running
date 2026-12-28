@@ -8,8 +8,9 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from running.api.problems import problems
+from running.api.proposals import PendingProposalOut, proposal_out
 from running.api.services import S
-from running.application import feedback, feelings, notes
+from running.application import feedback, feelings, notes, proposals
 from running.application.compliance import evaluate_compliances
 from running.application.run_detail import run_detail
 from running.application.run_list import last_feedback, recent_runs
@@ -41,6 +42,9 @@ class PendingActionsOut(BaseModel):
 
     feelings: list[PendingFeelingOut]
     attachments: list[PendingAttachmentOut]
+    # Then the proposals, one sheet at a time in this order, only once nothing
+    # above waits (AD-18); « Décider plus tard » keeps one here, auto_open false.
+    proposals: list[PendingProposalOut]
 
 
 class AnswerIn(BaseModel):
@@ -67,7 +71,14 @@ class FeelingOut(BaseModel):
 @router.get("/pending-actions")
 def get_pending_actions(s: S) -> PendingActionsOut:
     pending = feelings.pending_feelings(s.store, s.current_athlete())
+    attachments = feelings.pending_attachments(s.store, s.current_athlete())
+    shown = (
+        []
+        if pending or attachments
+        else proposals.pending(s.store, s.decision_facts, s.clock, s.current_athlete())
+    )
     return PendingActionsOut(
+        proposals=[proposal_out(p) for p in shown],
         feelings=[
             PendingFeelingOut(
                 icu_activity_id=p.icu_activity_id,
@@ -85,7 +96,7 @@ def get_pending_actions(s: S) -> PendingActionsOut:
                 workout_day=a.workout_day,
                 reason=a.reason,  # type: ignore[arg-type]
             )
-            for a in feelings.pending_attachments(s.store, s.current_athlete())
+            for a in attachments
         ],
     )
 

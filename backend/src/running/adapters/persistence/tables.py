@@ -333,6 +333,22 @@ chore_run = Table(
     Column("cause", Text),
 )
 
+proposal = Table(
+    "proposal",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), nullable=False),
+    Column("plan_id", Uuid, ForeignKey("plan.id")),
+    Column("kind", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("payload", JSONB, nullable=False),
+    Column("proposed_on", Date, nullable=False),
+    Column("created_at", TS, nullable=False),
+    Column("base_plan_version", Integer),
+    Column("dismissed_at", TS),
+    Column("decided_at", TS),
+)
+
 plan_review = Table(
     "plan_review",
     metadata,

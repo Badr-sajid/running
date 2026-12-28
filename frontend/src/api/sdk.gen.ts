@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAiCostData, GetAiCostResponses, GetEditOptionsData, GetEditOptionsErrors, GetEditOptionsResponses, GetFeedbackData, GetFeedbackErrors, GetFeedbackResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetMoveOptionsData, GetMoveOptionsErrors, GetMoveOptionsResponses, GetNoteData, GetNoteErrors, GetNoteResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPendingActionsData, GetPendingActionsResponses, GetPlanData, GetPlanErrors, GetPlanHistoryData, GetPlanHistoryResponses, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetReviewData, GetReviewErrors, GetReviewResponses, GetRunData, GetRunErrors, GetRunnerProfileData, GetRunnerProfileResponses, GetRunResponses, GetRunsData, GetRunsResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostAttachmentAnswerData, PostAttachmentAnswerErrors, PostAttachmentAnswerResponses, PostCancellationData, PostCancellationErrors, PostCancellationResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostEditData, PostEditErrors, PostEditPreviewData, PostEditPreviewErrors, PostEditPreviewResponses, PostEditResponses, PostFeedbackRelaunchData, PostFeedbackRelaunchErrors, PostFeedbackRelaunchResponses, PostFeedbackStopData, PostFeedbackStopErrors, PostFeedbackStopResponses, PostFeelingData, PostFeelingErrors, PostFeelingResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostMoveData, PostMoveErrors, PostMoveResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutNoteData, PutNoteErrors, PutNoteResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
+import type { GetAiCostData, GetAiCostResponses, GetEditOptionsData, GetEditOptionsErrors, GetEditOptionsResponses, GetFeedbackData, GetFeedbackErrors, GetFeedbackResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetLastMinuteData, GetLastMinuteResponses, GetMeData, GetMeResponses, GetMoveOptionsData, GetMoveOptionsErrors, GetMoveOptionsResponses, GetNoteData, GetNoteErrors, GetNoteResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPendingActionsData, GetPendingActionsResponses, GetPlanData, GetPlanErrors, GetPlanHistoryData, GetPlanHistoryResponses, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetReviewData, GetReviewErrors, GetReviewResponses, GetRunData, GetRunErrors, GetRunnerProfileData, GetRunnerProfileResponses, GetRunResponses, GetRunsData, GetRunsResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostAttachmentAnswerData, PostAttachmentAnswerErrors, PostAttachmentAnswerResponses, PostCancellationData, PostCancellationErrors, PostCancellationResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostConfirmationData, PostConfirmationErrors, PostConfirmationResponses, PostEditData, PostEditErrors, PostEditPreviewData, PostEditPreviewErrors, PostEditPreviewResponses, PostEditResponses, PostFeedbackRelaunchData, PostFeedbackRelaunchErrors, PostFeedbackRelaunchResponses, PostFeedbackStopData, PostFeedbackStopErrors, PostFeedbackStopResponses, PostFeelingData, PostFeelingErrors, PostFeelingResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostLastMinuteData, PostLastMinuteErrors, PostLastMinuteResponses, PostLaterData, PostLaterErrors, PostLaterResponses, PostMoveData, PostMoveErrors, PostMoveResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostProposalRefusalData, PostProposalRefusalErrors, PostProposalRefusalResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutNoteData, PutNoteErrors, PutNoteResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -408,3 +408,50 @@ export const putNote = <ThrowOnError extends boolean = false>(options: Options<P
         ...options.headers
     }
 });
+
+/**
+ * Get Last Minute
+ *
+ * « Empêchement › Dernière minute »: the Séance the question names (FR17).
+ */
+export const getLastMinute = <ThrowOnError extends boolean = false>(options?: Options<GetLastMinuteData, ThrowOnError>): RequestResult<GetLastMinuteResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetLastMinuteResponses, unknown, ThrowOnError>({ url: '/last-minute', ...options });
+
+/**
+ * Post Last Minute
+ *
+ * « Annuler » or « Déplacer »: a proposal with its why, nothing changed yet.
+ */
+export const postLastMinute = <ThrowOnError extends boolean = false>(options: Options<PostLastMinuteData, ThrowOnError>): RequestResult<PostLastMinuteResponses, PostLastMinuteErrors, ThrowOnError> => (options.client ?? client).post<PostLastMinuteResponses, PostLastMinuteErrors, ThrowOnError>({
+    url: '/last-minute',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Confirmation
+ *
+ * 409 PROPOSAL_STALE: the effect changed, read it again; PROPOSAL_EXPIRED.
+ */
+export const postConfirmation = <ThrowOnError extends boolean = false>(options: Options<PostConfirmationData, ThrowOnError>): RequestResult<PostConfirmationResponses, PostConfirmationErrors, ThrowOnError> => (options.client ?? client).post<PostConfirmationResponses, PostConfirmationErrors, ThrowOnError>({
+    url: '/proposals/{proposal_id}/confirmation',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Proposal Refusal
+ */
+export const postProposalRefusal = <ThrowOnError extends boolean = false>(options: Options<PostProposalRefusalData, ThrowOnError>): RequestResult<PostProposalRefusalResponses, PostProposalRefusalErrors, ThrowOnError> => (options.client ?? client).post<PostProposalRefusalResponses, PostProposalRefusalErrors, ThrowOnError>({ url: '/proposals/{proposal_id}/refusal', ...options });
+
+/**
+ * Post Later
+ *
+ * « Décider plus tard »: kept open, no longer opened by itself (FR20).
+ */
+export const postLater = <ThrowOnError extends boolean = false>(options: Options<PostLaterData, ThrowOnError>): RequestResult<PostLaterResponses, PostLaterErrors, ThrowOnError> => (options.client ?? client).post<PostLaterResponses, PostLaterErrors, ThrowOnError>({ url: '/proposals/{proposal_id}/later', ...options });

@@ -19,7 +19,7 @@ afterEach(() => vi.useRealTimers())
 
 test('the question names the day of the Séance, then the Ressenti follows', async () => {
   serve('done')
-  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [question('day_before')] }))
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [question('day_before')], proposals: [] }))
   render(<App />)
 
   const sheet = await screen.findByRole('dialog', { name: 'C’est ta séance de mardi ?' })
@@ -33,6 +33,7 @@ test('the question names the day of the Séance, then the Ressenti follows', asy
     answered({
       feelings: [{ icu_activity_id: 'i60', started_at: '2026-12-30T18:00:00', workout_name: 'Footing 8 km' }],
       attachments: [],
+      proposals: [],
     }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Oui, c’est elle' }))
@@ -45,7 +46,7 @@ test('the question names the day of the Séance, then the Ressenti follows', asy
 
 test('a much shorter run is asked about with its reason', async () => {
   serve('done')
-  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [question('short')] }))
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [question('short')], proposals: [] }))
   render(<App />)
   const sheet = await screen.findByRole('dialog', { name: 'C’est ta séance du jour ?' })
   expect(sheet.textContent).toContain('bien plus courte que prévu')

@@ -774,3 +774,12 @@ fieldset.field {
   align-items: flex-end;
   gap: var(--space-3);
 }
+
+/* A proposal (story 6.3, UX-DR26): each Séance before and after. */
+.proposal-change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}

@@ -1,0 +1,141 @@
+"""Proposals and Imprévus (epic 6, AD-4, AD-18): shown, put off, refused, confirmed."""
+
+from datetime import date
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Response, status
+from pydantic import BaseModel
+
+from running.api.plans import WorkoutSummary, _summary
+from running.api.problems import problems
+from running.api.services import S
+from running.application import disruption, proposals
+from running.domain.proposal import ProposalKind
+
+
+class ChangeOut(BaseModel):
+    """One Séance, before and after: after_day is None when it is cancelled."""
+
+    workout_id: UUID
+    name: str
+    day: date
+    distance_m: int
+    after_name: str | None
+    after_day: date | None
+    after_distance_m: int | None
+
+
+class PendingProposalOut(BaseModel):
+    id: UUID
+    kind: ProposalKind
+    subject: str
+    why: str
+    changes: list[ChangeOut]
+    expires_on: date | None  # the end of its day, for the ones the athlete asked
+    ends_on: date | None  # a protocol's end (story 6.5)
+    digest: str  # sent back with « Confirmer »: the effect that was shown
+    auto_open: bool  # false once « Décider plus tard »
+
+
+class LastMinuteOut(BaseModel):
+    workout: WorkoutSummary | None
+    none_reason: str | None
+
+
+class LastMinuteIn(BaseModel):
+    choice: Literal["cancel", "move"]
+
+
+class ConfirmationIn(BaseModel):
+    digest: str
+
+
+def proposal_out(shown: proposals.Shown) -> PendingProposalOut:
+    p, e = shown.proposal, shown.effect
+    return PendingProposalOut(
+        id=p.id,
+        kind=p.kind,
+        subject=e.subject,
+        why=e.why,
+        changes=[
+            ChangeOut(
+                workout_id=c.workout_id,
+                name=c.name,
+                day=c.day,
+                distance_m=c.distance_m,
+                after_name=c.after_name,
+                after_day=c.after_day,
+                after_distance_m=c.after_distance_m,
+            )
+            for c in e.changes
+        ],
+        expires_on=p.expires_on,
+        ends_on=e.ends_on,
+        digest=e.digest,
+        auto_open=shown.auto_open,
+    )
+
+
+router = APIRouter()
+
+
+@router.get("/last-minute")
+def get_last_minute(s: S) -> LastMinuteOut:
+    """« Empêchement › Dernière minute »: the Séance the question names (FR17)."""
+    target = disruption.last_minute_target(s.store, s.clock, s.current_athlete())
+    return LastMinuteOut(
+        workout=_summary(target.workout) if target.workout else None,
+        none_reason=target.none_reason,
+    )
+
+
+@router.post(
+    "/last-minute", status_code=status.HTTP_201_CREATED, responses=problems(409)
+)
+def post_last_minute(body: LastMinuteIn, s: S) -> PendingProposalOut:
+    """« Annuler » or « Déplacer »: a proposal with its why, nothing changed yet."""
+    proposal, effect = disruption.propose_last_minute(
+        s.store, s.decision_facts, s.clock, s.current_athlete(), body.choice
+    )
+    return proposal_out(proposals.Shown(proposal, effect))
+
+
+@router.post(
+    "/proposals/{proposal_id}/confirmation",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problems(404, 409),
+)
+def post_confirmation(proposal_id: UUID, body: ConfirmationIn, s: S) -> Response:
+    """409 PROPOSAL_STALE: the effect changed, read it again; PROPOSAL_EXPIRED."""
+    proposals.confirm(
+        s.store,
+        s.decision_facts,
+        s.jobs(),
+        s.clock,
+        s.current_athlete(),
+        proposal_id,
+        body.digest,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/proposals/{proposal_id}/refusal",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problems(404, 409),
+)
+def post_proposal_refusal(proposal_id: UUID, s: S) -> Response:
+    proposals.refuse(s.store, s.clock, s.current_athlete(), proposal_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/proposals/{proposal_id}/later",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problems(404, 409),
+)
+def post_later(proposal_id: UUID, s: S) -> Response:
+    """« Décider plus tard »: kept open, no longer opened by itself (FR20)."""
+    proposals.later(s.store, s.clock, s.current_athlete(), proposal_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

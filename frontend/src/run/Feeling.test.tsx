@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers())
 
 async function sheetFor(...runs: ReturnType<typeof run>[]) {
   serve('done')
-  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: runs, attachments: [] }))
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: runs, attachments: [], proposals: [] }))
   render(<App />)
   return screen.findByRole('dialog', { name: 'Comment tu l’as sentie ?' })
 }
@@ -35,7 +35,7 @@ test('the sheet asks before any figure, and ignores the first half second', asyn
 
   act(() => vi.advanceTimersByTime(GUARD_MS))
   vi.mocked(postFeeling).mockResolvedValue(answered({ icu_activity_id: 'i50', value: 'easy', recorded_at: '' }))
-  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [] }))
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [] }))
   fireEvent.click(option('facile'))
 
   expect(postFeeling).toHaveBeenCalledWith(expect.objectContaining({ body: { icu_activity_id: 'i50', value: 'easy' } }))
@@ -66,7 +66,7 @@ test('one sheet per run, the oldest first', async () => {
   expect(sheet.textContent).toContain('Sortie longue 14 km')
   act(() => vi.advanceTimersByTime(GUARD_MS))
   vi.mocked(postFeeling).mockResolvedValue(answered({ icu_activity_id: 'old', value: 'normal', recorded_at: '' }))
-  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [run('new', '2026-12-29T18:30:00')], attachments: [] }))
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [run('new', '2026-12-29T18:30:00')], attachments: [], proposals: [] }))
 
   fireEvent.click(option('normal'))
 

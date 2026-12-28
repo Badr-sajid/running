@@ -13,6 +13,7 @@ from running.api.problems import (
     problem,
     problems,
 )
+from running.api.proposals import router as proposals_router
 from running.api.runs import router as runs_router
 from running.api.services import S, Services
 from running.application import (
@@ -416,4 +417,5 @@ def create_app(services: Services) -> FastAPI:
 
     app.include_router(plans_router)
     app.include_router(runs_router)
+    app.include_router(proposals_router)
     return app

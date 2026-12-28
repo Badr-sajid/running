@@ -58,6 +58,7 @@ from running.domain.plan_generation import (
     PreviousPlan,
     as_planned,
 )
+from running.domain.proposal import ProposalStatus
 from running.domain.runner_profile import DAYS, RunnerProfile
 from running.domain.runner_profile import check as check_profile
 from running.domain.session import (
@@ -909,7 +910,11 @@ def abandon(store: Store, clock: Clock, athlete_id: UUID, plan_id: UUID) -> None
 def _cancel_from(
     tx: Tx, athlete_id: UUID, plan: PlanRecord, first_day: date, at: datetime
 ) -> None:
-    """Séances from `first_day` on are cancelled and removed from intervals.icu."""
+    """Séances from `first_day` on are cancelled and removed from intervals.icu.
+    The proposals on this Plan are moot (AD-21)."""
+    for p in tx.proposals(athlete_id):
+        if p.plan_id == plan.id:
+            tx.save_proposal(athlete_id, replace(p, status=ProposalStatus.OBSOLETE))
     cancelled = [
         replace(
             w,

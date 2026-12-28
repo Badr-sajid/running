@@ -70,6 +70,7 @@ class Memory:
     notes: dict[tuple[UUID, str], str] = field(default_factory=dict)
     chores: list = field(default_factory=list)
     reviews: dict = field(default_factory=dict)
+    proposals: dict = field(default_factory=dict)  # id -> (athlete, Proposal)
 
 
 class FakeTx:
@@ -213,6 +214,27 @@ class FakeTx:
             key=lambda a: a.started_at,
         )
 
+    def proposals(self, athlete_id, *, open_only=True):
+        mine = [
+            p
+            for who, p in self.m.proposals.values()
+            if who == athlete_id and (not open_only or p.status.value == "open")
+        ]
+        return sorted(mine, key=lambda p: p.created_at)
+
+    def proposal(self, proposal_id):
+        found = self.m.proposals.get(proposal_id)
+        return found[1] if found else None
+
+    def save_proposal(self, athlete_id, proposal):
+        self.m.proposals[proposal.id] = (athlete_id, proposal)
+        open_kinds = [
+            p.kind
+            for who, p in self.m.proposals.values()
+            if who == athlete_id and p.status.value == "open"
+        ]
+        assert len(open_kinds) == len(set(open_kinds)), "one open proposal per kind"
+
     def review(self, plan_id):
         return self.m.reviews.get(plan_id)
 
@@ -276,6 +298,9 @@ class FakeTx:
     def erase_trial_state(self, athlete_id):
         plans = {i for i, (who, _) in self.m.plans.items() if who == athlete_id}
         self.m.reviews = {k: v for k, v in self.m.reviews.items() if k not in plans}
+        self.m.proposals = {
+            k: v for k, v in self.m.proposals.items() if v[0] != athlete_id
+        }
         self.m.attachments = {
             k: v for k, v in self.m.attachments.items() if k[0] != athlete_id
         }

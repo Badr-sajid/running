@@ -45,6 +45,7 @@ def test_a_waiting_run_shows_no_figure_anywhere() -> None:
             }
         ],
         "attachments": [],
+        "proposals": [],
     }
 
     last = api.http.get("/sync-status").json()["last_run"]

@@ -149,6 +149,42 @@ export type CancelledOut = {
 };
 
 /**
+ * ChangeOut
+ *
+ * One Séance, before and after: after_day is None when it is cancelled.
+ */
+export type ChangeOut = {
+    /**
+     * Workout Id
+     */
+    workout_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * After Name
+     */
+    after_name: string | null;
+    /**
+     * After Day
+     */
+    after_day: string | null;
+    /**
+     * After Distance M
+     */
+    after_distance_m: number | null;
+};
+
+/**
  * ChartOut
  *
  * The graph by type (story 4.17); `message` replaces a misleading curve.
@@ -227,6 +263,16 @@ export type ChronoOut = {
      * Limits
      */
     limits: string;
+};
+
+/**
+ * ConfirmationIn
+ */
+export type ConfirmationIn = {
+    /**
+     * Digest
+     */
+    digest: string;
 };
 
 /**
@@ -788,6 +834,27 @@ export type KindOptionOut = {
 };
 
 /**
+ * LastMinuteIn
+ */
+export type LastMinuteIn = {
+    /**
+     * Choice
+     */
+    choice: 'cancel' | 'move';
+};
+
+/**
+ * LastMinuteOut
+ */
+export type LastMinuteOut = {
+    workout: WorkoutSummary | null;
+    /**
+     * None Reason
+     */
+    none_reason: string | null;
+};
+
+/**
  * LastRun
  */
 export type LastRun = {
@@ -935,6 +1002,10 @@ export type PendingActionsOut = {
      * Attachments
      */
     attachments: Array<PendingAttachmentOut>;
+    /**
+     * Proposals
+     */
+    proposals: Array<PendingProposalOut>;
 };
 
 /**
@@ -983,6 +1054,45 @@ export type PendingFeelingOut = {
      * Workout Name
      */
     workout_name: string | null;
+};
+
+/**
+ * PendingProposalOut
+ */
+export type PendingProposalOut = {
+    /**
+     * Id
+     */
+    id: string;
+    kind: ProposalKind;
+    /**
+     * Subject
+     */
+    subject: string;
+    /**
+     * Why
+     */
+    why: string;
+    /**
+     * Changes
+     */
+    changes: Array<ChangeOut>;
+    /**
+     * Expires On
+     */
+    expires_on: string | null;
+    /**
+     * Ends On
+     */
+    ends_on: string | null;
+    /**
+     * Digest
+     */
+    digest: string;
+    /**
+     * Auto Open
+     */
+    auto_open: boolean;
 };
 
 /**
@@ -1249,6 +1359,11 @@ export type ProfileValidation = {
      */
     threshold_s_per_km: number | null;
 };
+
+/**
+ * ProposalKind
+ */
+export type ProposalKind = 'disruption' | 'cap_breach' | 'overload' | 'ai_edit' | 'pace_threshold' | 'plan_revision';
 
 /**
  * ProposalOut
@@ -3322,3 +3437,162 @@ export type PutNoteResponses = {
 };
 
 export type PutNoteResponse = PutNoteResponses[keyof PutNoteResponses];
+
+export type GetLastMinuteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/last-minute';
+};
+
+export type GetLastMinuteResponses = {
+    /**
+     * Successful Response
+     */
+    200: LastMinuteOut;
+};
+
+export type GetLastMinuteResponse = GetLastMinuteResponses[keyof GetLastMinuteResponses];
+
+export type PostLastMinuteData = {
+    body: LastMinuteIn;
+    path?: never;
+    query?: never;
+    url: '/last-minute';
+};
+
+export type PostLastMinuteErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostLastMinuteError = PostLastMinuteErrors[keyof PostLastMinuteErrors];
+
+export type PostLastMinuteResponses = {
+    /**
+     * Successful Response
+     */
+    201: PendingProposalOut;
+};
+
+export type PostLastMinuteResponse = PostLastMinuteResponses[keyof PostLastMinuteResponses];
+
+export type PostConfirmationData = {
+    body: ConfirmationIn;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: string;
+    };
+    query?: never;
+    url: '/proposals/{proposal_id}/confirmation';
+};
+
+export type PostConfirmationErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostConfirmationError = PostConfirmationErrors[keyof PostConfirmationErrors];
+
+export type PostConfirmationResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PostConfirmationResponse = PostConfirmationResponses[keyof PostConfirmationResponses];
+
+export type PostProposalRefusalData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: string;
+    };
+    query?: never;
+    url: '/proposals/{proposal_id}/refusal';
+};
+
+export type PostProposalRefusalErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostProposalRefusalError = PostProposalRefusalErrors[keyof PostProposalRefusalErrors];
+
+export type PostProposalRefusalResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PostProposalRefusalResponse = PostProposalRefusalResponses[keyof PostProposalRefusalResponses];
+
+export type PostLaterData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: string;
+    };
+    query?: never;
+    url: '/proposals/{proposal_id}/later';
+};
+
+export type PostLaterErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostLaterError = PostLaterErrors[keyof PostLaterErrors];
+
+export type PostLaterResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PostLaterResponse = PostLaterResponses[keyof PostLaterResponses];

@@ -4,9 +4,11 @@ import { readPendingActions } from '../data/feelings'
 import { useResource } from '../data/useResource'
 import AttachmentSheet from './AttachmentSheet'
 import FeelingSheet from './FeelingSheet'
+import ProposalSheet from '../plan/ProposalSheet'
 
 // The automatic sheets (UX-DR9), one at a time: the Ressentis of the settled runs,
-// oldest first, then each attachment to confirm, followed by the Ressenti of its run.
+// oldest first, then each attachment to confirm, followed by the Ressenti of its run,
+// then one proposal in the server's order (story 6.4), never during a typing.
 // The list is read again when the app reopens, after a sync and when the network
 // comes back.
 export default function FeelingQueue() {
@@ -35,5 +37,16 @@ export default function FeelingQueue() {
       <AttachmentSheet key={key} question={question} onAnswered={() => finish(key)} onLater={() => postpone(key)} />
     )
   }
+  const proposal = pending.data?.proposals.find((p) => p.auto_open && open(`p:${p.id}`))
+  if (proposal && !typing()) {
+    const key = `p:${proposal.id}`
+    return <ProposalSheet key={key} proposal={proposal} onDone={() => finish(key)} onLater={() => finish(key)} />
+  }
   return null
+}
+
+// UX-DR8: a sheet never opens over a field being typed in.
+function typing() {
+  const active = document.activeElement
+  return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement
 }

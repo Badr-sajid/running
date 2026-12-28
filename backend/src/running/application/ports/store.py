@@ -24,6 +24,7 @@ from running.domain.plan import (
     StoredWorkout,
     WorkoutStatus,
 )
+from running.domain.proposal import Proposal
 from running.domain.runner_profile import RunnerProfile
 
 
@@ -189,6 +190,17 @@ class Tx(Protocol):
     def save_review(
         self, athlete_id: UUID, plan_id: UUID, body: dict, at: datetime
     ) -> None: ...
+
+    # Proposals (AD-4): at most one open of each kind
+    def proposals(
+        self, athlete_id: UUID, *, open_only: bool = True
+    ) -> list[Proposal]: ...
+
+    def proposal(self, proposal_id: UUID) -> Proposal | None: ...
+
+    def save_proposal(self, athlete_id: UUID, proposal: Proposal) -> None:
+        """Upsert by id."""
+        ...
 
     # Backup and lake maintenance (story 4.14): kept when the trial is erased
     def record_chore(self, run: ChoreRun) -> None: ...

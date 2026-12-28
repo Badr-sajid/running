@@ -2309,6 +2309,278 @@
           }
         }
       }
+    },
+    "/last-minute": {
+      "get": {
+        "summary": "Get Last Minute",
+        "description": "« Empêchement › Dernière minute »: the Séance the question names (FR17).",
+        "operationId": "get_last_minute",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastMinuteOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Post Last Minute",
+        "description": "« Annuler » or « Déplacer »: a proposal with its why, nothing changed yet.",
+        "operationId": "post_last_minute",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LastMinuteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingProposalOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proposals/{proposal_id}/confirmation": {
+      "post": {
+        "summary": "Post Confirmation",
+        "description": "409 PROPOSAL_STALE: the effect changed, read it again; PROPOSAL_EXPIRED.",
+        "operationId": "post_confirmation",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proposals/{proposal_id}/refusal": {
+      "post": {
+        "summary": "Post Proposal Refusal",
+        "operationId": "post_proposal_refusal",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proposals/{proposal_id}/later": {
+      "post": {
+        "summary": "Post Later",
+        "description": "« Décider plus tard »: kept open, no longer opened by itself (FR20).",
+        "operationId": "post_later",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2562,6 +2834,74 @@
         ],
         "title": "CancelledOut"
       },
+      "ChangeOut": {
+        "properties": {
+          "workout_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workout Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "after_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Name"
+          },
+          "after_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Day"
+          },
+          "after_distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Distance M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout_id",
+          "name",
+          "day",
+          "distance_m",
+          "after_name",
+          "after_day",
+          "after_distance_m"
+        ],
+        "title": "ChangeOut",
+        "description": "One Séance, before and after: after_day is None when it is cancelled."
+      },
       "ChartOut": {
         "properties": {
           "kind": {
@@ -2732,6 +3072,19 @@
           "limits"
         ],
         "title": "ChronoOut"
+      },
+      "ConfirmationIn": {
+        "properties": {
+          "digest": {
+            "type": "string",
+            "title": "Digest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "digest"
+        ],
+        "title": "ConfirmationIn"
       },
       "Correction": {
         "properties": {
@@ -3736,6 +4089,54 @@
         ],
         "title": "KindOptionOut"
       },
+      "LastMinuteIn": {
+        "properties": {
+          "choice": {
+            "type": "string",
+            "enum": [
+              "cancel",
+              "move"
+            ],
+            "title": "Choice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "choice"
+        ],
+        "title": "LastMinuteIn"
+      },
+      "LastMinuteOut": {
+        "properties": {
+          "workout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkoutSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "none_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "None Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout",
+          "none_reason"
+        ],
+        "title": "LastMinuteOut"
+      },
       "LastRun": {
         "properties": {
           "started_at": {
@@ -3973,12 +4374,20 @@
             },
             "type": "array",
             "title": "Attachments"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/PendingProposalOut"
+            },
+            "type": "array",
+            "title": "Proposals"
           }
         },
         "type": "object",
         "required": [
           "feelings",
-          "attachments"
+          "attachments",
+          "proposals"
         ],
         "title": "PendingActionsOut",
         "description": "The automatic sheets, in their order (UX-DR9): the Ressentis of the settled\nruns, oldest first, then the attachments to confirm, each followed by the\nRessenti of its run."
@@ -4059,6 +4468,78 @@
           "workout_name"
         ],
         "title": "PendingFeelingOut"
+      },
+      "PendingProposalOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProposalKind"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest"
+          },
+          "auto_open": {
+            "type": "boolean",
+            "title": "Auto Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "why",
+          "changes",
+          "expires_on",
+          "ends_on",
+          "digest",
+          "auto_open"
+        ],
+        "title": "PendingProposalOut"
       },
       "PlanOut": {
         "properties": {
@@ -4671,6 +5152,18 @@
           "threshold_s_per_km"
         ],
         "title": "ProfileValidation"
+      },
+      "ProposalKind": {
+        "type": "string",
+        "enum": [
+          "disruption",
+          "cap_breach",
+          "overload",
+          "ai_edit",
+          "pace_threshold",
+          "plan_revision"
+        ],
+        "title": "ProposalKind"
       },
       "ProposalOut": {
         "properties": {

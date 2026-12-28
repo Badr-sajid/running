@@ -6,6 +6,7 @@ import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
 import { approxPace, fullDay, km, minutes, pace } from '../format'
 import EditSheet from '../plan/EditSheet'
+import Impediment from '../plan/Impediment'
 import MoveSheet from '../plan/MoveSheet'
 import { BLOCK_NAMES, KIND_NAMES, STATUS_NAMES } from '../plan/names'
 import RunResult from '../run/RunResult'
@@ -175,7 +176,10 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
         </div>
       )}
       {w.can_edit && editing === null && <SecondaryButton onPress={() => setEditing('menu')}>Modifier</SecondaryButton>}
+      {/* Today's Séance: « Dernière minute » replaces the simple cancel (story 6.3). */}
+      {w.can_cancel && w.is_today && <Impediment onChanged={workout.reload} />}
       {w.can_cancel &&
+        !w.is_today &&
         (confirming ? (
           <div className="action-bar">
             <p className="body">

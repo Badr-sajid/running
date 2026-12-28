@@ -85,7 +85,7 @@ export function serve(onboarding: 'welcome' | 'import' | 'done', first_name: str
   vi.mocked(api.getJob).mockResolvedValue(answered({ job_id: 7, kind: 'sync', status: 'succeeded', steps_done: 2, steps_total: 2, step: null, error_code: null }))
   vi.mocked(api.getPlanState).mockResolvedValue(answered(planState()))
   vi.mocked(api.getPublication).mockResolvedValue(answered(publication()))
-  vi.mocked(api.getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [] }))
+  vi.mocked(api.getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [] }))
   vi.mocked(api.getRuns).mockResolvedValue(answered({ last_feedback: null, runs: [] }))
   vi.mocked(api.getNote).mockResolvedValue(answered({ text: '' }))
   vi.mocked(api.getAiCost).mockResolvedValue(answered({ month_eur: 0.43, budget_eur: 10, alert: false, calls: 2 }))

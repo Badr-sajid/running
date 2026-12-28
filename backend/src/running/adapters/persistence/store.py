@@ -41,6 +41,7 @@ from running.domain.plan import (
     WorkoutStatus,
 )
 from running.domain.plan_generation import Goal
+from running.domain.proposal import Proposal, ProposalKind, ProposalStatus
 from running.domain.runner_profile import RunnerProfile, Unavailability
 from running.domain.session import (
     PlannedBlock,
@@ -608,6 +609,37 @@ class SqlTx:
             .on_conflict_do_nothing(index_elements=[t.plan_review.c.plan_id])
         )
 
+    def proposals(self, athlete_id: UUID, *, open_only: bool = True) -> list[Proposal]:
+        p = t.proposal
+        query = select(p).where(p.c.athlete_id == athlete_id)
+        if open_only:
+            query = query.where(p.c.status == ProposalStatus.OPEN.value)
+        rows = self._c.execute(query.order_by(p.c.created_at)).mappings()
+        return [_proposal(r) for r in rows]
+
+    def proposal(self, proposal_id: UUID) -> Proposal | None:
+        p = t.proposal
+        row = self._c.execute(select(p).where(p.c.id == proposal_id)).mappings().first()
+        return _proposal(row) if row else None
+
+    def save_proposal(self, athlete_id: UUID, proposal: Proposal) -> None:
+        values = {
+            "kind": proposal.kind.value,
+            "status": proposal.status.value,
+            "plan_id": proposal.plan_id,
+            "payload": proposal.payload,
+            "proposed_on": proposal.proposed_on,
+            "created_at": proposal.created_at,
+            "base_plan_version": proposal.base_plan_version,
+            "dismissed_at": proposal.dismissed_at,
+            "decided_at": proposal.decided_at,
+        }
+        self._c.execute(
+            upsert(t.proposal)
+            .values(id=proposal.id, athlete_id=athlete_id, **values)
+            .on_conflict_do_update(index_elements=[t.proposal.c.id], set_=values)
+        )
+
     def record_chore(self, run: ChoreRun) -> None:
         self._c.execute(
             insert(t.chore_run).values(
@@ -791,6 +823,7 @@ class SqlTx:
         workouts = select(t.workout.c.id).where(t.workout.c.plan_id.in_(plans))
         for statement in (
             delete(t.plan_review).where(t.plan_review.c.athlete_id == athlete_id),
+            delete(t.proposal).where(t.proposal.c.athlete_id == athlete_id),
             delete(t.run_note).where(t.run_note.c.athlete_id == athlete_id),
             delete(t.feedback).where(t.feedback.c.athlete_id == athlete_id),
             delete(t.compliance).where(t.compliance.c.athlete_id == athlete_id),
@@ -984,4 +1017,19 @@ def _workout(row, blocks: tuple[PlannedBlock, ...]) -> StoredWorkout:
         status=WorkoutStatus(row.status),
         blocks=blocks,
         snapshot=row.snapshot,
+    )
+
+
+def _proposal(row) -> Proposal:
+    return Proposal(
+        id=row["id"],
+        kind=ProposalKind(row["kind"]),
+        status=ProposalStatus(row["status"]),
+        plan_id=row["plan_id"],
+        payload=row["payload"],
+        proposed_on=row["proposed_on"],
+        created_at=row["created_at"],
+        base_plan_version=row["base_plan_version"],
+        dismissed_at=row["dismissed_at"],
+        decided_at=row["decided_at"],
     )

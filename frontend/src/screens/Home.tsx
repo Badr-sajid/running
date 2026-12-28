@@ -1,5 +1,8 @@
 import type { Me } from '../me'
-import { readRuns } from '../data/feelings'
+import { readPendingActions, readRuns } from '../data/feelings'
+import { useState } from 'react'
+import ProposalSheet from '../plan/ProposalSheet'
+import type { ProposalOut } from '../data/proposals'
 import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
 import { weekdayDayMonth } from '../format'
@@ -15,6 +18,9 @@ export default function Home({ me }: { me: Me }) {
   const { refresh } = useSync()
   const state = usePlanState()
   const runs = useResource('runs', readRuns)
+  const pending = useResource('pending-actions', readPendingActions)
+  const [opened, setOpened] = useState<ProposalOut | null>(null)
+  const waiting = pending.data?.proposals.find((p) => !p.auto_open)
   const { push } = useNavigation()
   usePullToRefresh(() => {
     refresh()
@@ -27,6 +33,30 @@ export default function Home({ me }: { me: Me }) {
       <SyncIndicator />
       <ScreenTitle className="greeting">{`Salut ${me.first_name}`}</ScreenTitle>
       {state.data && <PlanCard state={state.data} onChange={state.reload} />}
+      {waiting && (
+        <section className="section" aria-labelledby="waiting-proposal">
+          <h2 id="waiting-proposal" className="section-label">
+            Proposition en attente
+          </h2>
+          <button type="button" className="list-row" onClick={() => setOpened(waiting)}>
+            <span className="list-row__label">{waiting.subject}</span>
+            <span className="list-row__chevron" aria-hidden="true">
+              ›
+            </span>
+          </button>
+        </section>
+      )}
+      {opened && (
+        <ProposalSheet
+          proposal={opened}
+          onDone={() => {
+            setOpened(null)
+            pending.reload()
+            state.reload()
+          }}
+          onLater={() => setOpened(null)}
+        />
+      )}
       {last && (
         <section className="section" aria-labelledby="last-feedback">
           <h2 id="last-feedback" className="section-label">

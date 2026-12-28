@@ -11,6 +11,7 @@ from uuid import UUID
 from running.application.calendar_day import today
 from running.application.ports.clock import Clock
 from running.application.ports.store import Store
+from running.application.proposals import expire_due, obsolete_for_plan
 from running.domain.plan import PlanStatus, WorkoutStatus
 from running.domain.session import SessionType
 
@@ -21,6 +22,8 @@ RACE_WAIT_DAYS = 3
 def advance_calendar(store: Store, clock: Clock, athlete_id: UUID) -> int:
     """Returns how many Séances and Plans changed."""
     changed = 0
+    with store.transaction() as tx:
+        changed += expire_due(tx, clock, athlete_id)  # FR19: with their day
     with store.transaction() as tx:
         active = tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
         if not active:
@@ -51,6 +54,7 @@ def advance_calendar(store: Store, clock: Clock, athlete_id: UUID) -> int:
             tx.save_plan(
                 replace(plan, status=PlanStatus.FINISHED, ended_at=clock.now())
             )
+            obsolete_for_plan(tx, athlete_id, plan.id)
             # The Bilan (AD-24) is asked for here from epic 5.
             changed += 1
     return changed

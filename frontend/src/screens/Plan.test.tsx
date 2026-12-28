@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getEditOptions, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postEdit, postEditPreview, postMove, postRefusal } from '../api'
+import { getEditOptions, getLastMinute, getPendingActions, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postRefusal } from '../api'
 import App from '../App'
-import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
+import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PendingProposalOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
 import { answered, planState, refused, serve } from '../test/api'
 
@@ -273,12 +273,12 @@ async function openToCome(detail: WorkoutOut) {
 }
 
 test('cancelling a Séance asks once, naming it, then shows it cancelled', async () => {
-  await openToCome(toCome())
+  await openToCome(toCome({ is_today: false }))
   fireEvent.click(await screen.findByRole('button', { name: 'Annuler la séance' }))
   expect(screen.getByText(/Annuler « Footing 8 km » \?/)).toBeDefined()
 
   vi.mocked(postCancellation).mockResolvedValue(
-    answered(toCome({ status: 'cancelled', can_cancel: false, can_edit: false, cancel_reason: 'Annulée par toi.' })),
+    answered(toCome({ status: 'cancelled', can_cancel: false, can_edit: false, is_today: false, cancel_reason: 'Annulée par toi.' })),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Annuler la séance' }))
   expect(postCancellation).toHaveBeenCalledWith(expect.objectContaining({ path: { workout_id: 'w1' } }))
@@ -402,11 +402,86 @@ test('editing by hand: a named intensity with its target, a rise over the cap re
   expect(await screen.findByText('Séance modifiée. Elle part sur ta montre.')).toBeDefined()
 })
 
-test('a run arrived first: the cancellation is refused and the screen updates', async () => {
+const disruption = (changes: Partial<PendingProposalOut> = {}): PendingProposalOut => ({
+  id: 'pr1',
+  kind: 'disruption',
+  subject: 'Footing 8 km du mardi 29',
+  why: 'Empêchement de dernière minute : la Séance passe au mercredi 30, premier jour libre qui garde tes garde-fous.',
+  changes: [
+    { workout_id: 'w1', name: 'Footing 8 km', day: '2026-12-29', distance_m: 8000, after_name: 'Footing 8 km', after_day: '2026-12-30', after_distance_m: 8000 },
+  ],
+  expires_on: '2026-12-29',
+  ends_on: null,
+  digest: 'd1',
+  auto_open: true,
+  ...changes,
+})
+
+test('today’s Séance: « Dernière minute » names it, proposes, and applies only on Confirmer', async () => {
   await openToCome(toCome())
+  expect(screen.queryByRole('button', { name: 'Annuler la séance' })).toBeNull()
+  vi.mocked(getLastMinute).mockResolvedValue(answered({ workout: today, none_reason: null }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Empêchement' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Dernière minute' }))
+  expect(await screen.findByText(/« Footing 8 km » du mardi 29 décembre : l’annuler ou la déplacer \?/)).toBeDefined()
+
+  vi.mocked(postLastMinute).mockResolvedValue(answered(disruption()))
+  fireEvent.click(screen.getByRole('button', { name: 'La déplacer' }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText(/passe au mercredi 30/)).toBeDefined()
+  expect(within(sheet).getByText(/Avant : Footing 8 km · mardi 29 décembre/)).toBeDefined()
+  expect(within(sheet).getByText(/Après : Footing 8 km · mercredi 30 décembre/)).toBeDefined()
+  expect(within(sheet).getByText('Valable jusqu’à ce soir minuit.')).toBeDefined()
+  expect(postConfirmation).not.toHaveBeenCalled()
+
+  vi.mocked(postConfirmation).mockResolvedValue(answered({}))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Confirmer' }))
+  expect(postConfirmation).toHaveBeenCalledWith(expect.objectContaining({ path: { proposal_id: 'pr1' }, body: { digest: 'd1' } }))
+  expect(await screen.findByText(/ton Plan est modifié/)).toBeDefined()
+})
+
+test('a Plan changed since: the new proposal is shown before anything is applied', async () => {
+  await openToCome(toCome())
+  vi.mocked(getLastMinute).mockResolvedValue(answered({ workout: today, none_reason: null }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Empêchement' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Dernière minute' }))
+  vi.mocked(postLastMinute).mockResolvedValue(answered(disruption()))
+  fireEvent.click(await screen.findByRole('button', { name: 'La déplacer' }))
+  const sheet = await screen.findByRole('dialog')
+  vi.mocked(postConfirmation).mockResolvedValue(refused('PROPOSAL_STALE'))
+  const fresh = disruption({ digest: 'd2', why: 'Empêchement de dernière minute : la Séance passe au vendredi 1, premier jour libre qui garde tes garde-fous.' })
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [fresh] }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Confirmer' }))
+  expect(await within(sheet).findByText('Ton Plan a changé : voici la proposition mise à jour.')).toBeDefined()
+  expect(within(sheet).getByText(/passe au vendredi 1/)).toBeDefined()
+})
+
+test('« Décider plus tard »: no sheet by itself, the Accueil shows « Proposition en attente »', async () => {
+  serve('done')
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [disruption({ auto_open: false })] }))
+  render(<App />)
+  expect(await screen.findByText('Proposition en attente')).toBeDefined()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /Footing 8 km du mardi 29/ }))
+  const sheet = await screen.findByRole('dialog')
+  vi.mocked(postLater).mockResolvedValue(answered({}))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Décider plus tard' }))
+  expect(postLater).toHaveBeenCalled()
+})
+
+test('an open proposal opens by itself once nothing else waits', async () => {
+  serve('done')
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [disruption()] }))
+  render(<App />)
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText('Footing 8 km du mardi 29')).toBeDefined()
+})
+
+test('a run arrived first: the cancellation is refused and the screen updates', async () => {
+  await openToCome(toCome({ is_today: false }))
   fireEvent.click(await screen.findByRole('button', { name: 'Annuler la séance' }))
   vi.mocked(postCancellation).mockResolvedValue(refused('WORKOUT_NOT_CANCELLABLE'))
-  vi.mocked(getWorkout).mockResolvedValue(answered(toCome({ status: 'done', can_cancel: false })))
+  vi.mocked(getWorkout).mockResolvedValue(answered(toCome({ status: 'done', can_cancel: false, is_today: false })))
   fireEvent.click(screen.getByRole('button', { name: 'Annuler la séance' }))
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(await screen.findByText('· réalisée')).toBeDefined()

@@ -489,3 +489,38 @@ def test_a_note_is_kept_replaced_and_erased_with_the_trial(world) -> None:
         tx.erase_trial_state(athlete_id)
     with store.transaction() as tx:
         assert tx.note(athlete_id, "a") is None
+
+
+def test_a_proposal_is_kept_one_open_per_kind_and_erased_with_the_trial(
+    world,
+) -> None:
+    from running.domain.proposal import Proposal, ProposalKind, ProposalStatus
+
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters, PlanStatus.ACTIVE)
+    first = Proposal(
+        uuid.uuid7(),
+        ProposalKind.DISRUPTION,
+        ProposalStatus.OPEN,
+        p.id,
+        {"reason": "last_minute", "choice": "cancel", "workout_id": "w"},
+        date(2026, 12, 27),
+        NOW,
+        base_plan_version=1,
+    )
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_proposal(athlete_id, first)
+        assert tx.proposals(athlete_id) == [first]
+    with pytest.raises(IntegrityError), store.transaction() as tx:
+        tx.save_proposal(athlete_id, replace(first, id=uuid.uuid7()))
+    with store.transaction() as tx:
+        later = replace(first, dismissed_at=NOW)
+        tx.save_proposal(athlete_id, later)  # an upsert by id
+        assert tx.proposal(first.id) == later
+        tx.save_proposal(athlete_id, replace(later, status=ProposalStatus.REFUSED))
+        assert tx.proposals(athlete_id) == []
+        assert len(tx.proposals(athlete_id, open_only=False)) == 1
+        tx.erase_trial_state(athlete_id)
+    with store.transaction() as tx:
+        assert tx.proposals(athlete_id, open_only=False) == []
