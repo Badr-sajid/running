@@ -164,3 +164,9 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - L'Épreuve dans la fenêtre du protocole est proposée annulée (cause « sick »).
 - « Protocole en cours » = la dernière proposition Malade confirmée tant que sa fin n'est pas passée ; elle entre dans le prompt de génération.
 - Les signaux d'alarme sont un texte fixe à faire valider par Badr.
+
+## 6.6 — Plafond dépassé
+- Ouverte après chaque synchro (`cap_breach.review`) si une Séance des 7 prochains jours dépasse le plafond, hors Séances refusées (`snapshot.cap_refused`). Les réductions s'enchaînent dans l'ordre des dates : une Séance réduite devient la référence des suivantes.
+- Une Séance rapide est réduite en baissant sa partie rapide jusqu'à ce que la séance entière tienne sous le plafond.
+- Un Imprévu (dernière minute, malade) inclut les réductions qu'il provoque (FR19).
+- Maquette et texte « plafond dépassé » à valider par Badr (UX-DR45, UX-DR51). Le frontend réutilise la feuille de proposition générique.

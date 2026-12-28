@@ -66,3 +66,34 @@ def cap_warnings(
             f" ({km(longest * p.run_cap_pct // 100)} au plus)."
         )
     return out
+
+
+def caps(
+    done: Sequence[Reference],
+    upcoming: Sequence[Upcoming],
+    today: date,
+    p: Parameters,
+    kept: frozenset[UUID] = frozenset(),
+) -> dict[UUID, int]:
+    """Story 6.6 (FR18): each Séance to come above the cap of its 30 days is brought
+    to it, in date order; a Séance brought down is the reference of the next ones.
+    The Épreuve is never reduced; a Séance whose reduction was refused (`kept`)
+    keeps its distance. Returns the cap of each Séance to reduce, in metres."""
+    distance = {s.id: s.distance_m for s in upcoming}
+    out: dict[UUID, int] = {}
+    for s in sorted(upcoming, key=lambda s: s.day):
+        if s.kind is SessionType.RACE or s.day < today:
+            continue
+        start = s.day - timedelta(days=p.run_cap_window_days)
+        window = [r.distance_m for r in done if start <= r.day < s.day] + [
+            distance[u.id]
+            for u in upcoming
+            if u.kind is not SessionType.RACE and start <= u.day < s.day
+        ]
+        if not window:
+            continue
+        cap = max(window) * p.run_cap_pct // 100
+        if distance[s.id] > cap and s.id not in kept:
+            out[s.id] = cap
+            distance[s.id] = cap
+    return out

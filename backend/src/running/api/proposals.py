@@ -162,7 +162,9 @@ def post_confirmation(proposal_id: UUID, body: ConfirmationIn, s: S) -> Response
     responses=problems(404, 409),
 )
 def post_proposal_refusal(proposal_id: UUID, s: S) -> Response:
-    proposals.refuse(s.store, s.clock, s.current_athlete(), proposal_id)
+    proposals.refuse(
+        s.store, s.decision_facts, s.clock, s.current_athlete(), proposal_id
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

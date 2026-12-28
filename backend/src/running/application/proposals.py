@@ -29,18 +29,24 @@ from running.domain.proposal import (
 Compute = Callable[[Tx, DecisionFacts, Clock, UUID, Proposal], Effect | None]
 # (tx, clock, athlete, proposal, effect): writes it, with its outbox rows.
 Apply = Callable[[Tx, Clock, UUID, Proposal, Effect], None]
+# (tx, athlete, effect): what a refusal keeps (story 6.6).
+Refused = Callable[[Tx, UUID, Effect], None]
 
 
 @dataclass(frozen=True)
 class Handler:
     compute: Compute
     apply: Apply
+    on_refuse: Refused | None = None
 
 
 def _handlers() -> dict[ProposalKind, Handler]:
-    from running.application import disruption
+    from running.application import cap_breach, disruption
 
-    return {ProposalKind.DISRUPTION: disruption.HANDLER}
+    return {
+        ProposalKind.DISRUPTION: disruption.HANDLER,
+        ProposalKind.CAP_BREACH: cap_breach.HANDLER,
+    }
 
 
 def replace_open(tx: Tx, athlete_id: UUID, proposal: Proposal) -> None:
@@ -123,10 +129,21 @@ def later(store: Store, clock: Clock, athlete_id: UUID, proposal_id: UUID) -> No
         tx.save_proposal(athlete_id, replace(p, dismissed_at=clock.now()))
 
 
-def refuse(store: Store, clock: Clock, athlete_id: UUID, proposal_id: UUID) -> None:
+def refuse(
+    store: Store,
+    facts: DecisionFacts,
+    clock: Clock,
+    athlete_id: UUID,
+    proposal_id: UUID,
+) -> None:
     """« Refuser »: the Plan stays as it is."""
     with store.transaction() as tx:
         p = _open(tx, clock, athlete_id, proposal_id)
+        handler = _handlers().get(p.kind)
+        if handler is not None and handler.on_refuse is not None:
+            effect = handler.compute(tx, facts, clock, athlete_id, p)
+            if effect is not None:
+                handler.on_refuse(tx, athlete_id, effect)
         tx.save_proposal(
             athlete_id,
             replace(p, status=ProposalStatus.REFUSED, decided_at=clock.now()),

@@ -12,15 +12,14 @@ from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
 
-from running.application import edit_workout
+from running.application import adjust, cap_breach, edit_workout
 from running.application.calendar_day import today
-from running.application.plans import PlanError, _done, _settings, cancellable
+from running.application.plans import PlanError, _done, cancellable
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
 from running.application.ports.store import Store, Tx
 from running.application.proposals import Handler, replace_open
 from running.domain.attachment import AttachmentStatus
-from running.domain.intensity import IntensityRef
 from running.domain.parameters import Parameters
 from running.domain.plan import PlanStatus, StoredWorkout, WorkoutStatus
 from running.domain.proposal import (
@@ -31,14 +30,7 @@ from running.domain.proposal import (
     ProposalStatus,
 )
 from running.domain.session import (
-    PURPOSES,
     SessionType,
-    Volume,
-    VolumeUnit,
-    build,
-    planned_distance_m,
-    planned_duration_s,
-    title,
 )
 
 DAY_NAMES = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
@@ -110,6 +102,17 @@ def _move_day(c: edit_workout.Context, done) -> tuple[date, edit_workout.Judged]
 def compute(
     tx: Tx, facts: DecisionFacts, clock: Clock, athlete_id: UUID, p: Proposal
 ) -> Effect | None:
+    """The Imprévu's own changes, then the reductions they cause (FR19)."""
+    effect = _own(tx, facts, clock, athlete_id, p)
+    if effect is None or not effect.changes:
+        return effect
+    more = cap_breach.caused(tx, facts, clock, athlete_id, effect.changes)
+    return replace(effect, changes=effect.changes + more) if more else effect
+
+
+def _own(
+    tx: Tx, facts: DecisionFacts, clock: Clock, athlete_id: UUID, p: Proposal
+) -> Effect | None:
     if p.payload["reason"] == "sick":
         return _sick(tx, clock, athlete_id, p)
     workout_id = UUID(p.payload["workout_id"])
@@ -156,35 +159,7 @@ def compute(
 
 
 def apply(tx: Tx, clock: Clock, athlete_id: UUID, p: Proposal, effect: Effect) -> None:
-    now = clock.now()
-    for change in effect.changes:
-        w = tx.workout(change.workout_id)
-        assert w is not None
-        if change.cancelled:
-            reason = change.cancel_reason or "disruption"
-            tx.save_workouts(
-                w.plan_id,
-                [
-                    replace(
-                        w,
-                        status=WorkoutStatus.CANCELLED,
-                        snapshot={**w.snapshot, "cancel_reason": reason},
-                    )
-                ],
-            )
-            tx.enqueue_publication(athlete_id, w.id, "delete", now)
-        elif change.after_kind is not None:
-            assert change.after_distance_m is not None
-            easy = _footing(tx, athlete_id, w, change.after_distance_m)
-            tx.save_workouts(w.plan_id, [easy])
-            tx.enqueue_publication(athlete_id, w.id, "upsert", now)
-        else:
-            assert change.after_day is not None
-            moved = replace(w, day=change.after_day)
-            if change.after_distance_m is not None:
-                moved = replace(moved, distance_m=change.after_distance_m)
-            tx.save_workouts(w.plan_id, [moved])
-            tx.enqueue_publication(athlete_id, w.id, "upsert", now)
+    adjust.apply_changes(tx, clock, athlete_id, effect.changes)
 
 
 HANDLER = Handler(compute=compute, apply=apply)
@@ -231,47 +206,12 @@ ALARM_SIGNS = (
 )
 
 
-def _footing(tx: Tx, athlete_id: UUID, w: StoredWorkout, metres: int) -> StoredWorkout:
-    """The same day as an endurance footing of `metres`, built by the builder."""
-    plan = tx.plan(w.plan_id)
-    assert plan is not None
-    settings = _settings(tx, athlete_id, plan)
-    volume = Volume(max(1000, round(metres / 100) * 100), VolumeUnit.METRES)
-    blocks = build(SessionType.EASY, volume, IntensityRef.Z2, settings)
-    return replace(
-        w,
-        kind=SessionType.EASY,
-        ref=IntensityRef.Z2,
-        volume=volume,
-        blocks=blocks,
-        distance_m=planned_distance_m(blocks, settings),
-        duration_s=planned_duration_s(blocks, settings),
-        purpose=PURPOSES[SessionType.EASY],
-        justification=None,
-        snapshot={
-            **w.snapshot,
-            "name": title(SessionType.EASY, volume, blocks),
-            "adjusted": "sick",
-        },
-    )
-
-
 def _to_footing(tx: Tx, athlete_id: UUID, w: StoredWorkout, metres: int) -> Change:
-    easy = _footing(tx, athlete_id, w, metres)
-    return Change(
-        w.id,
-        _name(w),
-        w.day,
-        w.distance_m,
-        after_name=_name(easy),
-        after_day=w.day,
-        after_distance_m=easy.volume.amount,
-        after_kind=SessionType.EASY.value,
-    )
+    return adjust.footing_change(tx, athlete_id, w, metres, "sick")
 
 
 def _cancel(w: StoredWorkout) -> Change:
-    return Change(w.id, _name(w), w.day, w.distance_m, cancel_reason="sick")
+    return adjust.cancel_change(w, "sick")
 
 
 def sick_end(payload: dict, p: Parameters) -> date:
@@ -389,7 +329,7 @@ def propose_sick(
             created_at=clock.now(),
             base_plan_version=plan.version,
         )
-        effect = _sick(tx, clock, athlete_id, proposal)
+        effect = compute(tx, facts, clock, athlete_id, proposal)
         assert effect is not None
         replace_open(tx, athlete_id, proposal)
     return proposal, effect
