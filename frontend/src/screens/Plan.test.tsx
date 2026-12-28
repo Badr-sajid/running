@@ -913,3 +913,26 @@ test('refused, the advice stays open with why; « Fermer » closes it for the ep
   fireEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }))
   expect(postProposalRefusal).toHaveBeenCalledWith(expect.objectContaining({ path: { proposal_id: 'pr7' } }))
 })
+
+test('a lightening for fatigue cites the measured gap, keeps its three answers and no midnight', async () => {
+  serve('done')
+  const lightening = disruption({
+    id: 'pr8',
+    kind: 'overload',
+    subject: 'Fatigue observée',
+    why: "Tes 3 dernières Courses étaient 🥵, et ta FC au repos est à 56 bpm sur 7 jours, contre 52 d'habitude. Je te propose d'alléger de 20 % : tes Séances deviennent de l'endurance jusqu'au samedi 2.",
+    changes: [
+      { workout_id: 'w1', name: 'Seuil 8 km', day: '2026-12-29', distance_m: 8000, after_name: 'Footing 6,4 km', after_day: '2026-12-29', after_distance_m: 6400 },
+    ],
+    expires_on: null,
+    ends_on: '2027-01-02',
+  })
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [lightening] }))
+  render(<App />)
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText(/56 bpm sur 7 jours, contre 52/)).toBeDefined()
+  expect(within(sheet).getByText(/Jusqu’au/)).toBeDefined()
+  expect(within(sheet).queryByText(/minuit/)).toBeNull()
+  for (const name of ['Confirmer', 'Refuser', 'Décider plus tard'])
+    expect(within(sheet).getByRole('button', { name })).toBeDefined()
+})

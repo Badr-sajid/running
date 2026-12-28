@@ -349,11 +349,39 @@ def _rebuilt(c: Context, edit: Edit) -> StoredWorkout:
     )
 
 
+def _lightened_until(c: Context) -> date | None:
+    """A Séance lightened for overload is not made heavier before 7 days (FR22)."""
+    w = c.workout
+    if w.snapshot.get("adjusted") != "overload" or "adjusted_on" not in w.snapshot:
+        return None
+    until = date.fromisoformat(str(w.snapshot["adjusted_on"])) + timedelta(
+        days=c.p.overload_light_days
+    )
+    return until if c.today < until else None
+
+
 def _judge_edit(c: Context, done, edited: StoredWorkout) -> Judged:
     judged = judge(c, done, edited)
     if edited.distance_m <= c.workout.distance_m and judged.blocking:
         # A lower distance is never refused: what it changes is only said.
-        return replace(judged, blocking=(), warnings=judged.warnings + judged.blocking)
+        judged = replace(
+            judged, blocking=(), warnings=judged.warnings + judged.blocking
+        )
+    until = _lightened_until(c)
+    heavier = (
+        edited.distance_m > c.workout.distance_m
+        or edited.kind is not c.workout.kind
+        or edited.ref is not c.workout.ref
+    )
+    if until is not None and heavier:
+        judged = replace(
+            judged,
+            blocking=judged.blocking
+            + (
+                "Séance allégée pour récupérer : tu pourras l'augmenter à partir "
+                f"du {until:%d/%m}.",
+            ),
+        )
     return judged
 
 

@@ -255,3 +255,12 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Une alerte compte pour une période si elle la touche à 3 jours près (`overload_calibration_lead_days`). Critère FR16 : plus de la moitié des périodes détectées et aucune fausse alerte.
 - Seul le seuil en écarts-types (`--gap`) se règle par l'outil ; les autres valeurs (28 jours, 7 jours) restent celles de `parameter_set`.
 - `keep` marque `overload_calibrated` ; quitter l'observation seule est une étape à part (`observe --off`, story 8.4).
+
+## Story 8.4 — Alléger mon Plan quand la fatigue s'installe
+
+- Quitter l'observation seule : `tools/calibrate.py observe --off`, refusé tant qu'aucun calibrage n'est retenu (`overload_calibrated`). Pas d'écran : c'est un réglage de Badr.
+- La proposition couvre les 7 jours qui commencent le jour où elle est lue : laissée en attente, elle glisse d'un jour chaque jour et « Confirmer » renvoie « relis la proposition mise à jour » (FR19 : revérifiée, pas expirée).
+- L'épisode se ferme quand sa proposition est confirmée ou refusée, à l'évaluation suivante (le hook `on_refuse` ne reçoit pas la proposition). Une proposition ouverte devient caduque quand les signaux retombent.
+- « Moins de 7 jours » se compte depuis la date UTC de confirmation (`decided_at`), pas la date locale : un écart d'un jour possible autour de minuit.
+- Séance allégée : la date de l'allègement est dans le snapshot (`adjusted_on`) ; l'augmenter (distance, type ou intensité) est refusé jusqu'à J+7 avec la date. La raccourcir reste permis.
+- Textes du pourquoi (« Tes 3 dernières Courses étaient 🥵, et ta FC au repos est à … ») à valider (UX-DR51).

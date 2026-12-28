@@ -46,6 +46,7 @@ def _handlers() -> dict[ProposalKind, Handler]:
         cap_breach,
         disruption,
         new_paces,
+        overload,
         revision_advice,
     )
 
@@ -55,6 +56,7 @@ def _handlers() -> dict[ProposalKind, Handler]:
         ProposalKind.AI_EDIT: ai_edit.HANDLER,
         ProposalKind.PACE_THRESHOLD: new_paces.HANDLER,
         ProposalKind.PLAN_REVISION: revision_advice.HANDLER,
+        ProposalKind.OVERLOAD: overload.HANDLER,
     }
 
 
