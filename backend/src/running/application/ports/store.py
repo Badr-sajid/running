@@ -7,6 +7,7 @@ from typing import Protocol
 from uuid import UUID
 
 from running.domain.attachment import Attachment
+from running.domain.backup import Chore, ChoreRun
 from running.domain.compliance import StoredCompliance
 from running.domain.feedback import Feedback
 from running.domain.feeling import GivenFeeling
@@ -181,6 +182,13 @@ class Tx(Protocol):
         ...
 
     def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None: ...
+
+    # Backup and lake maintenance (story 4.14): kept when the trial is erased
+    def record_chore(self, run: ChoreRun) -> None: ...
+
+    def last_chore(self, chore: Chore, *, ok: bool | None = None) -> ChoreRun | None:
+        """The latest run, or the latest with that outcome."""
+        ...
 
     # « Mes notes » (story 4.19): never read by a prompt nor written to a log
     def note(self, athlete_id: UUID, icu_activity_id: str) -> str | None: ...

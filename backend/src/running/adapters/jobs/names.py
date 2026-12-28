@@ -3,6 +3,7 @@
 NAMESPACE = "running"
 SYNC = f"{NAMESPACE}:sync"
 IMPORT_BATCH = f"{NAMESPACE}:import_batch"
+BACKUP = f"{NAMESPACE}:backup"  # also every night, on its own (story 4.14)
 
 LAKE_QUEUE = "lake"
 LAKE_LOCK = "lake"  # one lake writer at a time

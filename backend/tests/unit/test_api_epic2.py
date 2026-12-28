@@ -79,6 +79,7 @@ def test_sync_is_idempotent_and_its_job_can_be_followed() -> None:
         "last_sync_at": None,
         "last_run": None,
         "active_job_id": first,
+        "backup": {"state": "none", "last_success_at": None, "cause": None},
     }
 
 

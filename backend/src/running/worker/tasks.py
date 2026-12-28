@@ -8,9 +8,11 @@ from uuid import UUID
 
 import procrastinate
 
+from running.application.backup import run_backup, run_maintenance
 from running.application.feedback import run_feedback
 from running.application.history_import import Reader, run_batch
 from running.application.plans import run_generation
+from running.application.ports.backup import Backup, LakeMaintenance
 from running.application.ports.calendar import Calendar
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
@@ -41,6 +43,8 @@ class WorkerServices:
     calendar: Callable[[UUID], Calendar]  # with the athlete's key
     # A deployment setting, read by the publication task only (AD-5).
     publication_enabled: bool
+    backup: Callable[[], Backup]
+    maintenance: Callable[[], LakeMaintenance]
 
 
 _services: WorkerServices | None = None
@@ -138,6 +142,22 @@ def daily_sync(timestamp: int) -> None:
     athlete = s.current_athlete()
     if daily_sync_due(s.store, s.clock, athlete):
         request_sync(s.jobs, athlete)
+
+
+@tasks.periodic(cron="30 1 * * *", periodic_id="nightly_backup")
+@tasks.task(name="backup", **LAKE)
+def backup(timestamp: int) -> None:
+    """Every night, under the lake lock: never during a sync nor the maintenance."""
+    s = _s()
+    run_backup(s.store, s.backup(), s.clock)
+
+
+@tasks.periodic(cron="30 2 * * 0", periodic_id="weekly_lake_maintenance")
+@tasks.task(name="lake_maintenance", **LAKE)
+def lake_maintenance(timestamp: int) -> None:
+    """Every Sunday, under the lake lock too (AR41)."""
+    s = _s()
+    run_maintenance(s.store, s.maintenance(), s.clock)
 
 
 @tasks.periodic(cron="*/10 * * * *", periodic_id="retry_stalled")

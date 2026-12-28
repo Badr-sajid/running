@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert as upsert
 from running.adapters.persistence import tables as t
 from running.application.ports.store import SyncStatus
 from running.domain.attachment import Attachment, AttachmentStatus, Reason
+from running.domain.backup import Chore, ChoreRun
 from running.domain.compliance import Code as ComplianceCode
 from running.domain.compliance import Compliance, StoredCompliance
 from running.domain.compliance import Status as ComplianceStatus
@@ -590,6 +591,29 @@ class SqlTx:
                     index_elements=[c.c.athlete_id, c.c.icu_activity_id], set_=values
                 )
             )
+
+    def record_chore(self, run: ChoreRun) -> None:
+        self._c.execute(
+            insert(t.chore_run).values(
+                chore=run.chore.value,
+                started_at=run.started_at,
+                finished_at=run.finished_at,
+                ok=run.ok,
+                cause=run.cause,
+            )
+        )
+
+    def last_chore(self, chore: Chore, *, ok: bool | None = None) -> ChoreRun | None:
+        c = t.chore_run
+        query = select(c).where(c.c.chore == chore.value)
+        if ok is not None:
+            query = query.where(c.c.ok == ok)
+        row = self._c.execute(
+            query.order_by(c.c.finished_at.desc(), c.c.id.desc()).limit(1)
+        ).first()
+        if row is None:
+            return None
+        return ChoreRun(chore, row.started_at, row.finished_at, row.ok, row.cause)
 
     def note(self, athlete_id: UUID, icu_activity_id: str) -> str | None:
         n = t.run_note

@@ -11,6 +11,18 @@ const SOURCE: Record<string, string> = {
 export const sourceCause = (code: string | null | undefined) =>
   (code && SOURCE[code]) || 'erreur du serveur'
 
+// Why the last backup failed (story 4.14, FR10).
+const BACKUP: Record<string, string> = {
+  NOT_CONFIGURED: 'sauvegarde non configurée sur le serveur',
+  DUMP_FAILED: 'copie des données impossible',
+  UPLOAD_FAILED: 'envoi vers le stockage impossible',
+  PRUNE_FAILED: 'nettoyage des anciennes sauvegardes impossible',
+  STALE: 'aucune sauvegarde depuis plus d’un jour',
+}
+
+export const backupCause = (code: string | null | undefined) =>
+  (code && BACKUP[code]) || 'erreur du serveur'
+
 export const THRESHOLD_IMPOSSIBLE = 'Cette allure paraît impossible. Vérifie les minutes et les secondes.'
 export const THRESHOLD_MISSING = 'Saisis ton Seuil d\u2019allure pour continuer.'
 

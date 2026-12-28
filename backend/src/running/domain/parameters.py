@@ -89,6 +89,10 @@ class Parameters:
     llm_budget_eur: float = 10.0
     llm_budget_alert_pct: int = 80
     eur_per_usd: float = 0.9
+    # Backup and lake maintenance (story 4.14, AR41)
+    backup_keep_days: int = 30
+    backup_max_age_h: int = 36  # a missed night shows ⚠️ the next morning
+    lake_snapshot_keep_days: int = 7
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)

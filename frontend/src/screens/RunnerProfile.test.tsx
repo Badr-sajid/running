@@ -100,6 +100,21 @@ test('a sync in error shows its cause in words and a dot on the Synchro tab', as
   expect(await screen.findByText(/Réception des Courses arrêtée : quota intervals.icu atteint/)).toBeDefined()
 })
 
+test('a failed backup shows ⚠️ and its cause on Synchro', async () => {
+  serve('done')
+  vi.mocked(getSyncStatus).mockResolvedValue(
+    answered(
+      syncStatus({ backup: { state: 'failed', last_success_at: '2026-12-26T01:31:00Z', cause: 'UPLOAD_FAILED' } }),
+    ),
+  )
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Salut Badr' })
+  fireEvent.click(screen.getByRole('button', { name: /^Synchro/ }))
+
+  expect(await screen.findByText(/Sauvegarde en échec : envoi vers le stockage impossible/)).toBeDefined()
+  expect(screen.getByText(/Dernière sauvegarde réussie/)).toBeDefined()
+})
+
 test('opening the app looks for new Courses once', async () => {
   serve('done')
   render(<App />)

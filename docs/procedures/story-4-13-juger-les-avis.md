@@ -25,7 +25,6 @@ le plan (`role`).
 ## 3. Lancer le rejeu (≈ 1 min par Course, quelques centimes chacune)
 
 ```
-cd /opt/running/deploy
 dc --profile trial run --rm \
   -e ANTHROPIC_API_KEY -v /opt/running/replay:/replay \
   intervals-trial tools/replay_feedback.py \

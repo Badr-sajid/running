@@ -16,6 +16,7 @@ from running.api.problems import (
 from running.api.runs import router as runs_router
 from running.api.services import S, Services
 from running.application import (
+    backup,
     feelings,
     history_import,
     me,
@@ -24,7 +25,9 @@ from running.application import (
     threshold,
 )
 from running.domain.athlete import Athlete
+from running.domain.backup import BackupState
 from running.domain.pace_threshold import ThresholdVersion
+from running.domain.parameters import Parameters
 from running.domain.runner_profile import DAYS, RunnerProfile, Unavailability
 from running.domain.trends import Trend
 
@@ -77,6 +80,13 @@ class LastRun(BaseModel):
     figures_hidden: bool
 
 
+class BackupOut(BaseModel):
+    state: BackupState
+    last_success_at: datetime | None
+    # NOT_CONFIGURED, DUMP_FAILED, UPLOAD_FAILED, PRUNE_FAILED or STALE
+    cause: str | None
+
+
 class SyncStatusOut(BaseModel):
     # None until the first sync.
     reception_ok: bool | None
@@ -84,6 +94,7 @@ class SyncStatusOut(BaseModel):
     last_sync_at: datetime | None
     last_run: LastRun | None
     active_job_id: int | None
+    backup: BackupOut
 
 
 class UnavailabilityIO(BaseModel):
@@ -361,6 +372,9 @@ def create_app(services: Services) -> FastAPI:
                 else None
             ),
             active_job_id=s.jobs().active_sync(athlete_id),
+            backup=BackupOut(
+                **backup.backup_status(s.store, s.clock, Parameters()).__dict__
+            ),
         )
 
     @app.get("/runner-profile")

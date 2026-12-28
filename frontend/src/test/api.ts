@@ -70,6 +70,7 @@ export const syncStatus = (changes: Partial<SyncStatusOut> = {}): SyncStatusOut 
   last_sync_at: '2026-12-27T19:03:10Z',
   last_run: { started_at: '2026-12-27T08:00:01', distance_m: 7000, moving_time_s: 2238, figures_hidden: false },
   active_job_id: null,
+  backup: { state: 'ok', last_success_at: '2026-12-27T01:31:00Z', cause: null },
   ...changes,
 })
 

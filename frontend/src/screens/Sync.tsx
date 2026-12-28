@@ -1,5 +1,5 @@
 import { percent, readImport } from '../data/api'
-import { sourceCause } from '../data/causes'
+import { backupCause, sourceCause } from '../data/causes'
 import { offlineReason, useConnection } from '../data/connection'
 import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
@@ -62,6 +62,31 @@ export default function Sync() {
       </section>
 
       <Publication />
+
+      <section className="section" aria-labelledby="backup">
+        <h2 id="backup" className="section-label">
+          Sauvegarde
+        </h2>
+        {!data || data.backup.state === 'none' ? (
+          <p className="body">Pas encore de sauvegarde.</p>
+        ) : data.backup.state === 'ok' && data.backup.last_success_at ? (
+          <p className="body">
+            <span aria-hidden="true">✅ </span>
+            Dernière sauvegarde : {moment(new Date(data.backup.last_success_at))}
+          </p>
+        ) : (
+          <>
+            <p className="banner banner--warning">
+              <span aria-hidden="true">⚠️ </span>
+              <span className="visually-hidden">Attention : </span>
+              Sauvegarde en échec : {backupCause(data.backup.cause)}. Tes données sont toujours là.
+            </p>
+            {data.backup.last_success_at && (
+              <p className="meta">Dernière sauvegarde réussie : {moment(new Date(data.backup.last_success_at))}</p>
+            )}
+          </>
+        )}
+      </section>
     </>
   )
 }

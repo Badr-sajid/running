@@ -319,3 +319,15 @@ run_note = Table(
         ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
     ),
 )
+
+
+chore_run = Table(
+    "chore_run",
+    metadata,
+    Column("id", BigInteger, Identity(), primary_key=True),
+    Column("chore", Text, nullable=False),
+    Column("started_at", TS, nullable=False),
+    Column("finished_at", TS, nullable=False),
+    Column("ok", Boolean, nullable=False),
+    Column("cause", Text),
+)

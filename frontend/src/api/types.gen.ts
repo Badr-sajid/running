@@ -93,6 +93,26 @@ export type AttachmentOut = {
 };
 
 /**
+ * BackupOut
+ */
+export type BackupOut = {
+    state: BackupState;
+    /**
+     * Last Success At
+     */
+    last_success_at: string | null;
+    /**
+     * Cause
+     */
+    cause: string | null;
+};
+
+/**
+ * BackupState
+ */
+export type BackupState = 'none' | 'ok' | 'failed';
+
+/**
  * BlockOut
  */
 export type BlockOut = {
@@ -1343,6 +1363,7 @@ export type SyncStatusOut = {
      * Active Job Id
      */
     active_job_id: number | null;
+    backup: BackupOut;
 };
 
 /**

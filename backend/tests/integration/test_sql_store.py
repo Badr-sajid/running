@@ -160,3 +160,21 @@ def test_a_sync_request_while_one_is_queued_gets_the_same_job(world) -> None:
                 ),
                 {"a": str(athlete_id)},
             )
+
+
+def test_backups_and_maintenances_are_kept_with_their_cause(world) -> None:
+    from running.domain.backup import Chore, ChoreRun
+
+    store, athlete_id, _ = world
+    night = NOW - timedelta(days=1)
+    with store.transaction() as tx:
+        assert tx.last_chore(Chore.BACKUP) is None
+        tx.record_chore(ChoreRun(Chore.BACKUP, night, night, True, None))
+        tx.record_chore(ChoreRun(Chore.BACKUP, NOW, NOW, False, "UPLOAD_FAILED"))
+        tx.record_chore(ChoreRun(Chore.MAINTENANCE, NOW, NOW, True, None))
+    with store.transaction() as tx:
+        assert tx.last_chore(Chore.BACKUP).cause == "UPLOAD_FAILED"
+        assert tx.last_chore(Chore.BACKUP, ok=True).finished_at == night
+        tx.erase_trial_state(athlete_id)
+    with store.transaction() as tx:
+        assert tx.last_chore(Chore.MAINTENANCE).ok

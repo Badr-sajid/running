@@ -97,3 +97,13 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - **[4.10] Plafond dépassé** : le ⚠️ est calculé à la lecture, sur l'état courant (il disparaît seul). La proposition `cap_breach` qui ramène au plafond arrive avec les propositions (epic 6) et `post_sync_reviews`.
 - **[4.17] Graphe** : SVG maison, sans bibliothèque ; pas encore de crosshair au toucher ni de vue tableau. Rendu à regarder sur l'iPhone (taille du texte, mode sombre).
 - **[4.4–4.6] Libellés** : verdicts « respecté / hors cible / non jugé » et libellés de la Matrice provisoires, à relire sur l'iPhone.
+
+## Story 4.14 — sauvegardes
+
+- Les crons (sauvegarde 01:30, maintenance dimanche 02:30) suivent l'heure du serveur,
+  pas le fuseau du Profil ; le verrou du lac évite tout croisement avec la synchro de
+  03:00 locale, quel que soit l'ordre.
+- Dumps par propriétaire (`app_rw`, `lake_rw`) : pas de superutilisateur dans le worker.
+  Les rôles eux-mêmes ne sont pas sauvegardés : `db-init` les recrée avant restauration.
+- Essai de bout en bout fait dans l'image (dépôt restic local, bases supprimées puis
+  restaurées) ; la restauration réelle sur instance vierge reste à faire par Badr (AR43).

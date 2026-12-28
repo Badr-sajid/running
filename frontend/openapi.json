@@ -1954,6 +1954,52 @@
         ],
         "title": "AttachmentOut"
       },
+      "BackupOut": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/BackupState"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "last_success_at",
+          "cause"
+        ],
+        "title": "BackupOut"
+      },
+      "BackupState": {
+        "type": "string",
+        "enum": [
+          "none",
+          "ok",
+          "failed"
+        ],
+        "title": "BackupState"
+      },
       "BlockOut": {
         "properties": {
           "repeat": {
@@ -4465,6 +4511,9 @@
               }
             ],
             "title": "Active Job Id"
+          },
+          "backup": {
+            "$ref": "#/components/schemas/BackupOut"
           }
         },
         "type": "object",
@@ -4473,7 +4522,8 @@
           "reception_code",
           "last_sync_at",
           "last_run",
-          "active_job_id"
+          "active_job_id",
+          "backup"
         ],
         "title": "SyncStatusOut"
       },

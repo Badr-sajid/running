@@ -68,6 +68,7 @@ class Memory:
     compliances: dict[tuple[UUID, str], StoredCompliance] = field(default_factory=dict)
     feedbacks: dict[tuple[UUID, str], Feedback] = field(default_factory=dict)
     notes: dict[tuple[UUID, str], str] = field(default_factory=dict)
+    chores: list = field(default_factory=list)
 
 
 class FakeTx:
@@ -210,6 +211,13 @@ class FakeTx:
             ),
             key=lambda a: a.started_at,
         )
+
+    def record_chore(self, run):
+        self.m.chores.append(run)
+
+    def last_chore(self, chore, *, ok=None):
+        found = [r for r in self.m.chores if r.chore is chore and ok in (None, r.ok)]
+        return max(found, key=lambda r: r.finished_at, default=None)
 
     def note(self, athlete_id, icu_activity_id):
         return self.m.notes.get((athlete_id, icu_activity_id))
