@@ -52,7 +52,11 @@ function Revision({ state }: { state: PlanStateOut }) {
   const r = state.revision
   if (!r) return null
   if (r.status === 'proposed')
-    return <PrimaryButton onPress={() => push(`plan-view:${r.plan_id}`)}>Relire la révision</PrimaryButton>
+    return (
+      <PrimaryButton onPress={() => push(`plan-view:${r.plan_id}`)}>
+        {state.card === 'suspended' ? 'Relire la reprise' : 'Relire la révision'}
+      </PrimaryButton>
+    )
   return (
     <button type="button" className="list-row" onClick={() => push(`generating:${r.plan_id}`)}>
       <span className="list-row__label">{r.status === 'failed' ? 'Révision non créée' : 'Révision en cours…'}</span>
@@ -199,6 +203,7 @@ export default function PlanCard({ state, onChange, reviewLabel = 'Voir ton bila
           <SecondaryButton onPress={() => push(`plan-view:${p.plan_id}`)}>
             <span aria-hidden="true">📅 </span>Plan actuel
           </SecondaryButton>
+          <Revision state={state} />
           <PrimaryButton onPress={() => push('goal')}>Nouvel objectif</PrimaryButton>
         </section>
       )

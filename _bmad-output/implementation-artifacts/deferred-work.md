@@ -199,3 +199,8 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Les Séances remplacées passent annulées avec la raison `revised`, masquées de la semaine et du Bilan ; l'acceptation reprend le seuil, les paramètres et la Méthode de la révision.
 - SM-C1 : `revision.applied()` compte les révisions acceptées ; pas encore exposé dans l'UI.
 - Maquette du bouton « Revoir le plan » à valider (UX-DR51).
+
+## Story 7.5 — Reprendre un Plan en pause
+
+- « Reprendre » est une révision du Plan en pause : les nouvelles Séances commencent demain (premier jour de toute génération), pas aujourd'hui.
+- La blessure « se clôt » parce que le Plan redevient actif : aucun état d'Imprévu stocké à part.

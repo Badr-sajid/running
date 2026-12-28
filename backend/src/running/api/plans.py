@@ -184,6 +184,7 @@ class PlanOut(BaseModel):
     # A revision of the current Plan (stories 7.3, 7.4).
     revises_id: UUID | None = None
     not_kept: list[str] = []  # the Séances changed by hand it does not keep
+    resuming: bool = False  # « Reprendre » a Plan in pause (story 7.5)
 
 
 class RevisionOut(BaseModel):
@@ -413,6 +414,7 @@ def _plan_out(
         activated_at=plan.activated_at,
         revises_id=plan.revises_id,
         not_kept=list(detail.not_kept),
+        resuming=detail.resuming,
     )
 
 

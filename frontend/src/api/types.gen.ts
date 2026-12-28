@@ -1232,6 +1232,10 @@ export type PlanOut = {
      * Not Kept
      */
     not_kept?: Array<string>;
+    /**
+     * Resuming
+     */
+    resuming?: boolean;
 };
 
 /**

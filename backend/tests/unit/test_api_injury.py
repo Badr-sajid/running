@@ -7,7 +7,8 @@ from unit.test_api_attachment_answer import active
 from unit.test_api_sick import by_day, day, ran_before
 
 from running.application.advance_calendar import advance_calendar
-from running.application.disruption import illness
+from running.application.disruption import illness, serious_injury
+from running.application.ports.llm import LlmUnavailable
 from running.domain.parameters import Parameters
 from running.domain.plan import PlanStatus, WorkoutStatus
 from running.domain.proposal import ProposalStatus
@@ -30,7 +31,11 @@ def confirm(api, proposal: dict) -> None:
 
 
 def the_plan(api):
-    (plan,) = [p for a, p in api.store.memory.plans.values() if a == ATHLETE_ID]
+    (plan,) = [
+        p
+        for a, p in api.store.memory.plans.values()
+        if a == ATHLETE_ID and p.revises_id is None
+    ]
     return plan
 
 
@@ -167,3 +172,66 @@ def test_past_its_date_the_plan_in_pause_is_cancelled_and_the_accueil_says_so() 
     state = api.http.get("/plan-state").json()
     assert state["card"] == "stopped" and state["stopped_expired"] is True
     assert advance_calendar(api.store, Later(), ATHLETE_ID) == 0
+
+
+# --- Story 7.5: « Reprendre » ---
+
+
+def resumed(api) -> str:
+    started = api.http.post("/revisions")
+    assert started.status_code == 202, started.json()
+    api.work(started.json()["plan_id"])
+    return started.json()["plan_id"]
+
+
+def test_reprendre_proposes_a_new_version_of_the_same_plan_to_read() -> None:
+    api = active()
+    suspended(api)
+    rev = resumed(api)
+    shown = api.http.get(f"/plans/{rev}").json()
+    assert shown["resuming"] is True and shown["revises_id"] == str(the_plan(api).id)
+    assert api.http.get("/plan-state").json()["card"] == "suspended"
+    again = api.http.post("/revisions").json()
+    assert again["plan_id"] == rev  # opened again, no new call
+
+
+def test_accepted_the_plan_is_active_again_and_the_injury_closed() -> None:
+    api = active()
+    suspended(api)
+    rev = resumed(api)
+    accepted = api.http.post(f"/plans/{rev}/acceptance", json={})
+    assert accepted.status_code == 200, accepted.json()
+    assert the_plan(api).status is PlanStatus.ACTIVE
+    state = api.http.get("/plan-state").json()
+    assert state["card"] == "active" and state["suspended"] is None
+    with api.store.transaction() as tx:
+        assert not serious_injury(tx, ATHLETE_ID)
+    coming = [
+        w
+        for w in api.store.memory.workouts.values()
+        if w.plan_id == the_plan(api).id and w.status is WorkoutStatus.PLANNED
+    ]
+    assert coming
+
+
+def test_not_now_or_a_failure_keeps_the_plan_in_pause() -> None:
+    api = active()
+    suspended(api)
+    rev = resumed(api)
+    assert api.http.post(f"/plans/{rev}/abandon").status_code in (200, 204)
+    assert the_plan(api).status is PlanStatus.SUSPENDED
+    failed = api.http.post("/revisions").json()["plan_id"]
+    api.work(failed, *(LlmUnavailable("TIMEOUT", "no answer") for _ in range(3)))
+    assert api.http.post(f"/revisions/{failed}/back").status_code == 204
+    assert the_plan(api).status is PlanStatus.SUSPENDED
+
+
+def test_after_14_days_without_a_run_the_refusal_of_epic_3_applies() -> None:
+    api = active()
+    suspended(api)
+    api.facts.run_days = [
+        r for r in api.facts.run_days if r.day < NOW.date() - timedelta(20)
+    ]
+    refused = api.http.post("/revisions")
+    assert refused.status_code in (409, 422)
+    assert refused.json()["code"] == "STOP_TOO_RECENT"

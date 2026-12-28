@@ -5095,6 +5095,11 @@
             "type": "array",
             "title": "Not Kept",
             "default": []
+          },
+          "resuming": {
+            "type": "boolean",
+            "title": "Resuming",
+            "default": false
           }
         },
         "type": "object",

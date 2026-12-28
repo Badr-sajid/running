@@ -161,7 +161,7 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
       <div className="screen-header">
         <BackLink to={backLabel} onBack={onBack} />
         <ScreenTitle>
-          {revising ? 'Révision du plan' : proposed ? 'Plan proposé' : data.status === 'active' ? 'Plan actuel' : data.status === 'suspended' ? 'Plan en pause' : 'Plan'}
+          {revising ? (data.resuming ? 'Reprise du plan' : 'Révision du plan') : proposed ? 'Plan proposé' : data.status === 'active' ? 'Plan actuel' : data.status === 'suspended' ? 'Plan en pause' : 'Plan'}
         </ScreenTitle>
       </div>
 
@@ -230,7 +230,7 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
                     }, 'Rien n’a été enregistré : réessaie.')
                   }
                 >
-                  Garder mon plan actuel
+                  {data.resuming ? 'Ne pas reprendre maintenant' : 'Garder mon plan actuel'}
                 </SecondaryButton>
               )}
               <SecondaryButton onPress={onBack}>Décider plus tard</SecondaryButton>
@@ -250,7 +250,10 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
           </div>
         ) : (
           <div className="action-bar">
-            <PrimaryButton onPress={() => push('goal')}>Nouvel objectif</PrimaryButton>
+            <PrimaryButton onPress={revise} busy={busy}>
+              Reprendre
+            </PrimaryButton>
+            <SecondaryButton onPress={() => push('goal')}>Nouvel objectif</SecondaryButton>
             <SecondaryButton onPress={() => setConfirm('stop')}>Arrêter le plan</SecondaryButton>
           </div>
         ))}

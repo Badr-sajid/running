@@ -60,7 +60,8 @@ def pending(tx: Tx, athlete_id: UUID, plan_id: UUID) -> PlanRecord | None:
 def request(
     store: Store, facts: DecisionFacts, jobs: Jobs, clock: Clock, athlete_id: UUID
 ) -> PlanRecord:
-    """« Revoir le plan »: one already waiting is opened again, without the LLM."""
+    """« Revoir le plan », or « Reprendre » a Plan in pause (story 7.5): one
+    already waiting is opened again, without the LLM."""
     with store.transaction() as tx:
         plan = current(tx, athlete_id)
         if plan is None:

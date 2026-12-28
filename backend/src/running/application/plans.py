@@ -740,6 +740,7 @@ class PlanDetail:
     today: date
     # A revision (story 7.3): the Séances changed by the athlete it does not keep.
     not_kept: tuple[str, ...] = ()
+    resuming: bool = False  # a revision of a Plan in pause: « Reprendre » (7.5)
 
 
 def _weeks(
@@ -796,19 +797,31 @@ def plan_detail(
             else None
         )
         not_kept: tuple[str, ...] = ()
+        resuming = False
         if plan.revises_id is not None:
             from running.application import revision  # revision uses plans
 
             if plan.status is PlanStatus.PROPOSED:
                 stale = stale or revision.staleness(tx, plan)
             not_kept = tuple(revision.not_kept(tx, plan))
+            revised = tx.plan(plan.revises_id)
+            resuming = revised is not None and revised.status is PlanStatus.SUSPENDED
         threshold = _threshold(tx, athlete_id, plan.pace_threshold_id)
         p = tx.parameters(plan.parameter_set_id)
         assert p is not None
         day = today(tx, clock, athlete_id)
     weeks = _weeks(workouts, _done(facts, day), p, goal.goal)
     return PlanDetail(
-        plan, goal, workouts, weeks, threshold.s_per_km, p, stale, day, not_kept
+        plan,
+        goal,
+        workouts,
+        weeks,
+        threshold.s_per_km,
+        p,
+        stale,
+        day,
+        not_kept,
+        resuming,
     )
 
 

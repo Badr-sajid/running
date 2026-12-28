@@ -812,3 +812,28 @@ test('a failed revision says why, and « Revenir au plan » changes nothing', as
   fireEvent.click(screen.getByRole('button', { name: 'Revenir au plan' }))
   expect(postBackToPlan).toHaveBeenCalledWith(expect.objectContaining({ path: { plan_id: 'r1' } }))
 })
+
+test('a Plan in pause offers « Reprendre », and its review can be put off', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'r1' })))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan({ id: 'r1', revises_id: 'p1', resuming: true, not_kept: [] })))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  expect(await screen.findByRole('heading', { name: 'Reprise du plan' })).toBeDefined()
+  vi.mocked(postAbandon).mockResolvedValue(answered({}))
+  fireEvent.click(screen.getByRole('button', { name: 'Ne pas reprendre maintenant' }))
+  expect(postAbandon).toHaveBeenCalled()
+})
+
+test('the Plan in pause: « Reprendre » starts its new version', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan({ status: 'suspended' })))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  expect(await screen.findByRole('heading', { name: 'Plan en pause' })).toBeDefined()
+  vi.mocked(postRevision).mockResolvedValue(answered({ plan_id: 'r1', job_id: 4, status: 'generating' }))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan({ id: 'r1', status: 'generating', revises_id: 'p1', resuming: true, not_kept: [] })))
+  fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
+  expect(await screen.findByRole('heading', { name: 'Révision du plan' })).toBeDefined()
+})
