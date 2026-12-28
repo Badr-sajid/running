@@ -213,3 +213,8 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Le facteur appliqué au seuil corrigé pendant une reprise en attente se recalcule depuis les repères (± 1 jour près de la génération).
 - Correctif de 7.1 : la contrainte `plan_status` ne connaissait pas `suspended` (migration `d7a9c1e26b17`), vu par le nouveau test d'intégration.
 - Migrations à déployer : `c5e7a9b14a16` (repères) et `d7a9c1e26b17` (contrainte).
+
+## Story 7.7 — Être prévenu quand ma date est trop proche
+
+- `RECOVERY_TOO_LATE` ne vaut que pour un nouvel arrêt : une révision d'un Plan déjà en Mode Reprise (mêmes repères) reste possible sous 4 semaines.
+- Texte du message à valider avec Badr.

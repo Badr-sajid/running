@@ -1,5 +1,6 @@
 """Story 7.1: « Blessé », the answer to one question decides (FR17, AD-21)."""
 
+from dataclasses import replace
 from datetime import timedelta
 
 from support.fake_athletes import ATHLETE_ID, NOW, FixedClock
@@ -239,3 +240,61 @@ def test_after_14_days_without_a_run_the_resumption_is_in_mode_reprise() -> None
 
 def record_of(api, plan_id: str):
     return next(p for _, p in api.store.memory.plans.values() if str(p.id) == plan_id)
+
+
+# --- Story 7.7: a date too close after a break ---
+
+
+def goal_in(api, days: int) -> None:
+    """The Objectif of the Plan, moved to `days` from today."""
+    plan = the_plan(api)
+    athlete, goal = api.store.memory.goals[plan.goal_id]
+    target = NOW.date() + timedelta(days)
+    api.store.memory.goals[plan.goal_id] = (
+        athlete,
+        replace(goal, goal=replace(goal.goal, target_day=target)),
+    )
+
+
+def stopped_running(api) -> None:
+    api.facts.run_days = [
+        r for r in api.facts.run_days if r.day < NOW.date() - timedelta(15)
+    ]
+
+
+def test_under_4_weeks_after_a_break_no_generation_but_why() -> None:
+    api = active()
+    suspended(api)
+    stopped_running(api)
+    goal_in(api, 27)
+    jobs = len(api.jobs.generations)
+    refused = api.http.post("/revisions")
+    assert (refused.status_code, refused.json()["code"]) == (409, "RECOVERY_TOO_LATE")
+    assert "jours sans courir" in refused.json()["detail"]
+    assert "nouvel objectif" in refused.json()["detail"]
+    assert len(api.jobs.generations) == jobs
+
+
+def test_exactly_4_weeks_the_reprise_is_possible() -> None:
+    api = active()
+    suspended(api)
+    stopped_running(api)
+    goal_in(api, 28)
+    assert api.http.post("/revisions").status_code == 202
+
+
+def test_a_reprise_become_too_late_is_refused_with_the_same_explanation() -> None:
+    api = active()
+    suspended(api)
+    stopped_running(api)
+    goal_in(api, 28)
+    rev = api.http.post("/revisions").json()["plan_id"]
+    pending = record_of(api, rev)
+    api.store.memory.plans[pending.id] = (
+        ATHLETE_ID,
+        replace(pending, status=PlanStatus.PROPOSED),
+    )
+    goal_in(api, 27)
+    refused = api.http.post(f"/plans/{rev}/acceptance", json={})
+    assert (refused.status_code, refused.json()["code"]) == (409, "RECOVERY_TOO_LATE")
+    assert the_plan(api).status is PlanStatus.SUSPENDED

@@ -295,6 +295,7 @@ def request_generation(
         marks = kept  # a revision keeps the mode and its marks (AD-28)
     elif brk is not None:
         # Mode Reprise instead of the refusal of epic 3 (story 7.6, FR24).
+        too_late(brk.days(day), goal.goal.target_day, day)
         marks = marks_for(brk, done, day + timedelta(days=1), p)
         pct = factor_pct(brk.days(day), p)
         recovery_threshold = ThresholdVersion(
@@ -1055,6 +1056,24 @@ def abandon(store: Store, clock: Clock, athlete_id: UUID, plan_id: UUID) -> None
         settle_recovery(tx, athlete_id, plan, ThresholdStatus.REJECTED, clock)
 
 
+RECOVERY_WEEKS = 4
+
+
+def too_late(break_days: int, target_day: date, day: date) -> None:
+    """Under 4 weeks before the Objectif after a break of 14 days or more: no
+    generation, the length of the break and the date instead (story 7.7, FR24)."""
+    if (target_day - day).days >= RECOVERY_WEEKS * 7:
+        return
+    raise PlanError(
+        "RECOVERY_TOO_LATE",
+        f"{break_days} jours sans courir, et ton Objectif est le "
+        f"{target_day:%d/%m/%Y} : moins de {RECOVERY_WEEKS} semaines pour reprendre, "
+        "ce n'est plus raisonnable. Choisis un nouvel objectif, ou arrête le plan.",
+        break_days=break_days,
+        target_day=target_day,
+    )
+
+
 def settle_recovery(
     tx: Tx,
     athlete_id: UUID,
@@ -1124,6 +1143,7 @@ def accept(
         if plan is None or plan.status is not PlanStatus.PROPOSED:
             raise PlanError("PLAN_NOT_PROPOSED", "Ce Plan n'est plus proposé.")
         workouts = tx.workouts(plan.id)
+        _recovery_still_possible(tx, clock, athlete_id, plan)
         stale = staleness(tx, facts, clock, athlete_id, plan, workouts)
         if plan.revises_id is not None:
             from running.application import revision  # revision uses plans
@@ -1138,6 +1158,22 @@ def accept(
             plan = _activate(tx, athlete_id, clock, plan, workouts, replace_active)
     jobs.request_publication(athlete_id)
     return plan
+
+
+def _recovery_still_possible(
+    tx: Tx, clock: Clock, athlete_id: UUID, plan: PlanRecord
+) -> None:
+    """A reprise proposed, then too late: refused with the same explanation (7.7)."""
+    m = plan.recovery
+    if m is None:
+        return
+    revised = tx.plan(plan.revises_id) if plan.revises_id else None
+    if revised is not None and revised.recovery == m:
+        return  # the mode was accepted already: a revision keeps it
+    goal = tx.goal(plan.goal_id)
+    assert goal is not None
+    day = today(tx, clock, athlete_id)
+    too_late((m.started_on - m.last_run_before).days, goal.goal.target_day, day)
 
 
 def _activate(

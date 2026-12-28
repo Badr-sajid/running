@@ -847,3 +847,18 @@ test('a Plan in Mode Reprise marks its weeks « reprise »', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
   expect(await screen.findByText('· reprise')).toBeDefined()
 })
+
+test('too late after a break: the length and the date, with « Nouvel objectif » and « Arrêter le plan »', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan({ status: 'suspended' })))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  const said = '20 jours sans courir, et ton Objectif est le 23/01/2027 : moins de 4 semaines pour reprendre.'
+  vi.mocked(postRevision).mockResolvedValue(refused('RECOVERY_TOO_LATE', said))
+  fireEvent.click(await screen.findByRole('button', { name: 'Reprendre' }))
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText(said)).toBeDefined()
+  expect(within(alert).getByRole('button', { name: 'Nouvel objectif' })).toBeDefined()
+  expect(within(alert).getByRole('button', { name: 'Arrêter le plan' })).toBeDefined()
+})

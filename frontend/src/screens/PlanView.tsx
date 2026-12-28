@@ -107,6 +107,7 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
   const [confirm, setConfirm] = useState<'replace' | 'stop' | null>(null)
   const [asking, setAsking] = useState(false)
   const [asked, setAsked] = useState<string | null>(null)
+  const [tooLate, setTooLate] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refuseButton = useRef<HTMLDivElement>(null)
@@ -154,8 +155,14 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
   const revising = proposed && Boolean(data.revises_id)
   const revise = () =>
     act(async () => {
-      const started = await requestRevision()
-      push(started.status === 'proposed' ? `plan-view:${started.plan_id}` : `generating:${started.plan_id}`)
+      try {
+        const started = await requestRevision()
+        push(started.status === 'proposed' ? `plan-view:${started.plan_id}` : `generating:${started.plan_id}`)
+      } catch (e) {
+        // Too late after a break (story 7.7): why, and the two ways out.
+        if (e instanceof ApiError && e.code === 'RECOVERY_TOO_LATE') setTooLate(e.detail)
+        else throw e
+      }
     }, 'Rien n’a démarré : réessaie dans un instant.')
   return (
     <>
@@ -188,6 +195,21 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
         <p className="banner banner--warning" role="alert">
           {error}
         </p>
+      )}
+
+      {tooLate && (
+        <div className="action-bar" role="alert">
+          <p className="banner banner--warning">{tooLate}</p>
+          <PrimaryButton onPress={() => push('goal')}>Nouvel objectif</PrimaryButton>
+          <SecondaryButton
+            onPress={() => {
+              setTooLate(null)
+              setConfirm('stop')
+            }}
+          >
+            Arrêter le plan
+          </SecondaryButton>
+        </div>
       )}
 
       {revising && data.not_kept.length > 0 && (

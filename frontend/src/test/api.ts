@@ -4,7 +4,7 @@ import * as api from '../api'
 import type { HistoryImportOut, PlanStateOut, ProfileOut, PublicationOut, SyncStatusOut, ThresholdOut } from '../api'
 
 export const answered = (data: unknown) => ({ data, error: undefined }) as never
-export const refused = (code: string) => ({ data: undefined, error: { code } }) as never
+export const refused = (code: string, detail?: string) => ({ data: undefined, error: { code, detail } }) as never
 
 export const importStatus = (changes: Partial<HistoryImportOut> = {}): HistoryImportOut => ({
   status: 'running',
