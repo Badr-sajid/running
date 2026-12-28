@@ -72,7 +72,7 @@ Remesure interrompue : le crédit Anthropic du compte a été épuisé après 3 
 | Semi, 12 semaines | 2 (bande T à la 1re, corrigée à la 2e) | 100 s |
 | Marathon, 16 semaines | 1 | 155 s |
 
-Les 3 Plans terminés sont conformes. Une mesure sur 3 Plans ne permet pas de conclure : à refaire sur 10 Plans quand le crédit sera rechargé.
+Les 3 Plans terminés sont conformes. Badr juge les temps suffisants (28/12/2026) : la remesure n'est pas refaite.
 
 ## Rejeu en CI
 

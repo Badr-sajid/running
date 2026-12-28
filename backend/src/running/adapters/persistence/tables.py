@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Integer,
     MetaData,
@@ -237,4 +238,31 @@ llm_call = Table(
     Column("outcome", Text, nullable=False),
     Column("job_id", BigInteger),
     Column("created_at", TS, nullable=False),
+)
+
+run_attachment = Table(
+    "run_attachment",
+    metadata,
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("started_at", DateTime(timezone=False), nullable=False),
+    Column("day", Date, nullable=False),
+    Column("distance_m", Integer, nullable=False),
+    Column("workout_id", Uuid, ForeignKey("workout.id")),
+    Column("status", Text, nullable=False),
+    Column("reason", Text),
+    Column("decided_at", TS, nullable=False),
+)
+
+feeling = Table(
+    "feeling",
+    metadata,
+    Column("athlete_id", Uuid, primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("value", Text, nullable=False),
+    Column("recorded_at", TS, nullable=False),
+    ForeignKeyConstraint(
+        ["athlete_id", "icu_activity_id"],
+        ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
+    ),
 )

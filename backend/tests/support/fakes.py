@@ -17,6 +17,8 @@ from running.application.ports.facts import (
 from running.application.ports.jobs import JobState
 from running.application.ports.source import Raw, SourceFailure
 from running.application.ports.store import SyncStatus
+from running.domain.attachment import Attachment
+from running.domain.feeling import GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
@@ -57,6 +59,8 @@ class Memory:
     outbox: list[dict] = field(default_factory=list)
     publication: dict[UUID, PublicationStatus] = field(default_factory=dict)
     llm_calls: list[tuple[UUID, LlmCallRecord]] = field(default_factory=list)
+    attachments: dict[tuple[UUID, str], Attachment] = field(default_factory=dict)
+    feelings: dict[tuple[UUID, str], GivenFeeling] = field(default_factory=dict)
 
 
 class FakeTx:
@@ -189,6 +193,59 @@ class FakeTx:
 
     def workout(self, workout_id):
         return self.m.workouts.get(workout_id)
+
+    def attachments(self, athlete_id):
+        return sorted(
+            (
+                replace(a, locked=(who, rid) in self.m.feelings)
+                for (who, rid), a in self.m.attachments.items()
+                if who == athlete_id
+            ),
+            key=lambda a: a.started_at,
+        )
+
+    def feeling(self, athlete_id, icu_activity_id):
+        return self.m.feelings.get((athlete_id, icu_activity_id))
+
+    def add_feeling(self, athlete_id, feeling):
+        key = (athlete_id, feeling.icu_activity_id)
+        assert key in self.m.attachments, "a Ressenti needs its attachment row"
+        self.m.feelings.setdefault(key, feeling)
+
+    def save_attachments(self, athlete_id, attachments, at):
+        for a in attachments:
+            self.m.attachments[(athlete_id, a.icu_activity_id)] = a
+            holders = [
+                x.icu_activity_id
+                for (who, _), x in self.m.attachments.items()
+                if who == athlete_id
+                and x.workout_id is not None
+                and x.workout_id == a.workout_id
+                and x.status.value in ("proposed", "confirmed")
+            ]
+            assert len(holders) <= 1, f"two runs hold one Séance: {holders}"
+
+    def erase_trial_state(self, athlete_id):
+        plans = {i for i, (who, _) in self.m.plans.items() if who == athlete_id}
+        self.m.attachments = {
+            k: v for k, v in self.m.attachments.items() if k[0] != athlete_id
+        }
+        self.m.feelings = {
+            k: v for k, v in self.m.feelings.items() if k[0] != athlete_id
+        }
+        self.m.outbox = [o for o in self.m.outbox if o.get("athlete_id") != athlete_id]
+        self.m.workouts = {
+            i: w for i, w in self.m.workouts.items() if w.plan_id not in plans
+        }
+        self.m.plans = {i: v for i, v in self.m.plans.items() if i not in plans}
+        self.m.goals = {i: v for i, v in self.m.goals.items() if v[0] != athlete_id}
+        self.m.thresholds.pop(athlete_id, None)
+        self.m.profiles.pop(athlete_id, None)
+
+    def set_workout_status(self, workout_id, status):
+        self.m.workouts[workout_id] = replace(
+            self.m.workouts[workout_id], status=status
+        )
 
     def enqueue_publication(self, athlete_id, workout_id, operation, at):
         self.m.outbox.append(
@@ -362,6 +419,7 @@ class FakeFacts:
         self.known: dict[str, date] = {}  # activity id → day
         self.cover_since: date | None = None
         self.run_days: list[RunDay] = []
+        self.received: list[ReceivedRun] = []
 
     def best_efforts(self, since: date) -> list[BestEffort]:
         return [e for e in self.efforts if e.day >= since]
@@ -383,6 +441,12 @@ class FakeFacts:
 
     def runs(self, since: date) -> list[RunDay]:
         return sorted((r for r in self.run_days if r.day >= since), key=lambda r: r.day)
+
+    def received_runs(self, since: datetime) -> list[ReceivedRun]:
+        return sorted(
+            (r for r in self.received if r.started_at >= since),
+            key=lambda r: r.started_at,
+        )
 
     def load_days(self, since: date) -> list[LoadDay]:
         return [d for d in self.load if d.day >= since]

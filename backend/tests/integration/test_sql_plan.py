@@ -12,6 +12,8 @@ from support.fake_athletes import NOW
 from running.adapters.persistence.athletes import SqlAthletes
 from running.adapters.persistence.store import SqlStore
 from running.bootstrap.jobs import jobs as procrastinate_jobs
+from running.domain.attachment import Attachment, AttachmentStatus, Reason
+from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.hr_zones import to_five
 from running.domain.intensity import IntensityRef, PaceBand, goal_pace
 from running.domain.pace_threshold import Origin, ThresholdStatus, ThresholdVersion
@@ -262,3 +264,110 @@ def test_generation_and_publication_jobs_are_queued(world, empty_app) -> None:
                 ),
                 {"a": str(athlete_id)},
             )
+
+
+def _attached(rid, w, status, metres=10000, hour=18):
+    day = w.day
+    return Attachment(
+        rid,
+        datetime(day.year, day.month, day.day, hour, 0),
+        day,
+        metres,
+        None if status is AttachmentStatus.UNPLANNED else w.id,
+        status,
+        None if status is AttachmentStatus.UNPLANNED else Reason.SAME_DAY,
+    )
+
+
+def test_a_longer_run_takes_the_seance_in_one_transaction(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters, PlanStatus.ACTIVE)
+    w = workout(
+        p.id,
+        date(2027, 1, 5),
+        SessionType.EASY,
+        Volume(10000, VolumeUnit.METRES),
+        IntensityRef.Z2,
+    )
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_workouts(p.id, [w])
+        tx.save_attachments(
+            athlete_id,
+            [_attached("short", w, AttachmentStatus.CONFIRMED, 6000, 7)],
+            NOW,
+        )
+        tx.set_workout_status(w.id, WorkoutStatus.DONE)
+    freed = _attached("short", w, AttachmentStatus.UNPLANNED, 6000, 7)
+    longer = _attached("long", w, AttachmentStatus.CONFIRMED, 12000)
+    with store.transaction() as tx:  # the freed holder first: the index holds
+        tx.save_attachments(athlete_id, [freed, longer], NOW)
+    with store.transaction() as tx:
+        assert tx.attachments(athlete_id) == [freed, longer]
+        assert tx.workout(w.id).status is WorkoutStatus.DONE
+    with pytest.raises(IntegrityError), store.transaction() as tx:
+        tx.save_attachments(
+            athlete_id, [_attached("third", w, AttachmentStatus.CONFIRMED)], NOW
+        )
+
+
+def test_the_trial_reset_keeps_history_costs_and_parameters(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters, PlanStatus.ACTIVE)
+    w = workout(
+        p.id,
+        date(2027, 1, 5),
+        SessionType.EASY,
+        Volume(10000, VolumeUnit.METRES),
+        IntensityRef.Z2,
+    )
+    call = LlmCallRecord(
+        "plan", "claude-opus-5-5", "medium", 1, 10, 20, 0.1, 3.0, "ok", None, NOW
+    )
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_workouts(p.id, [w])
+        tx.enqueue_publication(athlete_id, w.id, "upsert", NOW)
+        tx.save_attachments(
+            athlete_id, [_attached("a", w, AttachmentStatus.CONFIRMED)], NOW
+        )
+        tx.add_llm_call(athlete_id, call)
+        tx.erase_trial_state(athlete_id)
+    with store.transaction() as tx:
+        assert tx.attachments(athlete_id) == []
+        assert tx.plans(athlete_id, frozenset(PlanStatus)) == []
+        assert tx.latest_goal(athlete_id) is None
+        assert tx.thresholds(athlete_id) == []
+        assert tx.profile(athlete_id) is None
+        assert tx.pending_publications(athlete_id, 10) == []
+        assert len(tx.llm_calls_since(athlete_id, NOW - timedelta(days=1))) == 1
+        assert tx.parameters(parameters) == P
+
+
+def test_a_feeling_is_written_once_and_locks_its_attachment(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters, PlanStatus.ACTIVE)
+    w = workout(
+        p.id,
+        date(2027, 1, 5),
+        SessionType.EASY,
+        Volume(10000, VolumeUnit.METRES),
+        IntensityRef.Z2,
+    )
+    first = GivenFeeling("a", Feeling.HARD, NOW)
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_workouts(p.id, [w])
+        tx.save_attachments(
+            athlete_id, [_attached("a", w, AttachmentStatus.CONFIRMED)], NOW
+        )
+        tx.add_feeling(athlete_id, first)
+        tx.add_feeling(athlete_id, GivenFeeling("a", Feeling.EASY, NOW))  # ignored
+    with store.transaction() as tx:
+        assert tx.feeling(athlete_id, "a") == first
+        assert tx.feeling(athlete_id, "b") is None
+        (a,) = tx.attachments(athlete_id)
+        assert a.locked
+        tx.erase_trial_state(athlete_id)  # the feeling goes before its attachment
+    with store.transaction() as tx:
+        assert tx.feeling(athlete_id, "a") is None

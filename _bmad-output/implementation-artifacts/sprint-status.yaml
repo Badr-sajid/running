@@ -78,9 +78,9 @@ development_status:
   3-18-juger-la-crédibilité-du-plan: backlog
   epic-3-retrospective: optional
 
-  epic-4: backlog
-  4-1-retrouver-ma-course-sur-la-bonne-séance: backlog
-  4-2-donner-mon-ressenti-avant-les-chiffres: backlog
+  epic-4: in-progress
+  4-1-retrouver-ma-course-sur-la-bonne-séance: review
+  4-2-donner-mon-ressenti-avant-les-chiffres: review
   4-3-confirmer-un-rattachement-incertain: backlog
   4-4-voir-si-j-ai-respecté-chaque-bloc: backlog
   4-5-lire-mes-données-essentielles: backlog

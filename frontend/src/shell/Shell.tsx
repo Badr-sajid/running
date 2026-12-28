@@ -12,6 +12,7 @@ import Profile, { EditFirstName } from '../screens/Profile'
 import ProfileDetailsEdit from '../screens/ProfileDetailsEdit'
 import RunnerProfile from '../screens/RunnerProfile'
 import Sync from '../screens/Sync'
+import FeelingQueue from '../run/FeelingQueue'
 import ConnectionBanner from '../ui/ConnectionBanner'
 import { NavigationContext, TABS, type TabId } from './navigation'
 import TabBar from './TabBar'
@@ -87,6 +88,7 @@ export default function Shell({ me, onMeChange }: Props) {
         <ConnectionBanner />
         {(screens[name] ?? screens[ROOTS[tab]])(arg)}
       </main>
+      <FeelingQueue />
       <TabBar
         active={tab}
         onSelect={select}

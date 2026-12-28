@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAiCostData, GetAiCostResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetRunnerProfileData, GetRunnerProfileResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
+import type { GetAiCostData, GetAiCostResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPendingActionsData, GetPendingActionsResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetRunnerProfileData, GetRunnerProfileResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostFeelingData, PostFeelingErrors, PostFeelingResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -252,3 +252,22 @@ export const getPublication = <ThrowOnError extends boolean = false>(options?: O
  * « Resynchroniser »: no Séance twice; refused while publication is off.
  */
 export const postResync = <ThrowOnError extends boolean = false>(options?: Options<PostResyncData, ThrowOnError>): RequestResult<PostResyncResponses, PostResyncErrors, ThrowOnError> => (options?.client ?? client).post<PostResyncResponses, PostResyncErrors, ThrowOnError>({ url: '/publication/resync', ...options });
+
+/**
+ * Get Pending Actions
+ */
+export const getPendingActions = <ThrowOnError extends boolean = false>(options?: Options<GetPendingActionsData, ThrowOnError>): RequestResult<GetPendingActionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPendingActionsResponses, unknown, ThrowOnError>({ url: '/pending-actions', ...options });
+
+/**
+ * Post Feeling
+ *
+ * One tap, kept for good: sent again, the same Ressenti comes back (FR12).
+ */
+export const postFeeling = <ThrowOnError extends boolean = false>(options: Options<PostFeelingData, ThrowOnError>): RequestResult<PostFeelingResponses, PostFeelingErrors, ThrowOnError> => (options.client ?? client).post<PostFeelingResponses, PostFeelingErrors, ThrowOnError>({
+    url: '/feelings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

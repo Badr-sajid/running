@@ -13,8 +13,16 @@ from running.api.problems import (
     problem,
     problems,
 )
+from running.api.runs import router as runs_router
 from running.api.services import S, Services
-from running.application import history_import, me, runner_profile, sync, threshold
+from running.application import (
+    feelings,
+    history_import,
+    me,
+    runner_profile,
+    sync,
+    threshold,
+)
 from running.domain.athlete import Athlete
 from running.domain.pace_threshold import ThresholdVersion
 from running.domain.runner_profile import DAYS, RunnerProfile, Unavailability
@@ -63,8 +71,10 @@ class JobOut(BaseModel):
 
 class LastRun(BaseModel):
     started_at: datetime
-    distance_m: int
-    moving_time_s: int
+    # None while the run waits for its Ressenti (AD-23).
+    distance_m: int | None
+    moving_time_s: int | None
+    figures_hidden: bool
 
 
 class SyncStatusOut(BaseModel):
@@ -335,7 +345,7 @@ def create_app(services: Services) -> FastAPI:
         athlete_id = s.current_athlete()
         with s.store.transaction() as tx:
             saved = tx.sync_status(athlete_id)
-        latest = s.decision_facts.latest_run()
+        latest = feelings.latest_run(s.store, s.decision_facts, athlete_id)
         return SyncStatusOut(
             reception_ok=saved.reception_ok if saved else None,
             reception_code=saved.reception_code if saved else None,
@@ -345,6 +355,7 @@ def create_app(services: Services) -> FastAPI:
                     started_at=latest.started_at,
                     distance_m=latest.distance_m,
                     moving_time_s=latest.moving_time_s,
+                    figures_hidden=latest.figures_hidden,
                 )
                 if latest
                 else None
@@ -390,4 +401,5 @@ def create_app(services: Services) -> FastAPI:
         return _threshold_out(s)
 
     app.include_router(plans_router)
+    app.include_router(runs_router)
     return app

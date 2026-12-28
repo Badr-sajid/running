@@ -34,9 +34,11 @@ export default function Sync() {
         ) : data.reception_ok ? (
           <p className="body">
             <span aria-hidden="true">✅ </span>
-            {run
-              ? `Dernière Course reçue : ${km(run.distance_m)}, ${when(new Date(run.started_at))}.`
-              : 'Aucune Course reçue pour l’instant.'}
+            {!run
+              ? 'Aucune Course reçue pour l’instant.'
+              : run.figures_hidden || run.distance_m === null
+                ? `Dernière Course reçue ${when(new Date(run.started_at))} : Ressenti à donner.`
+                : `Dernière Course reçue : ${km(run.distance_m)}, ${when(new Date(run.started_at))}.`}
           </p>
         ) : (
           <p className="banner banner--warning">

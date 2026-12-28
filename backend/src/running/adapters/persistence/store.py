@@ -12,6 +12,8 @@ from sqlalchemy.dialects.postgresql import insert as upsert
 
 from running.adapters.persistence import tables as t
 from running.application.ports.store import SyncStatus
+from running.domain.attachment import Attachment, AttachmentStatus, Reason
+from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.intensity import HrBand, IntensityRef, PaceBand
 from running.domain.pace_threshold import Origin, ThresholdStatus, ThresholdVersion
@@ -527,6 +529,110 @@ class SqlTx:
         )
 
     # llm_call
+    def attachments(self, athlete_id: UUID) -> list[Attachment]:
+        c, f = t.run_attachment, t.feeling
+        given = (
+            select(f.c.icu_activity_id)
+            .where(f.c.athlete_id == c.c.athlete_id)
+            .where(f.c.icu_activity_id == c.c.icu_activity_id)
+            .exists()
+        )
+        rows = self._c.execute(
+            select(c, given.label("locked"))
+            .where(c.c.athlete_id == athlete_id)
+            .order_by(c.c.started_at)
+        ).all()
+        return [
+            Attachment(
+                r.icu_activity_id,
+                r.started_at,
+                r.day,
+                r.distance_m,
+                r.workout_id,
+                AttachmentStatus(r.status),
+                Reason(r.reason) if r.reason else None,
+                r.locked,
+            )
+            for r in rows
+        ]
+
+    def save_attachments(
+        self, athlete_id: UUID, attachments: list[Attachment], at: datetime
+    ) -> None:
+        c = t.run_attachment
+        for a in attachments:  # one by one: the one-holder index sees each step
+            values = {
+                "started_at": a.started_at,
+                "day": a.day,
+                "distance_m": a.distance_m,
+                "workout_id": a.workout_id,
+                "status": a.status.value,
+                "reason": a.reason.value if a.reason else None,
+                "decided_at": at,
+            }
+            self._c.execute(
+                upsert(c)
+                .values(
+                    athlete_id=athlete_id, icu_activity_id=a.icu_activity_id, **values
+                )
+                .on_conflict_do_update(
+                    index_elements=[c.c.athlete_id, c.c.icu_activity_id], set_=values
+                )
+            )
+
+    def feeling(self, athlete_id: UUID, icu_activity_id: str) -> GivenFeeling | None:
+        f = t.feeling
+        row = self._c.execute(
+            select(f)
+            .where(f.c.athlete_id == athlete_id)
+            .where(f.c.icu_activity_id == icu_activity_id)
+        ).one_or_none()
+        if row is None:
+            return None
+        return GivenFeeling(row.icu_activity_id, Feeling(row.value), row.recorded_at)
+
+    def add_feeling(self, athlete_id: UUID, feeling: GivenFeeling) -> None:
+        self._c.execute(
+            upsert(t.feeling)
+            .values(
+                athlete_id=athlete_id,
+                icu_activity_id=feeling.icu_activity_id,
+                value=feeling.value.value,
+                recorded_at=feeling.recorded_at,
+            )
+            .on_conflict_do_nothing()
+        )
+
+    def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None:
+        self._c.execute(
+            update(t.workout)
+            .where(t.workout.c.id == workout_id)
+            .values(status=status.value)
+        )
+
+    def erase_trial_state(self, athlete_id: UUID) -> None:
+        plans = select(t.plan.c.id).where(t.plan.c.athlete_id == athlete_id)
+        workouts = select(t.workout.c.id).where(t.workout.c.plan_id.in_(plans))
+        for statement in (
+            delete(t.feeling).where(t.feeling.c.athlete_id == athlete_id),
+            delete(t.run_attachment).where(t.run_attachment.c.athlete_id == athlete_id),
+            delete(t.publication_outbox).where(
+                t.publication_outbox.c.athlete_id == athlete_id
+            ),
+            delete(t.step).where(t.step.c.workout_id.in_(workouts)),
+            delete(t.workout).where(t.workout.c.plan_id.in_(plans)),
+            # replaces_id points inside the same rows: cleared first.
+            update(t.plan)
+            .where(t.plan.c.athlete_id == athlete_id)
+            .values(replaces_id=None),
+            delete(t.plan).where(t.plan.c.athlete_id == athlete_id),
+            delete(t.goal).where(t.goal.c.athlete_id == athlete_id),
+            delete(t.pace_threshold).where(t.pace_threshold.c.athlete_id == athlete_id),
+            delete(t.unavailability).where(t.unavailability.c.athlete_id == athlete_id),
+            delete(t.runner_profile).where(t.runner_profile.c.athlete_id == athlete_id),
+        ):
+            self._c.execute(statement)
+
     def add_llm_call(self, athlete_id: UUID, call: LlmCallRecord) -> None:
         self._c.execute(
             insert(t.llm_call).values(athlete_id=athlete_id, **asdict(call))

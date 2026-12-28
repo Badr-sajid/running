@@ -2,7 +2,7 @@
 
 import threading
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 import duckdb
@@ -82,6 +82,18 @@ class LakeFacts:
             since,
         )
         return [RunDay(day, int(distance or 0)) for day, distance in rows]
+
+    def received_runs(self, since: datetime) -> list[ReceivedRun]:
+        rows = self._rows(
+            f"SELECT icu_activity_id, started_at, distance_m, moving_time_s"
+            f" FROM {GOLD}.gold_run WHERE started_at >= ? AND NOT source_deleted"
+            " ORDER BY started_at",
+            since,
+        )
+        return [
+            ReceivedRun(i, started, int(distance or 0), int(moving or 0))
+            for i, started, distance, moving in rows
+        ]
 
     def activity_ids(self, oldest: date, newest: date) -> set[str]:
         rows = self._rows(

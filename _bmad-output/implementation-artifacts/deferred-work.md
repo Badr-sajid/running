@@ -76,3 +76,15 @@ Construit et vérifié : domaine (allures ADR 0005, Séances, garde-fous, Métho
 - **[3.16] Une correction du seuil re-résout les Séances à partir de demain.** Celle du jour garde l'ancien seuil, ce qui répond au point laissé en 2.8.
 - ~~**[front] Test d'onboarding instable sous charge** (« the import starts on request… ») : environ 1 échec sur 10 lancements complets de vitest, jamais en isolé. Un `findByRole` attend au-delà de 1 s.~~ Corrigé le 2026-12-28 : la lecture renvoie l'import en cours une fois lancé, et l'attente de la barre va jusqu'à 3 s. 12 lancements complets sur 12 réussis ; à surveiller en CI.
 - **VoiceOver et texte à 200 %** à vérifier sur l'iPhone pour les nouveaux écrans : la sheet Consigne (focus sur le titre, arrière-plan inerte, retour au bouton), les semaines dépliables, « ≈ 5:40 /km » lu « environ 5 minutes 40 par kilomètre ».
+
+## Epic 4 : rattachement et Ressenti (2026-12-28)
+
+Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande de Badr. À reprendre si le rapport 1.6 change la donne (laps, GAP).
+
+- **[4.1] Conformité** : AD-22 la calcule au passage à `confirmed`. Elle vient avec la story 4.4 ; le rattachement ne la calcule pas encore.
+- **[4.1] Séance manquée** : `advance_calendar` (AD-21) n'existe pas encore. Une Séance de la veille non réalisée reste `planned`, et le rattachement accepte `planned` ou `missed`.
+- **[4.1] Effacement de l'état d'essai** : il faut le lancer sur le VPS **avant** de déployer la 4.2 (docs/procedures/story-4-1-effacer-l-essai.md).
+- **[4.2] Feedback** : `record_feeling` mettra la tâche Feedback en file dans sa transaction avec la story 4.7. D'ici là, la sheet se ferme après l'envoi, sans « Analyse en cours… ».
+- **[4.2] Sheets pendant une saisie** : UX-DR9 veut qu'aucune sheet ne s'ouvre pendant une saisie. La sheet Ressenti s'ouvre dès que la liste arrive : à régler avec la file de sheets complète (propositions, epic 6).
+- **[4.2] Focus après le Ressenti** : il ira sur « Mon avis (IA) » avec la story 4.7.
+- **[4.2] VoiceOver et texte à 200 %** : à vérifier sur l'iPhone (options en une colonne en grand texte).

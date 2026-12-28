@@ -76,6 +76,11 @@ class DecisionFacts(Protocol):
         """Ids of the activities of these days still present in intervals.icu."""
         ...
 
+    def received_runs(self, since: datetime) -> list[ReceivedRun]:
+        """Runs started from `since` on (local wall time), deleted ones left out,
+        oldest first: the ones eligible for an attachment (AD-15, AD-22)."""
+        ...
+
 
 class DescriptiveFacts(Protocol):
     def load_days(self, since: date) -> list[LoadDay]: ...

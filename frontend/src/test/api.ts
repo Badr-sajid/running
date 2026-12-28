@@ -68,7 +68,7 @@ export const syncStatus = (changes: Partial<SyncStatusOut> = {}): SyncStatusOut 
   reception_ok: true,
   reception_code: null,
   last_sync_at: '2026-12-27T19:03:10Z',
-  last_run: { started_at: '2026-12-27T08:00:01', distance_m: 7000, moving_time_s: 2238 },
+  last_run: { started_at: '2026-12-27T08:00:01', distance_m: 7000, moving_time_s: 2238, figures_hidden: false },
   active_job_id: null,
   ...changes,
 })
@@ -84,6 +84,7 @@ export function serve(onboarding: 'welcome' | 'import' | 'done', first_name: str
   vi.mocked(api.getJob).mockResolvedValue(answered({ job_id: 7, kind: 'sync', status: 'succeeded', steps_done: 2, steps_total: 2, step: null, error_code: null }))
   vi.mocked(api.getPlanState).mockResolvedValue(answered(planState()))
   vi.mocked(api.getPublication).mockResolvedValue(answered(publication()))
+  vi.mocked(api.getPendingActions).mockResolvedValue(answered({ feelings: [] }))
   vi.mocked(api.getAiCost).mockResolvedValue(answered({ month_eur: 0.43, budget_eur: 10, alert: false, calls: 2 }))
   vi.mocked(api.getGoalForm).mockResolvedValue(
     answered({ profile_validated: onboarding === 'done', first_possible_day: '2027-01-24', available_days: ['tue', 'thu', 'sun'], long_run_day: 'sun' }),

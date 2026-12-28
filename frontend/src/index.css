@@ -554,3 +554,30 @@ fieldset.field {
   padding: 0;
   margin: 0;
 }
+
+/* Ressenti (UX-DR32): three large taps; one column in large text */
+.feeling-options {
+  display: grid;
+  /* 6rem grows with the iOS text size: at 200 % the options stack in one column */
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--space-2);
+}
+
+.feeling-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 5.5rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+  color: inherit;
+  font: inherit;
+}
+
+.feeling-option__emoji {
+  font-size: 2rem;
+  line-height: 1;
+}

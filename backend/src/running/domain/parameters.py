@@ -62,6 +62,9 @@ class Parameters:
     chrono_weeks_per_point: int = 5
     chrono_max_gain: int = 4
     stop_days: int = 14
+    # attachment (AD-22, story 4.1): a run under this share of the planned distance
+    # is only proposed
+    attach_short_pct: int = 50
     # LLM (AD-7, NFR4)
     llm_plan_model: str = "claude-opus-5-5"
     llm_plan_effort: str = "medium"

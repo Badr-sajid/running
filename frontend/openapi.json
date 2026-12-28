@@ -1148,6 +1148,93 @@
           }
         }
       }
+    },
+    "/pending-actions": {
+      "get": {
+        "summary": "Get Pending Actions",
+        "operationId": "get_pending_actions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingActionsOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feelings": {
+      "post": {
+        "summary": "Post Feeling",
+        "description": "One tap, kept for good: sent again, the same Ressenti comes back (FR12).",
+        "operationId": "post_feeling",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeelingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeelingOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1449,6 +1536,58 @@
           "guard"
         ],
         "title": "FailedOut"
+      },
+      "FeelingIn": {
+        "properties": {
+          "icu_activity_id": {
+            "type": "string",
+            "title": "Icu Activity Id"
+          },
+          "value": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "normal",
+              "hard"
+            ],
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icu_activity_id",
+          "value"
+        ],
+        "title": "FeelingIn"
+      },
+      "FeelingOut": {
+        "properties": {
+          "icu_activity_id": {
+            "type": "string",
+            "title": "Icu Activity Id"
+          },
+          "value": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "normal",
+              "hard"
+            ],
+            "title": "Value"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icu_activity_id",
+          "value",
+          "recorded_at"
+        ],
+        "title": "FeelingOut"
       },
       "FirstName": {
         "properties": {
@@ -1907,19 +2046,38 @@
             "title": "Started At"
           },
           "distance_m": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Distance M"
           },
           "moving_time_s": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Moving Time S"
+          },
+          "figures_hidden": {
+            "type": "boolean",
+            "title": "Figures Hidden"
           }
         },
         "type": "object",
         "required": [
           "started_at",
           "distance_m",
-          "moving_time_s"
+          "moving_time_s",
+          "figures_hidden"
         ],
         "title": "LastRun"
       },
@@ -1975,6 +2133,54 @@
           "display_s_per_km"
         ],
         "title": "PaceOut"
+      },
+      "PendingActionsOut": {
+        "properties": {
+          "feelings": {
+            "items": {
+              "$ref": "#/components/schemas/PendingFeelingOut"
+            },
+            "type": "array",
+            "title": "Feelings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feelings"
+        ],
+        "title": "PendingActionsOut",
+        "description": "The automatic sheets, in their order (UX-DR9): the Ressentis, oldest first."
+      },
+      "PendingFeelingOut": {
+        "properties": {
+          "icu_activity_id": {
+            "type": "string",
+            "title": "Icu Activity Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "workout_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workout Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icu_activity_id",
+          "started_at",
+          "workout_name"
+        ],
+        "title": "PendingFeelingOut"
       },
       "PlanOut": {
         "properties": {

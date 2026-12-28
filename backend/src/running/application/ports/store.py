@@ -6,6 +6,8 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
+from running.domain.attachment import Attachment
+from running.domain.feeling import GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
@@ -17,6 +19,7 @@ from running.domain.plan import (
     Publication,
     PublicationStatus,
     StoredWorkout,
+    WorkoutStatus,
 )
 from running.domain.runner_profile import RunnerProfile
 
@@ -166,6 +169,31 @@ class Tx(Protocol):
     ) -> None: ...
 
     # llm_call (AD-7, NFR4)
+    # attachments (AD-22): written by attach_runs only
+    def attachments(self, athlete_id: UUID) -> list[Attachment]: ...
+
+    def save_attachments(
+        self, athlete_id: UUID, attachments: list[Attachment], at: datetime
+    ) -> None:
+        """Upsert, in the given order: a freed holder goes before its successor."""
+        ...
+
+    def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None: ...
+
+    # Ressenti (AD-23): insert only; a run with one has a locked attachment
+    def feeling(
+        self, athlete_id: UUID, icu_activity_id: str
+    ) -> GivenFeeling | None: ...
+
+    def add_feeling(self, athlete_id: UUID, feeling: GivenFeeling) -> None:
+        """Insert, or nothing if this run already has one."""
+        ...
+
+    def erase_trial_state(self, athlete_id: UUID) -> None:
+        """AR73: the Profil validation, thresholds, Objectifs, Plans, attachments
+        and publication requests go; the imported history and the costs stay."""
+        ...
+
     def add_llm_call(self, athlete_id: UUID, call: LlmCallRecord) -> None: ...
 
     def llm_calls_since(

@@ -29,6 +29,8 @@ DECISION_USE_CASES = [
     "plans.py",
     "plan_generation.py",
     "publication.py",
+    "attachment.py",
+    "feelings.py",
 ]
 
 

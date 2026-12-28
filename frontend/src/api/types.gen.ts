@@ -174,6 +174,38 @@ export type FailedOut = {
 };
 
 /**
+ * FeelingIn
+ */
+export type FeelingIn = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Value
+     */
+    value: 'easy' | 'normal' | 'hard';
+};
+
+/**
+ * FeelingOut
+ */
+export type FeelingOut = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Value
+     */
+    value: 'easy' | 'normal' | 'hard';
+    /**
+     * Recorded At
+     */
+    recorded_at: string;
+};
+
+/**
  * FirstName
  */
 export type FirstName = {
@@ -431,11 +463,15 @@ export type LastRun = {
     /**
      * Distance M
      */
-    distance_m: number;
+    distance_m: number | null;
     /**
      * Moving Time S
      */
-    moving_time_s: number;
+    moving_time_s: number | null;
+    /**
+     * Figures Hidden
+     */
+    figures_hidden: boolean;
 };
 
 /**
@@ -468,6 +504,36 @@ export type PaceOut = {
      * Display S Per Km
      */
     display_s_per_km: number;
+};
+
+/**
+ * PendingActionsOut
+ *
+ * The automatic sheets, in their order (UX-DR9): the Ressentis, oldest first.
+ */
+export type PendingActionsOut = {
+    /**
+     * Feelings
+     */
+    feelings: Array<PendingFeelingOut>;
+};
+
+/**
+ * PendingFeelingOut
+ */
+export type PendingFeelingOut = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Workout Name
+     */
+    workout_name: string | null;
 };
 
 /**
@@ -1828,3 +1894,52 @@ export type PostResyncResponses = {
 };
 
 export type PostResyncResponse = PostResyncResponses[keyof PostResyncResponses];
+
+export type GetPendingActionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/pending-actions';
+};
+
+export type GetPendingActionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PendingActionsOut;
+};
+
+export type GetPendingActionsResponse = GetPendingActionsResponses[keyof GetPendingActionsResponses];
+
+export type PostFeelingData = {
+    body: FeelingIn;
+    path?: never;
+    query?: never;
+    url: '/feelings';
+};
+
+export type PostFeelingErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostFeelingError = PostFeelingErrors[keyof PostFeelingErrors];
+
+export type PostFeelingResponses = {
+    /**
+     * Successful Response
+     */
+    201: FeelingOut;
+};
+
+export type PostFeelingResponse = PostFeelingResponses[keyof PostFeelingResponses];
