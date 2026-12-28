@@ -69,6 +69,7 @@ class Memory:
     feedbacks: dict[tuple[UUID, str], Feedback] = field(default_factory=dict)
     notes: dict[tuple[UUID, str], str] = field(default_factory=dict)
     chores: list = field(default_factory=list)
+    reviews: dict = field(default_factory=dict)
 
 
 class FakeTx:
@@ -212,6 +213,12 @@ class FakeTx:
             key=lambda a: a.started_at,
         )
 
+    def review(self, plan_id):
+        return self.m.reviews.get(plan_id)
+
+    def save_review(self, athlete_id, plan_id, body, at):
+        self.m.reviews.setdefault(plan_id, body)
+
     def record_chore(self, run):
         self.m.chores.append(run)
 
@@ -268,6 +275,7 @@ class FakeTx:
 
     def erase_trial_state(self, athlete_id):
         plans = {i for i, (who, _) in self.m.plans.items() if who == athlete_id}
+        self.m.reviews = {k: v for k, v in self.m.reviews.items() if k not in plans}
         self.m.attachments = {
             k: v for k, v in self.m.attachments.items() if k[0] != athlete_id
         }

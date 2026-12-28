@@ -11,6 +11,7 @@ from running.application.notes import NoteError
 from running.application.plans import PlanError
 from running.application.ports.source import SourceFailure
 from running.application.publication import PublicationDisabled
+from running.application.review import ReviewError
 from running.application.runner_profile import (
     ProfileAlreadyValidated,
     ProfileNotValidated,
@@ -111,6 +112,12 @@ def add_problem_handlers(app: FastAPI) -> None:
     def note_refused(_: Request, error: NoteError) -> JSONResponse:
         status = 404 if error.code == "RUN_NOT_FOUND" else 422
         return problem(status, error.code, "Note refused", error.message)
+
+    @app.exception_handler(ReviewError)
+    def review_refused(_: Request, error: ReviewError) -> JSONResponse:
+        status = 404 if error.code == "PLAN_NOT_FOUND" else 409
+        data = {"pending": ",".join(error.pending)} if error.pending else None
+        return problem(status, error.code, "Review refused", str(error), data)
 
     @app.exception_handler(PlanError)
     def plan_refused(_: Request, error: PlanError) -> JSONResponse:

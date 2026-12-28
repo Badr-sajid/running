@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from running.api.problems import problems
 from running.api.services import S
-from running.application import ai_cost, plans, publication
+from running.application import ai_cost, plans, publication, review
 from running.application.cap_warning import plan_cap_warnings
 from running.application.run_detail import run_of_workout
 from running.application.run_list import RunItem, free_runs_by_week
@@ -708,4 +708,100 @@ def post_resync(s: S) -> JobAccepted:
     """« Resynchroniser »: no Séance twice; refused while publication is off."""
     return JobAccepted(
         job_id=publication.resync(s.store, s.jobs(), s.clock, s.current_athlete())
+    )
+
+
+# --- The Bilan (story 5.4) ---
+
+
+class CancelledOut(BaseModel):
+    name: str
+    day: date
+    reason: str
+
+
+class RecordOut(BaseModel):
+    distance_m: int
+    time_s: int
+    day: date
+
+
+class FreeRunLine(BaseModel):
+    icu_activity_id: str
+    day: date
+    distance_m: int
+    feeling: Literal["easy", "normal", "hard"]
+
+
+class ReviewOut(BaseModel):
+    """Frozen once, without AI (FR8, AR28, UX-DR28)."""
+
+    plan_id: UUID
+    ended: Literal["finished", "cancelled"]
+    first_day: date
+    last_day: date
+    goal_distance_m: int
+    goal_time_s: int
+    race: bool
+    chrono_s: int | None  # None: « pas de chrono »
+    planned_m: int
+    done_m: int
+    sessions_planned: int
+    sessions_done: int
+    sessions_missed: int
+    cancelled: list[CancelledOut]
+    compliance_pct: int | None
+    evaluated: int
+    not_evaluable: int
+    ctl_start: float | None = Field(description="Indicative only (AD-26).")
+    ctl_end: float | None = Field(description="Indicative only (AD-26).")
+    records: list[RecordOut]
+    feelings: dict[str, int]
+    free_runs: list[FreeRunLine]
+    partial: bool  # intervals.icu did not answer: the runs received only
+
+
+@router.get("/plans/{plan_id}/review", responses=problems(404, 409))
+def get_review(plan_id: UUID, s: S) -> ReviewOut:
+    """409 FEELING_REQUIRED (data.pending: the runs) until every Ressenti is given."""
+    r = review.plan_review(
+        s.store,
+        s.decision_facts,
+        s.descriptive_facts,
+        s.clock,
+        s.current_athlete(),
+        plan_id,
+    )
+    return ReviewOut(
+        plan_id=UUID(r.plan_id),
+        ended=r.ended,  # type: ignore[arg-type]
+        first_day=r.first_day,
+        last_day=r.last_day,
+        goal_distance_m=r.goal_distance_m,
+        goal_time_s=r.goal_time_s,
+        race=r.race,
+        chrono_s=r.chrono_s,
+        planned_m=r.planned_m,
+        done_m=r.done_m,
+        sessions_planned=r.sessions_planned,
+        sessions_done=r.sessions_done,
+        sessions_missed=r.sessions_missed,
+        cancelled=[CancelledOut(**c.__dict__) for c in r.cancelled],
+        compliance_pct=r.compliance_pct,
+        evaluated=r.evaluated,
+        not_evaluable=r.not_evaluable,
+        ctl_start=r.ctl_start,
+        ctl_end=r.ctl_end,
+        records=[RecordOut(**e.__dict__) for e in r.records],
+        feelings=r.feelings,
+        free_runs=[
+            FreeRunLine(
+                icu_activity_id=f.icu_activity_id,
+                day=f.day,
+                distance_m=f.distance_m,
+                feeling=f.feeling.value,  # type: ignore[arg-type]
+            )
+            for f in r.free_runs
+        ],
+        partial=r.partial,
     )

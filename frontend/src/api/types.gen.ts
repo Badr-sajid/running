@@ -131,6 +131,24 @@ export type BlockOut = {
 };
 
 /**
+ * CancelledOut
+ */
+export type CancelledOut = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
  * ChartOut
  *
  * The graph by type (story 4.17); `message` replaces a misleading curve.
@@ -359,6 +377,28 @@ export type FirstName = {
      * First Name
      */
     first_name: string;
+};
+
+/**
+ * FreeRunLine
+ */
+export type FreeRunLine = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Feeling
+     */
+    feeling: 'easy' | 'normal' | 'hard';
 };
 
 /**
@@ -1132,6 +1172,112 @@ export type RepOut = {
      * Off Target
      */
     off_target: boolean;
+};
+
+/**
+ * ReviewOut
+ *
+ * Frozen once, without AI (FR8, AR28, UX-DR28).
+ */
+export type ReviewOut = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Ended
+     */
+    ended: 'finished' | 'cancelled';
+    /**
+     * First Day
+     */
+    first_day: string;
+    /**
+     * Last Day
+     */
+    last_day: string;
+    /**
+     * Goal Distance M
+     */
+    goal_distance_m: number;
+    /**
+     * Goal Time S
+     */
+    goal_time_s: number;
+    /**
+     * Race
+     */
+    race: boolean;
+    /**
+     * Chrono S
+     */
+    chrono_s: number | null;
+    /**
+     * Planned M
+     */
+    planned_m: number;
+    /**
+     * Done M
+     */
+    done_m: number;
+    /**
+     * Sessions Planned
+     */
+    sessions_planned: number;
+    /**
+     * Sessions Done
+     */
+    sessions_done: number;
+    /**
+     * Sessions Missed
+     */
+    sessions_missed: number;
+    /**
+     * Cancelled
+     */
+    cancelled: Array<CancelledOut>;
+    /**
+     * Compliance Pct
+     */
+    compliance_pct: number | null;
+    /**
+     * Evaluated
+     */
+    evaluated: number;
+    /**
+     * Not Evaluable
+     */
+    not_evaluable: number;
+    /**
+     * Ctl Start
+     *
+     * Indicative only (AD-26).
+     */
+    ctl_start: number | null;
+    /**
+     * Ctl End
+     *
+     * Indicative only (AD-26).
+     */
+    ctl_end: number | null;
+    /**
+     * Records
+     */
+    records: Array<RecordOut>;
+    /**
+     * Feelings
+     */
+    feelings: {
+        [key: string]: number;
+    };
+    /**
+     * Free Runs
+     */
+    free_runs: Array<FreeRunLine>;
+    /**
+     * Partial
+     */
+    partial: boolean;
 };
 
 /**
@@ -2404,6 +2550,44 @@ export type PostResyncResponses = {
 };
 
 export type PostResyncResponse = PostResyncResponses[keyof PostResyncResponses];
+
+export type GetReviewData = {
+    body?: never;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/plans/{plan_id}/review';
+};
+
+export type GetReviewErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetReviewError = GetReviewErrors[keyof GetReviewErrors];
+
+export type GetReviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReviewOut;
+};
+
+export type GetReviewResponse = GetReviewResponses[keyof GetReviewResponses];
 
 export type GetPendingActionsData = {
     body?: never;

@@ -593,6 +593,21 @@ class SqlTx:
                 )
             )
 
+    def review(self, plan_id: UUID) -> dict | None:
+        r = t.plan_review
+        return self._c.execute(
+            select(r.c.body).where(r.c.plan_id == plan_id)
+        ).scalar_one_or_none()
+
+    def save_review(
+        self, athlete_id: UUID, plan_id: UUID, body: dict, at: datetime
+    ) -> None:
+        self._c.execute(
+            upsert(t.plan_review)
+            .values(plan_id=plan_id, athlete_id=athlete_id, body=body, computed_at=at)
+            .on_conflict_do_nothing(index_elements=[t.plan_review.c.plan_id])
+        )
+
     def record_chore(self, run: ChoreRun) -> None:
         self._c.execute(
             insert(t.chore_run).values(
@@ -775,6 +790,7 @@ class SqlTx:
         plans = select(t.plan.c.id).where(t.plan.c.athlete_id == athlete_id)
         workouts = select(t.workout.c.id).where(t.workout.c.plan_id.in_(plans))
         for statement in (
+            delete(t.plan_review).where(t.plan_review.c.athlete_id == athlete_id),
             delete(t.run_note).where(t.run_note.c.athlete_id == athlete_id),
             delete(t.feedback).where(t.feedback.c.athlete_id == athlete_id),
             delete(t.compliance).where(t.compliance.c.athlete_id == athlete_id),

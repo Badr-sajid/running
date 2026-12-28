@@ -4,6 +4,7 @@ import {
   getPlan,
   getPlanState,
   getPublication,
+  getReview,
   getWorkout,
   postAbandon,
   postAcceptance,
@@ -24,12 +25,13 @@ import {
   type PlanOut,
   type PlanStateOut,
   type PublicationOut,
+  type ReviewOut,
   type StepOut,
   type WeekOut,
   type WorkoutOut,
   type WorkoutSummary,
 } from '../api'
-import { send } from './http'
+import { ApiError, send } from './http'
 
 export type {
   AiCostOut,
@@ -70,3 +72,15 @@ export const cancelWorkout = (workoutId: string) =>
 export const readAiCost = () => send((signal) => getAiCost({ signal }))
 export const readPublication = () => send((signal) => getPublication({ signal }))
 export const resync = () => send((signal) => postResync({ signal }))
+
+// The Bilan (story 5.4): frozen once; until every Ressenti is given, the runs to ask.
+export type ReviewScreen = { review: ReviewOut; pending: [] } | { review: null; pending: string[] }
+export const readReview = async (planId: string): Promise<ReviewScreen> => {
+  try {
+    return { review: await send((signal) => getReview({ path: { plan_id: planId }, signal })), pending: [] }
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'FEELING_REQUIRED')
+      return { review: null, pending: (error.data.pending ?? '').split(',').filter(Boolean) }
+    throw error
+  }
+}

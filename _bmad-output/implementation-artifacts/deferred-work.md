@@ -122,3 +122,12 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
   Fréquence : au plus une Séance de moins que cette semaine ; qualité : une Séance
   rapide par semaine d'affûtage sauf celle de l'Épreuve. Seuils en paramètres.
 - Plages : ≤ 30 km → 2 semaines, au-delà → 3 (`taper_weeks_by_distance`).
+
+## Story 5.4 — Bilan
+
+- Calculé à la première ouverture une fois toutes les Ressentis données, puis figé
+  (`plan_review`, écrit une seule fois). Pas de calcul en tâche de fond.
+- « Records » : meilleur effort de chaque distance pendant le Plan qui bat tous ceux
+  d'avant (gold_best_effort). Chrono d'une date cible : meilleur effort sur la
+  distance de l'Objectif pendant le Plan, sinon « pas de chrono ».
+- `partial` : la réception était en échec au moment du calcul.

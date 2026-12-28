@@ -344,8 +344,12 @@ def test_the_trial_reset_keeps_history_costs_and_parameters(world) -> None:
             athlete_id, [_attached("a", w, AttachmentStatus.CONFIRMED)], NOW
         )
         tx.add_llm_call(athlete_id, call)
+        tx.save_review(athlete_id, p.id, {"done_m": 10000}, NOW)
+        tx.save_review(athlete_id, p.id, {"done_m": 1}, NOW)  # frozen once
+        assert tx.review(p.id) == {"done_m": 10000}
         tx.erase_trial_state(athlete_id)
     with store.transaction() as tx:
+        assert tx.review(p.id) is None
         assert tx.attachments(athlete_id) == []
         assert tx.plans(athlete_id, frozenset(PlanStatus)) == []
         assert tx.latest_goal(athlete_id) is None

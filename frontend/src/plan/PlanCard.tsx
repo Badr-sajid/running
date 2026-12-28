@@ -47,7 +47,14 @@ function WeekProgress({ done, total }: { done: number; total: number }) {
 }
 
 // The one card of the Accueil and of the Plan hub, chosen by the server (AR38, UX-DR30).
-export default function PlanCard({ state, onChange }: { state: PlanStateOut; onChange: () => void }) {
+type CardProps = {
+  state: PlanStateOut
+  onChange: () => void
+  // « Voir ton bilan » on the Accueil, « Bilan de ton plan » in the Plan hub (UX-DR6)
+  reviewLabel?: string
+}
+
+export default function PlanCard({ state, onChange, reviewLabel = 'Voir ton bilan' }: CardProps) {
   const { push } = useNavigation()
   const [error, setError] = useState<string | null>(null)
 
@@ -172,6 +179,9 @@ export default function PlanCard({ state, onChange }: { state: PlanStateOut; onC
               ? 'Toutes ses séances sont passées. Prochaine étape : un nouvel objectif.'
               : 'Ton calendrier ne garde aucune séance de ce Plan.'}
           </p>
+          {state.stopped_plan_id && (
+            <SecondaryButton onPress={() => push(`review:${state.stopped_plan_id}`)}>{reviewLabel}</SecondaryButton>
+          )}
           <PrimaryButton onPress={() => push('goal')}>Définir un objectif</PrimaryButton>
         </section>
       )

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getPlan, getPlanState, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postRefusal } from '../api'
+import { getPlan, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postRefusal } from '../api'
 import App from '../App'
 import type { PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -356,4 +356,60 @@ test('after the Épreuve without its run, the Accueil waits for it', async () =>
   expect(await screen.findByRole('heading', { name: 'J’attends ta dernière course' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Rafraîchir' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Définir un objectif' })).toBeDefined()
+})
+
+test('an ended Plan leads to its Bilan, counted without AI', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(planState({ card: 'stopped', stopped_plan_id: 'p0', stopped_finished: true })),
+  )
+  vi.mocked(getReview).mockResolvedValue(
+    answered({
+      plan_id: 'p0',
+      ended: 'finished',
+      first_day: '2027-01-05',
+      last_day: '2027-04-11',
+      goal_distance_m: 42195,
+      goal_time_s: 12600,
+      race: true,
+      chrono_s: 12480,
+      planned_m: 600000,
+      done_m: 571000,
+      sessions_planned: 60,
+      sessions_done: 55,
+      sessions_missed: 3,
+      cancelled: [{ name: 'Footing 8 km', day: '2027-02-02', reason: 'Annulée par toi.' }],
+      compliance_pct: 82,
+      evaluated: 40,
+      not_evaluable: 5,
+      ctl_start: 31.2,
+      ctl_end: 44.8,
+      records: [{ distance_m: 42195, time_s: 12480, day: '2027-04-11' }],
+      feelings: { easy: 20, normal: 30, hard: 7 },
+      free_runs: [],
+      partial: false,
+    }),
+  )
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir ton bilan' }))
+
+  expect(await screen.findByRole('heading', { name: 'Bilan de ton plan' })).toBeDefined()
+  expect(screen.getByText('571 km sur 600 km prévus')).toBeDefined()
+  expect(screen.getByText(/82 % en moyenne sur 40 Séances, 5 non évaluables à part/)).toBeDefined()
+  expect(screen.getByText(/indicative/)).toBeDefined()
+  expect(screen.getByText(/Annulée par toi/)).toBeDefined()
+})
+
+test('a Bilan waiting for a Ressenti asks for it first', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'stopped', stopped_plan_id: 'p0' })))
+  vi.mocked(getReview).mockResolvedValue({
+    data: undefined,
+    error: { code: 'FEELING_REQUIRED', data: { pending: 'i1,i2' } },
+  } as never)
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Bilan de ton plan' }))
+
+  expect(await screen.findByText(/Donne d’abord ton Ressenti sur ces Courses/)).toBeDefined()
+  expect(screen.getAllByRole('button', { name: /Course à compléter/ })).toHaveLength(2)
 })

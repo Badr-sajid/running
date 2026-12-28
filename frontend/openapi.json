@@ -1220,6 +1220,77 @@
         }
       }
     },
+    "/plans/{plan_id}/review": {
+      "get": {
+        "summary": "Get Review",
+        "description": "409 FEELING_REQUIRED (data.pending: the runs) until every Ressenti is given.",
+        "operationId": "get_review",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/pending-actions": {
       "get": {
         "summary": "Get Pending Actions",
@@ -2033,6 +2104,30 @@
         ],
         "title": "BlockOut"
       },
+      "CancelledOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "day",
+          "reason"
+        ],
+        "title": "CancelledOut"
+      },
       "ChartOut": {
         "properties": {
           "kind": {
@@ -2483,6 +2578,40 @@
           "first_name"
         ],
         "title": "FirstName"
+      },
+      "FreeRunLine": {
+        "properties": {
+          "icu_activity_id": {
+            "type": "string",
+            "title": "Icu Activity Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "feeling": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "normal",
+              "hard"
+            ],
+            "title": "Feeling"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icu_activity_id",
+          "day",
+          "distance_m",
+          "feeling"
+        ],
+        "title": "FreeRunLine"
       },
       "FreeRunOut": {
         "properties": {
@@ -3981,6 +4110,179 @@
           "off_target"
         ],
         "title": "RepOut"
+      },
+      "ReviewOut": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plan Id"
+          },
+          "ended": {
+            "type": "string",
+            "enum": [
+              "finished",
+              "cancelled"
+            ],
+            "title": "Ended"
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day"
+          },
+          "goal_distance_m": {
+            "type": "integer",
+            "title": "Goal Distance M"
+          },
+          "goal_time_s": {
+            "type": "integer",
+            "title": "Goal Time S"
+          },
+          "race": {
+            "type": "boolean",
+            "title": "Race"
+          },
+          "chrono_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chrono S"
+          },
+          "planned_m": {
+            "type": "integer",
+            "title": "Planned M"
+          },
+          "done_m": {
+            "type": "integer",
+            "title": "Done M"
+          },
+          "sessions_planned": {
+            "type": "integer",
+            "title": "Sessions Planned"
+          },
+          "sessions_done": {
+            "type": "integer",
+            "title": "Sessions Done"
+          },
+          "sessions_missed": {
+            "type": "integer",
+            "title": "Sessions Missed"
+          },
+          "cancelled": {
+            "items": {
+              "$ref": "#/components/schemas/CancelledOut"
+            },
+            "type": "array",
+            "title": "Cancelled"
+          },
+          "compliance_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compliance Pct"
+          },
+          "evaluated": {
+            "type": "integer",
+            "title": "Evaluated"
+          },
+          "not_evaluable": {
+            "type": "integer",
+            "title": "Not Evaluable"
+          },
+          "ctl_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctl Start",
+            "description": "Indicative only (AD-26)."
+          },
+          "ctl_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctl End",
+            "description": "Indicative only (AD-26)."
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordOut"
+            },
+            "type": "array",
+            "title": "Records"
+          },
+          "feelings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Feelings"
+          },
+          "free_runs": {
+            "items": {
+              "$ref": "#/components/schemas/FreeRunLine"
+            },
+            "type": "array",
+            "title": "Free Runs"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "ended",
+          "first_day",
+          "last_day",
+          "goal_distance_m",
+          "goal_time_s",
+          "race",
+          "chrono_s",
+          "planned_m",
+          "done_m",
+          "sessions_planned",
+          "sessions_done",
+          "sessions_missed",
+          "cancelled",
+          "compliance_pct",
+          "evaluated",
+          "not_evaluable",
+          "ctl_start",
+          "ctl_end",
+          "records",
+          "feelings",
+          "free_runs",
+          "partial"
+        ],
+        "title": "ReviewOut",
+        "description": "Frozen once, without AI (FR8, AR28, UX-DR28)."
       },
       "RunBlockOut": {
         "properties": {

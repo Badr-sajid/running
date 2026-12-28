@@ -183,6 +183,13 @@ class Tx(Protocol):
 
     def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None: ...
 
+    # The Bilan of a Plan (story 5.4): written once, never changed
+    def review(self, plan_id: UUID) -> dict | None: ...
+
+    def save_review(
+        self, athlete_id: UUID, plan_id: UUID, body: dict, at: datetime
+    ) -> None: ...
+
     # Backup and lake maintenance (story 4.14): kept when the trial is erased
     def record_chore(self, run: ChoreRun) -> None: ...
 

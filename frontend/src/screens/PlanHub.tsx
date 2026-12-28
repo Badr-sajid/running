@@ -13,7 +13,7 @@ export default function PlanHub() {
   return (
     <>
       <ScreenTitle>Plan</ScreenTitle>
-      {state.data && <PlanCard state={state.data} onChange={state.reload} />}
+      {state.data && <PlanCard state={state.data} onChange={state.reload} reviewLabel="Bilan de ton plan" />}
       <ul className="list">
         {active && <ListRow label="Plan actuel" onPress={() => push(`plan-view:${active.plan_id}`)} />}
         <ListRow label="Profil coureur" onPress={() => push('plan/runner-profile')} />

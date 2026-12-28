@@ -332,3 +332,12 @@ chore_run = Table(
     Column("ok", Boolean, nullable=False),
     Column("cause", Text),
 )
+
+plan_review = Table(
+    "plan_review",
+    metadata,
+    Column("plan_id", Uuid, ForeignKey("plan.id"), primary_key=True),
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), nullable=False),
+    Column("body", JSONB, nullable=False),
+    Column("computed_at", TS, nullable=False),
+)
