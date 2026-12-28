@@ -13,11 +13,13 @@ from running.application.ports.facts import (
     ReceivedRun,
     RestDay,
     RunDay,
+    RunSummary,
 )
 from running.application.ports.jobs import JobState
 from running.application.ports.source import Raw, SourceFailure
 from running.application.ports.store import SyncStatus
 from running.domain.attachment import Attachment
+from running.domain.compliance import RunLap, StoredCompliance
 from running.domain.feeling import GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
@@ -61,6 +63,7 @@ class Memory:
     llm_calls: list[tuple[UUID, LlmCallRecord]] = field(default_factory=list)
     attachments: dict[tuple[UUID, str], Attachment] = field(default_factory=dict)
     feelings: dict[tuple[UUID, str], GivenFeeling] = field(default_factory=dict)
+    compliances: dict[tuple[UUID, str], StoredCompliance] = field(default_factory=dict)
 
 
 class FakeTx:
@@ -204,6 +207,14 @@ class FakeTx:
             key=lambda a: a.started_at,
         )
 
+    def compliances(self, athlete_id):
+        return [c for (who, _), c in self.m.compliances.items() if who == athlete_id]
+
+    def save_compliance(self, athlete_id, compliance, parameter_set_id, at):
+        key = (athlete_id, compliance.icu_activity_id)
+        assert key in self.m.attachments, "a Conformité needs its attachment row"
+        self.m.compliances[key] = compliance
+
     def feeling(self, athlete_id, icu_activity_id):
         return self.m.feelings.get((athlete_id, icu_activity_id))
 
@@ -232,6 +243,9 @@ class FakeTx:
         }
         self.m.feelings = {
             k: v for k, v in self.m.feelings.items() if k[0] != athlete_id
+        }
+        self.m.compliances = {
+            k: v for k, v in self.m.compliances.items() if k[0] != athlete_id
         }
         self.m.outbox = [o for o in self.m.outbox if o.get("athlete_id") != athlete_id]
         self.m.workouts = {
@@ -383,6 +397,10 @@ class FakeSource:
         self.calls.append(f"streams {activity_id}")
         return {"time": [0, 1], "distance": [0.0, 4.0]}
 
+    def laps(self, activity_id: str) -> list[Raw]:
+        self.calls.append(f"laps {activity_id}")
+        return []
+
     def wellness(self, oldest: date, newest: date) -> list[Raw]:
         return []
 
@@ -420,6 +438,9 @@ class FakeFacts:
         self.cover_since: date | None = None
         self.run_days: list[RunDay] = []
         self.received: list[ReceivedRun] = []
+        self.summaries: dict[str, RunSummary] = {}
+        self.run_laps: dict[str, list[RunLap]] = {}
+        self.temperatures: dict[str, float] = {}
 
     def best_efforts(self, since: date) -> list[BestEffort]:
         return [e for e in self.efforts if e.day >= since]
@@ -450,6 +471,15 @@ class FakeFacts:
 
     def load_days(self, since: date) -> list[LoadDay]:
         return [d for d in self.load if d.day >= since]
+
+    def run(self, icu_activity_id: str) -> RunSummary | None:
+        return self.summaries.get(icu_activity_id)
+
+    def laps(self, icu_activity_id: str) -> list[RunLap]:
+        return list(self.run_laps.get(icu_activity_id, []))
+
+    def temperature_c(self, icu_activity_id: str) -> float | None:
+        return self.temperatures.get(icu_activity_id)
 
 
 def batch_statuses(store: FakeStore) -> list[BatchStatus]:

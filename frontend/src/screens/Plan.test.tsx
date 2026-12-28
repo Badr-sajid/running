@@ -144,6 +144,7 @@ test('a heart-rate Bloc shows its approximate pace with « ≈ »', async () => 
     justification: null,
     is_today: false,
     is_past: false,
+    run_id: null,
     blocks: [
       {
         repeat: null,

@@ -12,6 +12,10 @@ models:
     columns:
       - name: icu_activity_id
         data_tests: [unique, not_null]
+  - name: gold_lap
+    data_tests:
+      - unique_columns:
+          columns: [icu_activity_id, lap_index]
   - name: gold_run_context
     columns:
       - name: icu_activity_id

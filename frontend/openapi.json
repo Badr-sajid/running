@@ -1315,6 +1315,76 @@
           }
         }
       }
+    },
+    "/runs/{icu_activity_id}": {
+      "get": {
+        "summary": "Get Run",
+        "description": "409 FEELING_REQUIRED until the Ressenti is given (AD-23).",
+        "operationId": "get_run",
+        "parameters": [
+          {
+            "name": "icu_activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Icu Activity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1718,6 +1788,55 @@
           "recorded_at"
         ],
         "title": "FeelingOut"
+      },
+      "FigureOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pace_vs_target",
+              "time_in_zone",
+              "distance",
+              "average_pace",
+              "average_hr"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "value",
+          "low",
+          "high"
+        ],
+        "title": "FigureOut"
       },
       "FirstName": {
         "properties": {
@@ -3094,6 +3213,228 @@
         ],
         "title": "RecordsOut"
       },
+      "RunBlockOut": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "active",
+              "recovery",
+              "cooldown"
+            ],
+            "title": "Kind"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "respected",
+              "off_target",
+              "not_judged"
+            ],
+            "title": "Verdict"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "gap",
+              "raw",
+              "hr"
+            ],
+            "title": "Basis"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured"
+          },
+          "low": {
+            "type": "integer",
+            "title": "Low"
+          },
+          "high": {
+            "type": "integer",
+            "title": "High"
+          },
+          "drift": {
+            "type": "boolean",
+            "title": "Drift"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "kind",
+          "verdict",
+          "basis",
+          "measured",
+          "low",
+          "high",
+          "drift"
+        ],
+        "title": "RunBlockOut"
+      },
+      "RunDetailOut": {
+        "properties": {
+          "icu_activity_id": {
+            "type": "string",
+            "title": "Icu Activity Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "workout_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workout Id"
+          },
+          "workout_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workout Name"
+          },
+          "session_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Type"
+          },
+          "compliance_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "evaluated",
+                  "not_evaluable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compliance Status"
+          },
+          "score_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Pct"
+          },
+          "respected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respected"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/RunBlockOut"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "global_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Reason"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          },
+          "raw_pace": {
+            "type": "boolean",
+            "title": "Raw Pace"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/FigureOut"
+            },
+            "type": "array",
+            "title": "Figures"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StateOut"
+          },
+          "intervals_url": {
+            "type": "string",
+            "title": "Intervals Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icu_activity_id",
+          "started_at",
+          "workout_id",
+          "workout_name",
+          "session_type",
+          "compliance_status",
+          "score_pct",
+          "respected",
+          "blocks",
+          "global_reason",
+          "temperature_c",
+          "raw_pace",
+          "figures",
+          "state",
+          "intervals_url"
+        ],
+        "title": "RunDetailOut",
+        "description": "The run after its Ressenti: Bloc by Bloc, its figures, the État du jour."
+      },
       "SessionType": {
         "type": "string",
         "enum": [
@@ -3125,6 +3466,41 @@
           "message"
         ],
         "title": "StaleOut"
+      },
+      "StateOut": {
+        "properties": {
+          "feeling": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "normal",
+              "hard"
+            ],
+            "title": "Feeling"
+          },
+          "respected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respected"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feeling",
+          "respected",
+          "label"
+        ],
+        "title": "StateOut"
       },
       "StepOut": {
         "properties": {
@@ -3611,6 +3987,17 @@
           "is_past": {
             "type": "boolean",
             "title": "Is Past"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
           }
         },
         "type": "object",
@@ -3629,7 +4016,8 @@
           "justification",
           "blocks",
           "is_today",
-          "is_past"
+          "is_past",
+          "run_id"
         ],
         "title": "WorkoutOut"
       },

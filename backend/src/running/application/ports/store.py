@@ -7,6 +7,7 @@ from typing import Protocol
 from uuid import UUID
 
 from running.domain.attachment import Attachment
+from running.domain.compliance import StoredCompliance
 from running.domain.feeling import GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
@@ -179,6 +180,19 @@ class Tx(Protocol):
         ...
 
     def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None: ...
+
+    # Conformité (AD-22): one per run
+    def compliances(self, athlete_id: UUID) -> list[StoredCompliance]: ...
+
+    def save_compliance(
+        self,
+        athlete_id: UUID,
+        compliance: StoredCompliance,
+        parameter_set_id: UUID,
+        at: datetime,
+    ) -> None:
+        """Upsert: written again only when the run's Séance changed."""
+        ...
 
     # Ressenti (AD-23): insert only; a run with one has a locked attachment
     def feeling(

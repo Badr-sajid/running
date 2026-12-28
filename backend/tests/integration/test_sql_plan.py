@@ -13,6 +13,15 @@ from running.adapters.persistence.athletes import SqlAthletes
 from running.adapters.persistence.store import SqlStore
 from running.bootstrap.jobs import jobs as procrastinate_jobs
 from running.domain.attachment import Attachment, AttachmentStatus, Reason
+from running.domain.compliance import (
+    Basis,
+    Compliance,
+    StepResult,
+    StoredCompliance,
+    Verdict,
+    unplanned,
+)
+from running.domain.compliance import Status as ComplianceStatus
 from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.hr_zones import to_five
 from running.domain.intensity import IntensityRef, PaceBand, goal_pace
@@ -371,3 +380,42 @@ def test_a_feeling_is_written_once_and_locks_its_attachment(world) -> None:
         tx.erase_trial_state(athlete_id)  # the feeling goes before its attachment
     with store.transaction() as tx:
         assert tx.feeling(athlete_id, "a") is None
+
+
+def test_a_conformite_is_kept_and_replaced_for_its_run(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters, PlanStatus.ACTIVE)
+    w = workout(
+        p.id,
+        date(2027, 1, 5),
+        SessionType.EASY,
+        Volume(10000, VolumeUnit.METRES),
+        IntensityRef.Z2,
+    )
+    judged = StoredCompliance(
+        "a",
+        w.id,
+        Compliance(
+            ComplianceStatus.EVALUATED,
+            None,
+            (StepResult(0, Verdict.RESPECTED, Basis.HR, 91, 130, 145),),
+            100,
+            True,
+            False,
+        ),
+    )
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_workouts(p.id, [w])
+        tx.save_attachments(
+            athlete_id, [_attached("a", w, AttachmentStatus.CONFIRMED)], NOW
+        )
+        tx.save_compliance(
+            athlete_id, replace(judged, result=unplanned()), parameters, NOW
+        )
+        tx.save_compliance(athlete_id, judged, parameters, NOW)  # replaced
+    with store.transaction() as tx:
+        assert tx.compliances(athlete_id) == [judged]
+        tx.erase_trial_state(athlete_id)
+    with store.transaction() as tx:
+        assert tx.compliances(athlete_id) == []

@@ -581,3 +581,48 @@ fieldset.field {
   font-size: 2rem;
   line-height: 1;
 }
+
+/* The run of a Séance (stories 4.4 to 4.6): a verdict is a word, the icon helps */
+.verdict {
+  font-weight: 600;
+}
+
+.verdict--respected {
+  color: var(--color-success);
+}
+
+.verdict--off_target {
+  color: var(--color-warning);
+}
+
+.verdict--not_judged {
+  color: var(--color-ink-secondary);
+  font-weight: 400;
+}
+
+.figure-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.figure-main__value {
+  font: var(--type-metric-xl);
+  letter-spacing: var(--letter-tight);
+  color: var(--color-ink);
+}
+
+.state-of-day {
+  font: var(--type-metric-sm);
+  color: var(--color-ink);
+}
+
+.run-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  font: var(--type-link);
+  color: var(--color-primary-ink);
+}

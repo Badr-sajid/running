@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from running.api.problems import problems
 from running.api.services import S
 from running.application import ai_cost, plans, publication
+from running.application.run_detail import run_of_workout
 from running.domain.hr_zones import to_five
 from running.domain.intensity import approx_pace
 from running.domain.parameters import Parameters
@@ -212,6 +213,7 @@ class WorkoutOut(WorkoutSummary):
     blocks: list[BlockOut]
     is_today: bool
     is_past: bool
+    run_id: str | None  # the run that made it réalisée: its screen (story 4.4)
 
 
 class AiCostOut(BaseModel):
@@ -574,6 +576,7 @@ def get_workout(workout_id: UUID, s: S) -> WorkoutOut:
         blocks=blocks,
         is_today=workout.day == today,
         is_past=workout.day < today,
+        run_id=run_of_workout(s.store, athlete_id, workout.id),
     )
 
 

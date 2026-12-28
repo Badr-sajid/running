@@ -13,6 +13,11 @@ from sqlalchemy.dialects.postgresql import insert as upsert
 from running.adapters.persistence import tables as t
 from running.application.ports.store import SyncStatus
 from running.domain.attachment import Attachment, AttachmentStatus, Reason
+from running.domain.compliance import Code as ComplianceCode
+from running.domain.compliance import Compliance, StoredCompliance
+from running.domain.compliance import Status as ComplianceStatus
+from running.domain.compliance import from_json as compliance_steps
+from running.domain.compliance import to_json as compliance_json
 from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.intensity import HrBand, IntensityRef, PaceBand
@@ -580,6 +585,56 @@ class SqlTx:
                 )
             )
 
+    def compliances(self, athlete_id: UUID) -> list[StoredCompliance]:
+        c = t.compliance
+        rows = self._c.execute(select(c).where(c.c.athlete_id == athlete_id)).all()
+        return [
+            StoredCompliance(
+                r.icu_activity_id,
+                r.workout_id,
+                Compliance(
+                    ComplianceStatus(r.status),
+                    ComplianceCode(r.code) if r.code else None,
+                    compliance_steps(r.steps),
+                    r.score_pct,
+                    r.respected,
+                    r.raw_pace,
+                ),
+            )
+            for r in rows
+        ]
+
+    def save_compliance(
+        self,
+        athlete_id: UUID,
+        compliance: StoredCompliance,
+        parameter_set_id: UUID,
+        at: datetime,
+    ) -> None:
+        c, r = t.compliance, compliance.result
+        values = {
+            "workout_id": compliance.workout_id,
+            "status": r.status.value,
+            "code": r.code.value if r.code else None,
+            "score_pct": r.score_pct,
+            "respected": r.respected,
+            "raw_pace": r.raw_pace,
+            "steps": compliance_json(r.steps),
+            "parameter_set_id": parameter_set_id,
+            "computed_at": at,
+        }
+        self._c.execute(
+            upsert(c)
+            .values(
+                athlete_id=athlete_id,
+                icu_activity_id=compliance.icu_activity_id,
+                **values,
+            )
+            .on_conflict_do_update(
+                index_elements=[c.c.athlete_id, c.c.icu_activity_id], set_=values
+            )
+        )
+
     def feeling(self, athlete_id: UUID, icu_activity_id: str) -> GivenFeeling | None:
         f = t.feeling
         row = self._c.execute(
@@ -614,6 +669,7 @@ class SqlTx:
         plans = select(t.plan.c.id).where(t.plan.c.athlete_id == athlete_id)
         workouts = select(t.workout.c.id).where(t.workout.c.plan_id.in_(plans))
         for statement in (
+            delete(t.compliance).where(t.compliance.c.athlete_id == athlete_id),
             delete(t.feeling).where(t.feeling.c.athlete_id == athlete_id),
             delete(t.run_attachment).where(t.run_attachment.c.athlete_id == athlete_id),
             delete(t.publication_outbox).where(

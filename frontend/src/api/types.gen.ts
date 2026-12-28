@@ -234,6 +234,28 @@ export type FeelingOut = {
 };
 
 /**
+ * FigureOut
+ */
+export type FigureOut = {
+    /**
+     * Kind
+     */
+    kind: 'pace_vs_target' | 'time_in_zone' | 'distance' | 'average_pace' | 'average_hr';
+    /**
+     * Value
+     */
+    value: number;
+    /**
+     * Low
+     */
+    low: number | null;
+    /**
+     * High
+     */
+    high: number | null;
+};
+
+/**
  * FirstName
  */
 export type FirstName = {
@@ -925,6 +947,109 @@ export type RecordsOut = {
 };
 
 /**
+ * RunBlockOut
+ */
+export type RunBlockOut = {
+    /**
+     * Index
+     */
+    index: number;
+    /**
+     * Kind
+     */
+    kind: 'warmup' | 'active' | 'recovery' | 'cooldown';
+    /**
+     * Verdict
+     */
+    verdict: 'respected' | 'off_target' | 'not_judged';
+    /**
+     * Basis
+     */
+    basis: 'gap' | 'raw' | 'hr';
+    /**
+     * Measured
+     */
+    measured: number | null;
+    /**
+     * Low
+     */
+    low: number;
+    /**
+     * High
+     */
+    high: number;
+    /**
+     * Drift
+     */
+    drift: boolean;
+};
+
+/**
+ * RunDetailOut
+ *
+ * The run after its Ressenti: Bloc by Bloc, its figures, the État du jour.
+ */
+export type RunDetailOut = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Workout Id
+     */
+    workout_id: string | null;
+    /**
+     * Workout Name
+     */
+    workout_name: string | null;
+    /**
+     * Session Type
+     */
+    session_type: string | null;
+    /**
+     * Compliance Status
+     */
+    compliance_status: 'evaluated' | 'not_evaluable' | null;
+    /**
+     * Score Pct
+     */
+    score_pct: number | null;
+    /**
+     * Respected
+     */
+    respected: boolean | null;
+    /**
+     * Blocks
+     */
+    blocks: Array<RunBlockOut>;
+    /**
+     * Global Reason
+     */
+    global_reason: string | null;
+    /**
+     * Temperature C
+     */
+    temperature_c: number | null;
+    /**
+     * Raw Pace
+     */
+    raw_pace: boolean;
+    /**
+     * Figures
+     */
+    figures: Array<FigureOut>;
+    state: StateOut;
+    /**
+     * Intervals Url
+     */
+    intervals_url: string;
+};
+
+/**
  * SessionType
  */
 export type SessionType = 'easy' | 'long' | 'recovery' | 'tempo' | 'threshold' | 'interval' | 'race_pace' | 'race';
@@ -941,6 +1066,24 @@ export type StaleOut = {
      * Message
      */
     message: string;
+};
+
+/**
+ * StateOut
+ */
+export type StateOut = {
+    /**
+     * Feeling
+     */
+    feeling: 'easy' | 'normal' | 'hard';
+    /**
+     * Respected
+     */
+    respected: boolean | null;
+    /**
+     * Label
+     */
+    label: string;
 };
 
 /**
@@ -1212,6 +1355,10 @@ export type WorkoutOut = {
      * Is Past
      */
     is_past: boolean;
+    /**
+     * Run Id
+     */
+    run_id: string | null;
 };
 
 /**
@@ -2045,3 +2192,41 @@ export type PostFeelingResponses = {
 };
 
 export type PostFeelingResponse = PostFeelingResponses[keyof PostFeelingResponses];
+
+export type GetRunData = {
+    body?: never;
+    path: {
+        /**
+         * Icu Activity Id
+         */
+        icu_activity_id: string;
+    };
+    query?: never;
+    url: '/runs/{icu_activity_id}';
+};
+
+export type GetRunErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRunError = GetRunErrors[keyof GetRunErrors];
+
+export type GetRunResponses = {
+    /**
+     * Successful Response
+     */
+    200: RunDetailOut;
+};
+
+export type GetRunResponse = GetRunResponses[keyof GetRunResponses];

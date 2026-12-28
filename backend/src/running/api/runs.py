@@ -10,6 +10,8 @@ from pydantic import BaseModel
 from running.api.problems import problems
 from running.api.services import S
 from running.application import feelings
+from running.application.compliance import evaluate_compliances
+from running.application.run_detail import run_detail
 from running.domain.feeling import Feeling
 
 router = APIRouter()
@@ -93,6 +95,7 @@ def post_attachment_answer(icu_activity_id: str, body: AnswerIn, s: S) -> Attach
     a = feelings.answer_attachment(
         s.store, s.jobs(), s.clock, s.current_athlete(), icu_activity_id, body.yes
     )
+    evaluate_compliances(s.store, s.decision_facts, s.clock, s.current_athlete())
     return AttachmentOut(
         icu_activity_id=a.icu_activity_id,
         status=a.status.value,  # type: ignore[arg-type]
@@ -112,4 +115,107 @@ def post_feeling(body: FeelingIn, s: S) -> FeelingOut:
         icu_activity_id=given.icu_activity_id,
         value=given.value.value,  # type: ignore[arg-type]
         recorded_at=given.recorded_at,
+    )
+
+
+class RunBlockOut(BaseModel):
+    index: int
+    kind: Literal["warmup", "active", "recovery", "cooldown"]
+    verdict: Literal["respected", "off_target", "not_judged"]
+    basis: Literal["gap", "raw", "hr"]
+    # s/km for a pace Bloc, % of time in range for a heart-rate Bloc
+    measured: int | None
+    low: int
+    high: int
+    drift: bool
+
+
+class FigureOut(BaseModel):
+    kind: Literal[
+        "pace_vs_target", "time_in_zone", "distance", "average_pace", "average_hr"
+    ]
+    value: int
+    low: int | None
+    high: int | None
+
+
+class StateOut(BaseModel):
+    feeling: Literal["easy", "normal", "hard"]
+    respected: bool | None  # None: « Ressenti seul », nothing to compare
+    label: str
+
+
+class RunDetailOut(BaseModel):
+    """The run after its Ressenti: Bloc by Bloc, its figures, the État du jour."""
+
+    icu_activity_id: str
+    started_at: datetime
+    workout_id: UUID | None
+    workout_name: str | None
+    session_type: str | None
+    compliance_status: Literal["evaluated", "not_evaluable"] | None
+    score_pct: int | None
+    respected: bool | None
+    blocks: list[RunBlockOut]
+    global_reason: str | None
+    temperature_c: float | None
+    raw_pace: bool
+    figures: list[FigureOut]
+    state: StateOut
+    intervals_url: str
+
+
+@router.get("/runs/{icu_activity_id}", responses=problems(404, 409))
+def get_run(icu_activity_id: str, s: S) -> RunDetailOut:
+    """409 FEELING_REQUIRED until the Ressenti is given (AD-23)."""
+    d = run_detail(
+        s.store,
+        s.decision_facts,
+        s.descriptive_facts,
+        s.current_athlete(),
+        icu_activity_id,
+    )
+    c = d.compliance
+    return RunDetailOut(
+        icu_activity_id=d.icu_activity_id,
+        started_at=d.started_at,
+        workout_id=d.workout_id,
+        workout_name=d.workout_name,
+        session_type=d.session_type.value if d.session_type else None,
+        compliance_status=c.status.value if c else None,  # type: ignore[arg-type]
+        score_pct=c.score_pct if c else None,
+        respected=c.respected if c else None,
+        blocks=[
+            RunBlockOut(
+                index=b.step.index,
+                kind=b.kind.value,  # type: ignore[arg-type]
+                verdict=b.step.verdict.value,  # type: ignore[arg-type]
+                basis=b.step.basis.value,  # type: ignore[arg-type]
+                measured=b.step.measured,
+                low=b.step.low,
+                high=b.step.high,
+                drift=b.drift,
+            )
+            for b in d.blocks
+        ],
+        global_reason=d.global_reason,
+        temperature_c=round(d.temperature_c, 1)
+        if d.temperature_c is not None
+        else None,
+        raw_pace=d.raw_pace,
+        figures=[
+            FigureOut(
+                kind=f.kind.value,  # type: ignore[arg-type]
+                value=f.value,
+                low=f.low,
+                high=f.high,
+            )
+            for f in d.figures
+        ],
+        state=StateOut(
+            feeling=d.state.feeling.value,  # type: ignore[arg-type]
+            respected=d.state.respected,
+            label=d.state.label,
+        ),
+        intervals_url=d.intervals_url,
     )

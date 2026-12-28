@@ -82,7 +82,28 @@ def lake(tmp_path_factory: pytest.TempPathFactory):
             activity("i3", "2026-11-26", 1),
         ],
         streams=[
-            {"icu_activity_id": "i1", **constant_run(3000, 4.0, 5.0)},
+            {
+                "icu_activity_id": "i1",
+                **constant_run(3000, 4.0, 5.0),
+                "laps": [
+                    {
+                        "start_index": 0,
+                        "end_index": 250,
+                        "moving_time": 250,
+                        "distance": 1000.0,
+                        "average_heartrate": 150,
+                        "gap": 5.0,
+                    },
+                    {
+                        "start_index": 250,
+                        "end_index": 750,
+                        "moving_time": 500,
+                        "distance": 2000.0,
+                        "average_heartrate": 150,
+                        "gap": 5.0,
+                    },
+                ],
+            },
             {"icu_activity_id": "i2", **constant_run(5000, 4.0, None)},
         ],
         wellness=[
@@ -230,3 +251,16 @@ def test_excluded_signals_never_leave_bronze(lake) -> None:
         "threshold_pace",
     )
     assert not [c for c in columns if any(b in c for b in banned)]
+
+
+def test_each_lap_carries_its_own_slice_of_the_streams(lake) -> None:
+    assert rows(
+        lake,
+        "SELECT lap_index, moving_time_s, distance_m, len(heartrate), time_s[1],"
+        " gap_m_per_s FROM lake.gold.gold_lap WHERE icu_activity_id = 'i1'"
+        " ORDER BY lap_index",
+    ) == [(0, 250, 1000.0, 250, 0, 5.0), (1, 500, 2000.0, 500, 250, 5.0)]
+    # A run fetched without laps has none, and a deleted run leaves the model.
+    assert rows(
+        lake, "SELECT count(*) FROM lake.gold.gold_lap WHERE icu_activity_id <> 'i1'"
+    ) == [(0,)]

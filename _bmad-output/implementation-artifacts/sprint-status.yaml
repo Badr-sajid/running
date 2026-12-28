@@ -82,9 +82,9 @@ development_status:
   4-1-retrouver-ma-course-sur-la-bonne-séance: review
   4-2-donner-mon-ressenti-avant-les-chiffres: review
   4-3-confirmer-un-rattachement-incertain: review
-  4-4-voir-si-j-ai-respecté-chaque-bloc: backlog
-  4-5-lire-mes-données-essentielles: backlog
-  4-6-lire-mon-état-du-jour: backlog
+  4-4-voir-si-j-ai-respecté-chaque-bloc: review
+  4-5-lire-mes-données-essentielles: review
+  4-6-lire-mon-état-du-jour: review
   4-7-lire-l-avis-de-l-ia: backlog
   4-8-relancer-ou-arrêter-une-analyse: backlog
   4-9-voir-mon-plan-avancer-avec-le-temps: backlog

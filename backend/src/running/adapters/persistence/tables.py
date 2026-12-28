@@ -266,3 +266,23 @@ feeling = Table(
         ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
     ),
 )
+
+compliance = Table(
+    "compliance",
+    metadata,
+    Column("athlete_id", Uuid, primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("workout_id", Uuid, ForeignKey("workout.id")),
+    Column("status", Text, nullable=False),
+    Column("code", Text),
+    Column("score_pct", Integer),
+    Column("respected", Boolean),
+    Column("raw_pace", Boolean, nullable=False),
+    Column("steps", JSONB, nullable=False),
+    Column("parameter_set_id", Uuid, ForeignKey("parameter_set.id"), nullable=False),
+    Column("computed_at", TS, nullable=False),
+    ForeignKeyConstraint(
+        ["athlete_id", "icu_activity_id"],
+        ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
+    ),
+)

@@ -4,6 +4,7 @@ import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
 import { approxPace, fullDay, km, minutes, pace } from '../format'
 import { BLOCK_NAMES, KIND_NAMES } from '../plan/names'
+import RunResult from '../run/RunResult'
 import BackLink from '../ui/BackLink'
 import ScreenTitle from '../ui/ScreenTitle'
 import SecondaryButton from '../ui/SecondaryButton'
@@ -45,8 +46,8 @@ function Step({ step }: { step: StepOut }) {
   )
 }
 
-// A Séance before it is run (FR-21, UX-DR31): purpose, sensations, figures, Blocs; no
-// verdict nor « Mes notes » before the run.
+// A Séance (FR-21, UX-DR31): purpose, sensations, figures, Blocs. Once réalisée, its
+// run comes first, with the verdicts, after the Ressenti only (stories 4.4 to 4.6).
 export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
   const workout = useResource(`workout:${workoutId}`, () => readWorkout(workoutId))
   const { refresh, running } = useSync()
@@ -62,6 +63,7 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
       <p className="meta">
         {KIND_NAMES[w.kind]} · {fullDay(w.day)}
       </p>
+      {w.run_id && <RunResult runId={w.run_id} />}
       <section className="section" aria-labelledby="purpose">
         <h2 id="purpose" className="section-label">
           But
@@ -94,7 +96,7 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
           )}
         </ol>
       </section>
-      {w.is_today && (
+      {w.is_today && !w.run_id && (
         <section className="section">
           <p className="meta">Ouvre HealthFit après ta course pour qu’elle remonte.</p>
           <SecondaryButton onPress={refresh} busy={running} disabledReason={offlineReason(reach)}>

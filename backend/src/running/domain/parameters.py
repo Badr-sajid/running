@@ -65,6 +65,12 @@ class Parameters:
     # attachment (AD-22, story 4.1): a run under this share of the planned distance
     # is only proposed
     attach_short_pct: int = 50
+    # Conformité (FR13, AD-22)
+    compliance_pace_tolerance_s: int = 5  # 4:00–4:10 holds from 3:55 to 4:15
+    compliance_hr_in_zone_pct: int = 80
+    compliance_hr_min_step_s: int = 300  # shorter HR Blocs are « non jugé »
+    compliance_hr_long_step_s: int = 3600  # past it, the first two thirds only
+    compliance_respected_pct: int = 80
     # LLM (AD-7, NFR4)
     llm_plan_model: str = "claude-opus-5-5"
     llm_plan_effort: str = "medium"

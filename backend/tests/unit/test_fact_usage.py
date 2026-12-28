@@ -31,6 +31,7 @@ DECISION_USE_CASES = [
     "publication.py",
     "attachment.py",
     "feelings.py",
+    "compliance.py",
 ]
 
 
@@ -72,3 +73,4 @@ def test_decision_use_cases_never_read_descriptive_facts(module: str) -> None:
     source = (APPLICATION / module).read_text()
     assert "DescriptiveFacts" not in source
     assert "load_days" not in source
+    assert "temperature_c" not in source
