@@ -20,6 +20,7 @@ from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
 from running.application.ports.llm import Llm
 from running.application.ports.store import Store, Tx
+from running.application.review import ReviewError, previous_review
 from running.domain.attachment import AttachmentStatus
 from running.domain.guards import (
     GUARD_NAMES,
@@ -54,6 +55,7 @@ from running.domain.plan_generation import (
     BuiltSession,
     GenerationInput,
     Goal,
+    PreviousPlan,
     as_planned,
 )
 from running.domain.runner_profile import DAYS, RunnerProfile
@@ -265,6 +267,8 @@ def request_generation(
         raise PlanError(
             "STOP_TOO_RECENT", stop.message or "", available_on=stop.available_on
         )
+    # The next Plan starts from the last Bilan: a missing Ressenti waits (5.6).
+    previous_review(store, facts, clock, athlete_id)
     zones = to_five(facts.hr_zone_bounds(), p.hr_zone_count)
     try:
         check_hr_zones(zones)
@@ -478,6 +482,39 @@ def run_generation(
         raise
 
 
+def _previous(
+    store: Store, facts: DecisionFacts, clock: Clock, athlete_id: UUID
+) -> PreviousPlan | None:
+    try:
+        bilan = previous_review(store, facts, clock, athlete_id)
+    except ReviewError:
+        # A Course arrived between the request and the job: its Ressenti is
+        # asked on the next generation; this one cites no Bilan.
+        return None
+    if bilan is None:
+        return None
+    ctl = (
+        (bilan.ctl_start, bilan.ctl_end)
+        if bilan.ctl_start is not None and bilan.ctl_end is not None
+        else None
+    )
+    return PreviousPlan(
+        first_day=bilan.first_day,
+        last_day=bilan.last_day,
+        provisional=bilan.ended == "active",
+        goal_distance_m=bilan.goal_distance_m,
+        goal_time_s=bilan.goal_time_s,
+        chrono_s=bilan.chrono_s,
+        done_m=bilan.done_m,
+        planned_m=bilan.planned_m,
+        sessions_done=bilan.sessions_done,
+        sessions_planned=bilan.sessions_planned,
+        compliance_pct=bilan.compliance_pct,
+        feelings=tuple(sorted(bilan.feelings.items())),
+        ctl=ctl,
+    )
+
+
 def _run_generation(
     store: Store,
     facts: DecisionFacts,
@@ -515,6 +552,7 @@ def _run_generation(
         injuries_past=profile.injuries_past,
         instructions=plan.instructions,
         realistic_time_s=plan.realistic_time_s,
+        previous=_previous(store, facts, clock, athlete_id),
     )
 
     def log(call: CallLog) -> None:
@@ -1010,11 +1048,6 @@ def reresolve(
 
 
 # --- Cancel one Séance (story 4.11) ---
-
-CANCEL_REASONS = {
-    "athlete": "Annulée par toi.",
-    "plan_stopped": "Plan arrêté.",
-}
 
 
 def cancellable(tx: Tx, clock: Clock, athlete_id: UUID, workout: StoredWorkout) -> bool:

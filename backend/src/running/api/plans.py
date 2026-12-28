@@ -16,7 +16,7 @@ from running.application.run_list import RunItem, free_runs_by_week
 from running.domain.hr_zones import to_five
 from running.domain.intensity import approx_pace
 from running.domain.parameters import Parameters
-from running.domain.plan import PlanRecord, PlanStatus, StoredWorkout
+from running.domain.plan import CANCEL_REASONS, PlanRecord, PlanStatus, StoredWorkout
 from running.domain.session import (
     SENSATIONS,
     PlannedRepeat,
@@ -652,9 +652,7 @@ def get_workout(workout_id: UUID, s: S) -> WorkoutOut:
         is_past=workout.day < today,
         run_id=run_of_workout(s.store, athlete_id, workout.id),
         can_cancel=plans.can_cancel(s.store, s.clock, athlete_id, workout),
-        cancel_reason=plans.CANCEL_REASONS.get(
-            str(workout.snapshot.get("cancel_reason", ""))
-        )
+        cancel_reason=CANCEL_REASONS.get(str(workout.snapshot.get("cancel_reason", "")))
         if workout.status.value == "cancelled"
         else None,
     )

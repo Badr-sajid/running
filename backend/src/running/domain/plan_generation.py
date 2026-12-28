@@ -59,6 +59,26 @@ class Goal:
 
 
 @dataclass(frozen=True)
+class PreviousPlan:
+    """What the next Plan starts from (story 5.6, FR3): the decision facts of the
+    last Bilan. CTL is context only: no rule reads it (NFR10)."""
+
+    first_day: date
+    last_day: date
+    provisional: bool  # the Plan still runs: a Bilan at today's date, not saved
+    goal_distance_m: int
+    goal_time_s: int
+    chrono_s: int | None
+    done_m: int
+    planned_m: int
+    sessions_done: int
+    sessions_planned: int
+    compliance_pct: int | None
+    feelings: tuple[tuple[str, int], ...]
+    ctl: tuple[float, float] | None = None
+
+
+@dataclass(frozen=True)
 class GenerationInput:
     today: date
     goal: Goal
@@ -70,6 +90,7 @@ class GenerationInput:
     injuries_past: str = ""
     instructions: tuple[str, ...] = ()  # the Consignes of earlier refusals (FR-6)
     realistic_time_s: int | None = None  # when the chrono alert is active (AD-13)
+    previous: PreviousPlan | None = None  # None: a first Plan (story 5.6)
 
     @property
     def first_day(self) -> date:

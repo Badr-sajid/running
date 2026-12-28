@@ -22,7 +22,12 @@ from running.domain.llm_output import (
     parse_skeleton,
 )
 from running.domain.method import intensity_budget
-from running.domain.plan_generation import Candidate, GenerationInput, build_candidate
+from running.domain.plan_generation import (
+    Candidate,
+    GenerationInput,
+    PreviousPlan,
+    build_candidate,
+)
 from running.domain.taper import taper_from, taper_weeks
 
 DAY_NAMES = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
@@ -194,10 +199,55 @@ def facts_text(inp: GenerationInput) -> str:
             f"au plus {p.polarized_z3_max_pct} % en Z3 et au moins "
             f"{p.polarized_hard_min_pct} % en Z4-Z5."
         )
+    lines += ["", *_previous_lines(inp.previous)]
     if inp.instructions:
         lines += ["", "Consignes du coureur, de la plus ancienne à la plus récente :"]
         lines += [f"- {c}" for c in inp.instructions]
     return "\n".join(lines)
+
+
+FEELING_WORDS = {"easy": "facile", "normal": "normal", "hard": "dur"}
+
+
+def _previous_lines(prev: PreviousPlan | None) -> list[str]:
+    """The last Bilan's decision facts (story 5.6), or nothing to cite."""
+    if prev is None:
+        return [
+            "Aucun plan précédent : la raison du plan ne cite aucun plan passé ni "
+            "aucune référence."
+        ]
+    when = "provisoire, à aujourd'hui" if prev.provisional else "figé"
+    chrono = (
+        f"{_hms(prev.chrono_s)} pour {_hms(prev.goal_time_s)} visé"
+        if prev.chrono_s is not None
+        else f"pas de chrono ({_hms(prev.goal_time_s)} visé)"
+    )
+    lines = [
+        f"Bilan du plan précédent ({when}), du {prev.first_day.isoformat()} au "
+        f"{prev.last_day.isoformat()} :",
+        f"- objectif : {km(prev.goal_distance_m)} ; chrono : {chrono}.",
+        f"- volume : {km(prev.done_m)} courus sur {km(prev.planned_m)} prévus ; "
+        f"séances : {prev.sessions_done} réalisées sur {prev.sessions_planned}.",
+        "- conformité moyenne : "
+        + (
+            f"{prev.compliance_pct} %."
+            if prev.compliance_pct is not None
+            else "non évaluée."
+        ),
+        "- ressentis : "
+        + ", ".join(f"{n} {FEELING_WORDS.get(k, k)}" for k, n in prev.feelings)
+        + ".",
+    ]
+    if prev.ctl is not None:
+        lines.append(
+            f"- CTL, pour contexte seulement (aucune règle ne la lit) : "
+            f"{prev.ctl[0]:.0f} puis {prev.ctl[1]:.0f}."
+        )
+    lines.append(
+        "La raison du plan (plan_rationale) cite ce Bilan en une ligne, avec ses "
+        "chiffres tels quels."
+    )
+    return lines
 
 
 def _hms(seconds: int) -> str:

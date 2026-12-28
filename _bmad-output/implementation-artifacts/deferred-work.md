@@ -138,3 +138,7 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
   comme pour tout Plan clos ; aucun lot de rattrapage. Un vieux Plan d'essai dont des
   Courses n'ont pas de Ressenti demandera ces Ressentis d'abord.
 - L'état vide reprend le style des autres écrans : à valider par Badr (« validé »).
+
+## 5.6 — Plan qui se souvient
+- Si une Course arrive entre la demande et le job de génération, son Ressenti manque : le job génère sans citer de Bilan (cas rare, demandé à la génération suivante).
+- Un Bilan pas encore ouvert est recalculé à la génération sans être figé, pour que celui que tu ouvres garde sa CTL.

@@ -8,15 +8,14 @@ from datetime import date
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from running.application.calendar_day import DEFAULT_TIMEZONE
-from running.application.plans import CANCEL_REASONS
+from running.application.calendar_day import DEFAULT_TIMEZONE, today
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts, DescriptiveFacts
 from running.application.ports.store import Store
 from running.domain.attachment import AttachmentStatus
 from running.domain.compliance import Status
 from running.domain.local_date import local_date
-from running.domain.plan import PlanStatus
+from running.domain.plan import CANCEL_REASONS, PlanRecord, PlanStatus
 from running.domain.review import Effort, Review, RunLine, review
 
 ENDED = {PlanStatus.FINISHED: "finished", PlanStatus.CANCELLED: "cancelled"}
@@ -47,6 +46,54 @@ def plan_review(
             raise ReviewError("PLAN_NOT_FOUND", "Plan introuvable.")
         if plan.status not in ENDED:
             raise ReviewError("PLAN_NOT_ENDED", "Le Bilan vient à la fin du Plan.")
+    result = _compute(store, facts, descriptive, athlete_id, plan)
+    with store.transaction() as tx:
+        if tx.review(plan_id) is None:  # frozen once (AR28)
+            tx.save_review(athlete_id, plan_id, result.to_json(), clock.now())
+    return result
+
+
+class _NoLoad:
+    """The generation decides on decision facts only: no CTL read (NFR10)."""
+
+    def load_days(self, since: date) -> list:
+        return []
+
+    def temperature_c(self, icu_activity_id: str) -> float | None:
+        return None
+
+
+def previous_review(
+    store: Store, facts: DecisionFacts, clock: Clock, athlete_id: UUID
+) -> Review | None:
+    """What the next Plan starts from (story 5.6): the Bilan of the last closed
+    Plan, or for a Plan still active a provisional one at today's date. Never saved
+    here. None for a first Plan. Raises FEELING_REQUIRED while a Ressenti misses."""
+    with store.transaction() as tx:
+        newest = tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE, *ENDED}))
+        if not newest:
+            return None
+        plan = newest[0]
+        stored = tx.review(plan.id)
+        day = today(tx, clock, athlete_id)
+    if stored is not None:
+        return Review.from_json(stored)
+    if plan.status is PlanStatus.ACTIVE:
+        return _compute(store, facts, _NoLoad(), athlete_id, plan, until=day)
+    # Not opened yet: computed, not frozen here, so the Bilan the athlete opens
+    # still carries its CTL.
+    return _compute(store, facts, _NoLoad(), athlete_id, plan)
+
+
+def _compute(
+    store: Store,
+    facts: DecisionFacts,
+    descriptive: DescriptiveFacts,
+    athlete_id: UUID,
+    plan: PlanRecord,
+    until: date | None = None,
+) -> Review:
+    with store.transaction() as tx:
         goal = tx.goal(plan.goal_id)
         assert goal is not None
         workouts = tx.workouts(plan.id)
@@ -56,6 +103,9 @@ def plan_review(
         last_day = max(w.day for w in workouts)
         if plan.status is PlanStatus.CANCELLED and plan.ended_at is not None:
             last_day = min(last_day, local_date(plan.ended_at, zone))
+        if until is not None:  # a provisional Bilan, at today's date
+            last_day = max(first_day, min(last_day, until))
+            workouts = [w for w in workouts if w.day <= last_day]
         ids = {w.id for w in workouts}
         mine = [
             a
@@ -111,9 +161,9 @@ def plan_review(
         for d in descriptive.load_days(first_day)
         if d.day <= last_day and d.ctl is not None
     ]
-    result = review(
+    return review(
         plan_id=str(plan.id),
-        ended=ENDED[plan.status],
+        ended=ENDED.get(plan.status, "active"),
         first_day=first_day,
         last_day=last_day,
         goal_distance_m=goal.goal.distance_m,
@@ -127,10 +177,6 @@ def plan_review(
         ctl=ctl,
         partial=sync is not None and not sync.reception_ok,
     )
-    with store.transaction() as tx:
-        if tx.review(plan_id) is None:  # frozen once (AR28)
-            tx.save_review(athlete_id, plan_id, result.to_json(), clock.now())
-    return result
 
 
 @dataclass(frozen=True)

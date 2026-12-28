@@ -115,3 +115,10 @@ class PublicationStatus:
     code: str | None
     last_published_at: datetime | None
     last_published_workout: UUID | None
+
+
+# Why a Séance was cancelled, as the screens say it (story 4.11).
+CANCEL_REASONS = {
+    "athlete": "Annulée par toi.",
+    "plan_stopped": "Plan arrêté.",
+}
