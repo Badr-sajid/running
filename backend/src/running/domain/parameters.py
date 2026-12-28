@@ -26,6 +26,8 @@ class Parameters:
     threshold_max_s_per_km: int = 600  # 10:00 /km
     # A new estimate is proposed only this far from the one in force (7.8, 8.5).
     threshold_change_min_s: int = 3
+    # Story 8.5 (AD-27): reestimated when nothing was estimated for 5 weeks (4 to 6).
+    threshold_review_days: int = 35
     # profile (FR-2, FR-3)
     hr_zone_count: int = 5
     trend_days: int = 28

@@ -133,10 +133,10 @@ development_status:
   7-9-recevoir-un-conseil-quand-le-plan-ne-me-correspond-plus: review
   epic-7-retrospective: optional
 
-  epic-8: in-progress
+  epic-8: done
   8-1-connaître-mes-valeurs-habituelles: review
   8-2-observer-mes-signes-de-fatigue: review
   8-3-calibrer-la-détection-sur-mon-passé: review
   8-4-alléger-mon-plan-quand-la-fatigue-s-installe: review
-  8-5-recevoir-des-allures-à-jour: backlog
+  8-5-recevoir-des-allures-à-jour: review
   epic-8-retrospective: optional

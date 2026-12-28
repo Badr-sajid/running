@@ -264,3 +264,12 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - « Moins de 7 jours » se compte depuis la date UTC de confirmation (`decided_at`), pas la date locale : un écart d'un jour possible autour de minuit.
 - Séance allégée : la date de l'allègement est dans le snapshot (`adjusted_on`) ; l'augmenter (distance, type ou intensité) est refusé jusqu'à J+7 avec la date. La raccourcir reste permis.
 - Textes du pourquoi (« Tes 3 dernières Courses étaient 🥵, et ta FC au repos est à … ») à valider (UX-DR51).
+
+## Story 8.5 — Recevoir des allures à jour
+
+- La revue tourne après chaque synchro, après la sortie du Mode Reprise. Repère = dernière estimation (quel que soit son sort) ou dernière date d'effet d'un seuil confirmé, correction manuelle comprise : seul un effort *postérieur* à ce repère peut déclencher.
+- « Améliore un meilleur effort des 16 dernières semaines » = bat le meilleur temps de la même distance (même base GAP/brute) dans les 16 semaines qui précèdent cet effort. Une première fois sur une distance ne compte pas.
+- Période de revue : 35 jours (`threshold_review_days`, dans la fourchette 4 à 6 semaines).
+- Une estimation sous l'écart minimal est gardée en `rejected` avec sa raison : elle fixe le repère, et l'historique (versions confirmées seules) ne la montre pas.
+- Pas de revue si un Plan actif, proposé ou en génération porte des repères de reprise (Mode Reprise en cours, ou reprise en attente). Un Plan en pause (blessure) n'arrête pas la revue.
+- Sans assez de distances, rien n'est noté : la revue se refait à chaque synchro jusqu'à ce que les efforts suffisent (calcul local, sans coût).
