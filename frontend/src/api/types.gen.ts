@@ -1253,7 +1253,7 @@ export type PlanStateOut = {
     /**
      * Card
      */
-    card: 'none' | 'generating' | 'failed' | 'proposed' | 'active' | 'stopped';
+    card: 'none' | 'generating' | 'failed' | 'proposed' | 'active' | 'suspended' | 'stopped';
     generating: PlanRef | null;
     failed: FailedOut | null;
     /**
@@ -1273,6 +1273,11 @@ export type PlanStateOut = {
      * Goal Id
      */
     goal_id: string | null;
+    suspended?: SuspendedOut | null;
+    /**
+     * Stopped Expired
+     */
+    stopped_expired?: boolean;
 };
 
 /**
@@ -1898,6 +1903,34 @@ export type StepOut = {
      */
     hr_high_bpm: number | null;
     approx_pace: PaceOut | null;
+};
+
+/**
+ * SuspendedOut
+ *
+ * « Plan en pause » (story 7.2): no Séance du jour, its reason instead.
+ */
+export type SuspendedOut = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Since
+     */
+    since: string;
+    /**
+     * Consult
+     */
+    consult: string | null;
+    /**
+     * Target Day
+     */
+    target_day: string;
 };
 
 /**

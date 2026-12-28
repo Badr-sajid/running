@@ -9,7 +9,14 @@ from pydantic import BaseModel, Field
 
 from running.api.problems import problems
 from running.api.services import S
-from running.application import ai_cost, edit_workout, plans, publication, review
+from running.application import (
+    ai_cost,
+    disruption,
+    edit_workout,
+    plans,
+    publication,
+    review,
+)
 from running.application.cap_warning import plan_cap_warnings
 from running.application.run_detail import run_of_workout
 from running.application.run_list import RunItem, free_runs_by_week
@@ -29,7 +36,9 @@ from running.domain.vdot import LIMITS
 
 router = APIRouter()
 Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-Card = Literal["none", "generating", "failed", "proposed", "active", "stopped"]
+Card = Literal[
+    "none", "generating", "failed", "proposed", "active", "suspended", "stopped"
+]
 
 
 # --- models ---
@@ -198,6 +207,17 @@ class ActiveOut(BaseModel):
     awaiting_race: bool = False  # « J'attends ta dernière course » (story 5.3)
 
 
+class SuspendedOut(BaseModel):
+    """« Plan en pause » (story 7.2): no Séance du jour, its reason instead."""
+
+    plan_id: UUID
+    reason: str
+    since: date
+    # A serious injury in progress: Nouvel Objectif reminds to consult.
+    consult: str | None
+    target_day: date
+
+
 class PlanStateOut(BaseModel):
     """The card the Accueil and the Plan hub show, decided here (AR38)."""
 
@@ -210,6 +230,9 @@ class PlanStateOut(BaseModel):
     # The stopped Plan went to its end (story 4.9), rather than being stopped.
     stopped_finished: bool
     goal_id: UUID | None
+    suspended: SuspendedOut | None = None
+    # Cancelled by the date of its Objectif while in pause (story 7.2).
+    stopped_expired: bool = False
 
 
 class StepOut(BaseModel):
@@ -510,6 +533,8 @@ def get_plan_state(s: S) -> PlanStateOut:
         card = "failed"
     elif active:
         card = "active"
+    elif state.suspended:
+        card = "suspended"
     elif state.stopped:
         card = "stopped"
     else:
@@ -554,6 +579,21 @@ def get_plan_state(s: S) -> PlanStateOut:
         stopped_finished=state.stopped is not None
         and state.stopped.status is PlanStatus.FINISHED,
         goal_id=state.goal.id if state.goal else None,
+        suspended=_suspended(s, athlete_id, state.suspended)
+        if state.suspended
+        else None,
+        stopped_expired=state.stopped_expired,
+    )
+
+
+def _suspended(s: S, athlete_id: UUID, plan: PlanRecord) -> SuspendedOut:
+    why = plans.suspension(s.store, athlete_id, plan.id)
+    return SuspendedOut(
+        plan_id=plan.id,
+        reason=why.reason,
+        since=why.since,
+        consult=disruption.CONSULT if why.serious else None,
+        target_day=why.target_day,
     )
 
 

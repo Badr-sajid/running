@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ApiError } from '../data/http'
 import { regeneratePlan, type PlanStateOut, type WorkoutSummary } from '../data/plans'
-import { km, minutes, weekdayDayMonth } from '../format'
+import { fullDay, km, minutes, weekdayDayMonth } from '../format'
 import { useSync } from '../data/sync'
 import { useNavigation } from '../shell/navigation'
 import PrimaryButton from '../ui/PrimaryButton'
@@ -168,16 +168,35 @@ export default function PlanCard({ state, onChange, reviewLabel = 'Voir ton bila
         </section>
       )
     }
+    case 'suspended': {
+      const p = state.suspended!
+      return (
+        <section className="card" aria-labelledby="plan-card">
+          <h2 id="plan-card" className="card__title">
+            Plan en pause
+          </h2>
+          <p className="body">{p.reason}</p>
+          <p className="meta">Depuis le {fullDay(p.since)}. Aucune séance sur ta montre.</p>
+          {p.consult && <p className="meta">{p.consult}</p>}
+          <SecondaryButton onPress={() => push(`plan-view:${p.plan_id}`)}>
+            <span aria-hidden="true">📅 </span>Plan actuel
+          </SecondaryButton>
+          <PrimaryButton onPress={() => push('goal')}>Nouvel objectif</PrimaryButton>
+        </section>
+      )
+    }
     case 'stopped':
       return (
         <section className="card" aria-labelledby="plan-card">
           <h2 id="plan-card" className="card__title">
-            {state.stopped_finished ? 'Plan terminé' : 'Plan arrêté'}
+            {state.stopped_finished ? 'Plan terminé' : state.stopped_expired ? 'Plan annulé' : 'Plan arrêté'}
           </h2>
           <p className="body">
             {state.stopped_finished
               ? 'Toutes ses séances sont passées. Prochaine étape : un nouvel objectif.'
-              : 'Ton calendrier ne garde aucune séance de ce Plan.'}
+              : state.stopped_expired
+                ? 'La date de ton objectif est passée pendant la pause. Son bilan est prêt.'
+                : 'Ton calendrier ne garde aucune séance de ce Plan.'}
           </p>
           {state.stopped_plan_id && (
             <SecondaryButton onPress={() => push(`review:${state.stopped_plan_id}`)}>{reviewLabel}</SecondaryButton>

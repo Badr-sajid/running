@@ -1,9 +1,14 @@
 """Story 7.1: « Blessé », the answer to one question decides (FR17, AD-21)."""
 
-from support.fake_athletes import ATHLETE_ID
+from datetime import timedelta
+
+from support.fake_athletes import ATHLETE_ID, NOW, FixedClock
 from unit.test_api_attachment_answer import active
 from unit.test_api_sick import by_day, day, ran_before
 
+from running.application.advance_calendar import advance_calendar
+from running.application.disruption import illness
+from running.domain.parameters import Parameters
 from running.domain.plan import PlanStatus, WorkoutStatus
 from running.domain.proposal import ProposalStatus
 
@@ -105,3 +110,60 @@ def test_a_suspended_plan_gets_no_other_imprevu() -> None:
     confirm(api, declare(api, "serious"))
     again = api.http.post("/injury", json={"severity": "light"})
     assert (again.status_code, again.json()["code"]) == (409, "NOTHING_TO_PROPOSE")
+
+
+# --- Story 7.2: a Plan in pause ---
+
+
+def suspended(api, severity: str = "serious") -> dict:
+    ran_before(api)
+    confirm(api, declare(api, severity))
+    return api.http.get("/plan-state").json()
+
+
+def test_the_accueil_says_plan_en_pause_and_why_without_a_seance() -> None:
+    state = suspended(active())
+    assert state["card"] == "suspended" and state["active"] is None
+    assert state["suspended"]["reason"] == "Blessure : douleur forte ou gênante."
+    assert state["suspended"]["since"] == day(0)
+    assert "Consulte" in state["suspended"]["consult"]
+    assert state["stopped_plan_id"] is None
+
+
+def test_a_pause_by_choice_reminds_nothing() -> None:
+    state = suspended(active(), "suspend")
+    assert state["suspended"]["reason"] == "Mis en pause par toi."
+    assert state["suspended"]["consult"] is None
+
+
+def test_a_generation_during_the_injury_is_told_about_it() -> None:
+    api = active()
+    suspended(api)
+    with api.store.transaction() as tx:
+        text = illness(tx, FixedClock(), ATHLETE_ID, Parameters())
+    assert text is not None and "Plan en pause" in text
+    assert "diagnostic" in text  # « sans diagnostic »: an instruction, not one
+
+
+def test_a_light_injury_is_told_until_its_end() -> None:
+    api = active()
+    ran_before(api)
+    confirm(api, declare(api, "light"))
+    with api.store.transaction() as tx:
+        text = illness(tx, FixedClock(), ATHLETE_ID, Parameters())
+    assert text is not None and f"jusqu'au {day(6)}" in text
+
+
+class Later:
+    def now(self):
+        return NOW + timedelta(days=40)  # past the Objectif's date
+
+
+def test_past_its_date_the_plan_in_pause_is_cancelled_and_the_accueil_says_so() -> None:
+    api = active()
+    suspended(api)
+    assert advance_calendar(api.store, Later(), ATHLETE_ID) == 1
+    assert the_plan(api).status is PlanStatus.CANCELLED
+    state = api.http.get("/plan-state").json()
+    assert state["card"] == "stopped" and state["stopped_expired"] is True
+    assert advance_calendar(api.store, Later(), ATHLETE_ID) == 0

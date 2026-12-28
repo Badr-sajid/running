@@ -135,5 +135,5 @@ def test_a_generation_during_the_illness_follows_the_protocol() -> None:
         line = illness(tx, FixedClock(), ATHLETE_ID, Parameters())
     assert line is not None and "aucune séance jusqu'au 2026-12-31" in line
     text = facts_text(replace(INPUT, illness=line))
-    assert "Protocole maladie en cours" in text
+    assert "Imprévu en cours (maladie ou blessure)" in text
     assert TUESDAY.isoformat() not in line

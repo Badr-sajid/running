@@ -184,3 +184,9 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Les critères de « Forte ou gênante » / « Légère » / « Autre » sont des textes provisoires à valider (UX, sans pathologie nommée).
 - L'Imprévu « Blessé » n'a pas de table `disruption` dédiée : il vit dans la `proposal` confirmée (payload reason=injury), comme « Malade ».
 - Migration `a3c5e7f92e14` (index plan_one_active étendu à suspended) à déployer.
+
+## Story 7.2 — Vivre avec un Plan en pause
+
+- « Plan annulé : la date est passée pendant la pause » se déduit de `ended_at > target_day` (date UTC) : pas de colonne de raison sur `plan`.
+- Le prompt reçoit désormais « Imprévu en cours (maladie ou blessure) » ; à relire lors de la prochaine mesure LLM.
+- Maquette de la carte « Plan en pause » à valider sur iPhone (UX-DR30).

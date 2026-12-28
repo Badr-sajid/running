@@ -95,7 +95,7 @@ function Week({ week, open, onToggle }: { week: WeekOut; open: boolean; onToggle
 
 // Relire le Plan proposé (FR-5, FR-6, UX-DR18, UX-DR19), and the Plan actuel (UX-DR22).
 export default function PlanView({ planId, onBack, backLabel }: Props) {
-  const { replace } = useNavigation()
+  const { push, replace } = useNavigation()
   const plan = useResource(`plan:${planId}`, () => readPlan(planId))
   const data = plan.data
   const current = data?.weeks.find((w) => w.current)?.monday
@@ -153,7 +153,9 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
     <>
       <div className="screen-header">
         <BackLink to={backLabel} onBack={onBack} />
-        <ScreenTitle>{proposed ? 'Plan proposé' : data.status === 'active' ? 'Plan actuel' : 'Plan'}</ScreenTitle>
+        <ScreenTitle>
+          {proposed ? 'Plan proposé' : data.status === 'active' ? 'Plan actuel' : data.status === 'suspended' ? 'Plan en pause' : 'Plan'}
+        </ScreenTitle>
       </div>
 
       <Summary data={data} more={more} onMore={() => setMore(!more)} />
@@ -211,6 +213,22 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
           )}
         </div>
       )}
+
+      {data.status === 'suspended' &&
+        (confirm === 'stop' ? (
+          <div className="action-bar">
+            <p className="body">Ton Plan sera annulé et son bilan calculé.</p>
+            <PrimaryButton onPress={stop} busy={busy}>
+              Arrêter le plan
+            </PrimaryButton>
+            <SecondaryButton onPress={() => setConfirm(null)}>Annuler</SecondaryButton>
+          </div>
+        ) : (
+          <div className="action-bar">
+            <PrimaryButton onPress={() => push('goal')}>Nouvel objectif</PrimaryButton>
+            <SecondaryButton onPress={() => setConfirm('stop')}>Arrêter le plan</SecondaryButton>
+          </div>
+        ))}
 
       {data.status === 'active' &&
         (confirm === 'stop' ? (

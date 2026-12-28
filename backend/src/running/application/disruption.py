@@ -340,8 +340,20 @@ def propose_sick(
 
 
 def illness(tx: Tx, clock: Clock, athlete_id: UUID, p: Parameters) -> str | None:
-    """The protocol in progress, for a generation (story 6.5): the latest one
-    confirmed, until its end."""
+    """The Imprévus in progress, for a generation (stories 6.5, 7.2, FR5)."""
+    lines = [
+        x
+        for x in (
+            _sick_line(tx, clock, athlete_id, p),
+            _injury_line(tx, clock, athlete_id, p),
+        )
+        if x
+    ]
+    return " ".join(lines) or None
+
+
+def _sick_line(tx: Tx, clock: Clock, athlete_id: UUID, p: Parameters) -> str | None:
+    """The sick protocol: the latest one confirmed, until its end."""
     sick = [
         x
         for x in tx.proposals(athlete_id, open_only=False)
@@ -489,3 +501,77 @@ def propose_injury(
         assert effect is not None
         replace_open(tx, athlete_id, proposal)
     return proposal, effect
+
+
+# --- « Plan en pause » (story 7.2) ---
+
+
+@dataclass(frozen=True)
+class Suspension:
+    reason: str
+    since: date
+    serious: bool  # a serious injury in progress: « Consulte avant de reprendre »
+
+
+def _injuries(tx: Tx, athlete_id: UUID) -> list[Proposal]:
+    return sorted(
+        (
+            x
+            for x in tx.proposals(athlete_id, open_only=False)
+            if x.kind is ProposalKind.DISRUPTION
+            and x.status is ProposalStatus.CONFIRMED
+            and x.payload.get("reason") == "injury"
+        ),
+        key=lambda x: x.created_at,
+    )
+
+
+def suspension(tx: Tx, athlete_id: UUID, plan_id: UUID) -> Suspension | None:
+    """Why the Plan waits: the declaration that suspended it."""
+    plan = tx.plan(plan_id)
+    if plan is None or plan.status is not PlanStatus.SUSPENDED:
+        return None
+    pausing = [
+        x
+        for x in _injuries(tx, athlete_id)
+        if x.plan_id == plan_id and x.payload["severity"] != "light"
+    ]
+    if not pausing:
+        return Suspension("Plan mis en pause.", plan.created_at.date(), False)
+    last = pausing[-1]
+    serious = last.payload["severity"] == "serious"
+    return Suspension(
+        "Blessure : douleur forte ou gênante." if serious else "Mis en pause par toi.",
+        date.fromisoformat(last.payload["day"]),
+        serious,
+    )
+
+
+def serious_injury(tx: Tx, athlete_id: UUID) -> bool:
+    """A serious injury in progress: it ends only when a Plan is accepted (AD-21)."""
+    suspended = tx.plans(athlete_id, frozenset({PlanStatus.SUSPENDED}))
+    return bool(suspended) and (
+        (s := suspension(tx, athlete_id, suspended[0].id)) is not None and s.serious
+    )
+
+
+def _injury_line(tx: Tx, clock: Clock, athlete_id: UUID, p: Parameters) -> str | None:
+    injuries = _injuries(tx, athlete_id)
+    if not injuries:
+        return None
+    last = injuries[-1]
+    j0 = last.payload["day"]
+    if last.payload["severity"] == "light":
+        end = injury_end(last.payload, p)
+        if end < today(tx, clock, athlete_id):
+            return None
+        return (
+            f"Douleur légère déclarée le {j0} : footings sans intensité, réduits de "
+            f"{100 - p.injury_light_pct} %, jusqu'au {end.isoformat()}."
+        )
+    if not serious_injury(tx, athlete_id):
+        return None
+    return (
+        f"Douleur forte ou gênante déclarée le {j0}, Plan en pause : reprise "
+        "progressive, chaque séance concernée justifiée, sans diagnostic."
+    )

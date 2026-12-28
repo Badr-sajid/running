@@ -203,7 +203,8 @@ def facts_text(inp: GenerationInput) -> str:
     if inp.illness:
         lines += [
             "",
-            f"Protocole maladie en cours, à respecter tel quel : {inp.illness}",
+            "Imprévu en cours (maladie ou blessure), à respecter tel quel : "
+            f"{inp.illness}",
         ]
     if inp.instructions:
         lines += ["", "Consignes du coureur, de la plus ancienne à la plus récente :"]

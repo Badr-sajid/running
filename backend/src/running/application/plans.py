@@ -874,27 +874,63 @@ class PlanState:
     active: PlanRecord | None
     stopped: PlanRecord | None  # the last Plan stopped, when none is active
     goal: GoalRecord | None  # the latest Objectif
+    suspended: PlanRecord | None = None  # « Plan en pause » (story 7.2)
+    # Cancelled by the date of its Objectif while in pause (story 7.2, FR7).
+    stopped_expired: bool = False
+
+
+@dataclass(frozen=True)
+class SuspensionView:
+    reason: str
+    since: date
+    serious: bool
+    target_day: date
+
+
+def suspension(store: Store, athlete_id: UUID, plan_id: UUID) -> SuspensionView:
+    """« Plan en pause » and why (story 7.2)."""
+    from running.application import disruption  # disruption uses plans
+
+    with store.transaction() as tx:
+        why = disruption.suspension(tx, athlete_id, plan_id)
+        plan = tx.plan(plan_id)
+        assert why is not None and plan is not None
+        goal = tx.goal(plan.goal_id)
+        assert goal is not None
+    return SuspensionView(why.reason, why.since, why.serious, goal.goal.target_day)
 
 
 def plan_state(store: Store, athlete_id: UUID) -> PlanState:
+    def first(*statuses: PlanStatus) -> PlanRecord | None:
+        return next((p for p in newest if p.status in statuses), None)
+
     with store.transaction() as tx:
         newest = tx.plans(athlete_id, frozenset(PlanStatus))
         goal = tx.latest_goal(athlete_id)
 
-    def first(*statuses: PlanStatus) -> PlanRecord | None:
-        return next((p for p in newest if p.status in statuses), None)
-
-    latest = newest[0] if newest else None
-    active = first(PlanStatus.ACTIVE)
-    stopped = first(PlanStatus.CANCELLED, PlanStatus.FINISHED)
+        latest = newest[0] if newest else None
+        active = first(PlanStatus.ACTIVE)
+        suspended = first(PlanStatus.SUSPENDED)
+        stopped = first(PlanStatus.CANCELLED, PlanStatus.FINISHED)
+        expired = False
+        if stopped is not None and stopped.ended_at is not None:
+            own = tx.goal(stopped.goal_id)
+            expired = (
+                stopped.status is PlanStatus.CANCELLED
+                and own is not None
+                and stopped.ended_at.date() > own.goal.target_day
+            )
+    current = active or suspended
     return PlanState(
+        suspended=suspended,
+        stopped_expired=expired and current is None,
         generating=first(PlanStatus.GENERATING),
         failed=latest
         if latest is not None and latest.status is PlanStatus.FAILED
         else None,
         proposed=first(PlanStatus.PROPOSED),
         active=active,
-        stopped=stopped if active is None else None,
+        stopped=stopped if current is None else None,
         goal=goal,
     )
 

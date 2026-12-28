@@ -10,7 +10,7 @@ from uuid import UUID
 
 from running.application.calendar_day import today
 from running.application.ports.clock import Clock
-from running.application.ports.store import Store
+from running.application.ports.store import Store, Tx
 from running.application.proposals import expire_due, obsolete_for_plan
 from running.domain.plan import PlanStatus, WorkoutStatus
 from running.domain.session import SessionType
@@ -25,9 +25,11 @@ def advance_calendar(store: Store, clock: Clock, athlete_id: UUID) -> int:
     with store.transaction() as tx:
         changed += expire_due(tx, clock, athlete_id)  # FR19: with their day
     with store.transaction() as tx:
+        changed += _expire_suspended(tx, clock, athlete_id)
+    with store.transaction() as tx:
         active = tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
         if not active:
-            return 0
+            return changed
         plan = active[0]
         day = today(tx, clock, athlete_id)
         workouts = tx.workouts(plan.id)
@@ -71,3 +73,19 @@ def _finished(workouts, day) -> bool:
     ]
     # Waiting for the race's run: never more than 3 days after its day.
     return all(day > w.day + timedelta(days=RACE_WAIT_DAYS) for w in races)
+
+
+def _expire_suspended(tx: Tx, clock: Clock, athlete_id: UUID) -> int:
+    """A Plan in pause past the date of its Objectif is cancelled; its Bilan can
+    be read, and the Accueil says why (story 7.2, FR7)."""
+    suspended = tx.plans(athlete_id, frozenset({PlanStatus.SUSPENDED}), for_update=True)
+    if not suspended:
+        return 0
+    plan = suspended[0]
+    goal = tx.goal(plan.goal_id)
+    assert goal is not None
+    if today(tx, clock, athlete_id) <= goal.goal.target_day:
+        return 0
+    tx.save_plan(replace(plan, status=PlanStatus.CANCELLED, ended_at=clock.now()))
+    obsolete_for_plan(tx, athlete_id, plan.id)
+    return 1

@@ -742,3 +742,35 @@ test('« Blessé › Autre »: put the Plan on pause, or stop it', async () => {
   expect(postInjury).toHaveBeenCalledWith(expect.objectContaining({ body: { severity: 'suspend' } }))
   expect(await screen.findByRole('dialog')).toBeDefined()
 })
+
+test('a Plan in pause: its reason, no Séance du jour, and only « Nouvel objectif »', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(
+      planState({
+        card: 'suspended',
+        suspended: {
+          plan_id: 'p1',
+          reason: 'Blessure : douleur forte ou gênante.',
+          since: '2026-12-27',
+          consult: 'Consulte un professionnel de santé avant de reprendre.',
+          target_day: '2027-01-31',
+        },
+      }),
+    ),
+  )
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Plan en pause' })).toBeDefined()
+  expect(screen.getByText('Blessure : douleur forte ou gênante.')).toBeDefined()
+  expect(screen.getByText(/Depuis le dimanche 27 décembre/)).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Voir la séance' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Nouvel objectif' })).toBeDefined()
+})
+
+test('past its date in pause: the Accueil says the Plan was cancelled', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'stopped', stopped_plan_id: 'p1', stopped_expired: true })))
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Plan annulé' })).toBeDefined()
+  expect(screen.getByText(/passée pendant la pause/)).toBeDefined()
+})

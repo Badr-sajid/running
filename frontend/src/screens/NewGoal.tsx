@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { ApiError } from '../data/http'
 import { checkChrono, createGoal, generate, readGoalForm, type ChronoOut } from '../data/plans'
 import { useResource } from '../data/useResource'
+import { usePlanState } from '../plan/usePlanState'
 import { DAYS, type Day } from '../days'
 import { dayMonthYear, distanceName, raceTime } from '../format'
 import { GOAL_DISTANCES } from '../plan/names'
@@ -52,6 +53,8 @@ const range = (n: number, unit = '') =>
 export default function NewGoal({ onBack, backLabel }: Props) {
   const { push, replace } = useNavigation()
   const form = useResource('goal-form', readGoalForm)
+  const planState = usePlanState()
+  const consult = planState.data?.suspended?.consult
   const [distance, setDistance] = useState(10000)
   const [hours, setHours] = useState(0)
   const [mins, setMins] = useState(50)
@@ -161,6 +164,11 @@ export default function NewGoal({ onBack, backLabel }: Props) {
         <BackLink to={backLabel} onBack={onBack} />
         <ScreenTitle>Nouvel Objectif</ScreenTitle>
       </div>
+      {consult && (
+        <p className="banner banner--warning" role="note">
+          {consult}
+        </p>
+      )}
 
       <fieldset className="field">
         <legend className="field__label">Type d’Objectif</legend>

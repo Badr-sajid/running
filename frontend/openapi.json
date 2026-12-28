@@ -5050,6 +5050,7 @@
               "failed",
               "proposed",
               "active",
+              "suspended",
               "stopped"
             ],
             "title": "Card"
@@ -5123,6 +5124,21 @@
               }
             ],
             "title": "Goal Id"
+          },
+          "suspended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuspendedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stopped_expired": {
+            "type": "boolean",
+            "title": "Stopped Expired",
+            "default": false
           }
         },
         "type": "object",
@@ -6385,6 +6401,50 @@
           "approx_pace"
         ],
         "title": "StepOut"
+      },
+      "SuspendedOut": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plan Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since"
+          },
+          "consult": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consult"
+          },
+          "target_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Target Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "reason",
+          "since",
+          "consult",
+          "target_day"
+        ],
+        "title": "SuspendedOut",
+        "description": "« Plan en pause » (story 7.2): no Séance du jour, its reason instead."
       },
       "SyncStatusOut": {
         "properties": {
