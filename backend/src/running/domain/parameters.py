@@ -130,6 +130,8 @@ class Parameters:
     overload_hard_streak: int = 3
     overload_observation_only: bool = True
     overload_calibrated: bool = False  # set by a retained calibration (story 8.3)
+    # An alert up to 3 days before or after a dated episode counts for it (8.3).
+    overload_calibration_lead_days: int = 3
     # The lightening (story 8.4, addendum §2.2): one signal, then both; all endurance.
     overload_light_pct: tuple[int, int] = (20, 40)
     overload_light_days: int = 7

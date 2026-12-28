@@ -152,3 +152,83 @@ def new_fact(last: Episode, decision: Decision) -> bool:
         s.name not in before or round(s.gap, 2) > before[s.name]  # type: ignore[arg-type]
         for s in decision.degraded
     )
+
+
+# --- Calibration (story 8.3): the same objective_signals, replayed on the history.
+
+CALIBRATION_KINDS = ("sick", "fatigue")
+
+
+@dataclass(frozen=True)
+class Dated:
+    """A period of illness or fatigue dated by Badr (`calibration_episode`)."""
+
+    id: UUID
+    starts_on: date
+    ends_on: date
+    kind: str  # one of CALIBRATION_KINDS
+
+
+@dataclass(frozen=True)
+class Alert:
+    """Consecutive days with at least one degraded signal."""
+
+    first: date
+    last: date
+
+
+@dataclass(frozen=True)
+class Report:
+    gap_spreads: float
+    evaluated_days: int  # days with at least one signal ready
+    sleep_days: int  # days with a sleep duration received (AR10)
+    detected: tuple[Dated, ...]
+    missed: tuple[Dated, ...]
+    false_alerts: tuple[Alert, ...]
+
+    @property
+    def met(self) -> bool:
+        """FR16: most episodes detected, without a false alert."""
+        dated = len(self.detected) + len(self.missed)
+        return dated > 0 and 2 * len(self.detected) > dated and not self.false_alerts
+
+
+def replay(
+    days: Sequence[RestValues],
+    dated: Sequence[Dated],
+    parameters: Parameters,
+) -> Report:
+    """Every day of the history, as the app would have seen it that day."""
+    measured = sorted(d for d, _, _ in days)
+    alerts: list[Alert] = []
+    evaluated = 0
+    if measured:
+        day, end = measured[0], measured[-1]
+        while day <= end:
+            signals = objective_signals(days, day, parameters)
+            if any(s.ready for s in signals):
+                evaluated += 1
+            if any(s.degraded(parameters) for s in signals):
+                if alerts and alerts[-1].last == day - timedelta(days=1):
+                    alerts[-1] = Alert(alerts[-1].first, day)
+                else:
+                    alerts.append(Alert(day, day))
+            day += timedelta(days=1)
+    lead = timedelta(days=parameters.overload_calibration_lead_days)
+
+    def covers(episode: Dated, alert: Alert) -> bool:
+        return alert.first <= episode.ends_on + lead and alert.last >= (
+            episode.starts_on - lead
+        )
+
+    detected = tuple(e for e in dated if any(covers(e, a) for a in alerts))
+    missed = tuple(e for e in dated if e not in detected)
+    false_alerts = tuple(a for a in alerts if not any(covers(e, a) for e in dated))
+    return Report(
+        parameters.overload_gap_spreads,
+        evaluated,
+        sum(1 for _, _, s in days if s is not None and s > 0),
+        detected,
+        missed,
+        false_alerts,
+    )

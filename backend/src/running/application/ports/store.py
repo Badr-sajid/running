@@ -12,7 +12,7 @@ from running.domain.compliance import StoredCompliance
 from running.domain.feedback import Feedback
 from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
-from running.domain.overload import Episode
+from running.domain.overload import Dated, Episode
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
 from running.domain.plan import (
@@ -45,6 +45,10 @@ class Tx(Protocol):
     def add_parameters(
         self, athlete_id: UUID, version: int, parameters: Parameters, at: datetime
     ) -> UUID: ...
+
+    def parameters_version(self, athlete_id: UUID) -> int:
+        """The number of the current version, 0 before the first."""
+        ...
 
     def parameters(self, parameter_set_id: UUID) -> Parameters | None:
         """A given version, such as the one a Plan was generated with (AR16)."""
@@ -248,6 +252,17 @@ class Tx(Protocol):
 
     def feelings(self, athlete_id: UUID) -> list[tuple[str, Feeling]]:
         """Every Ressenti, in the order of their runs (AD-29)."""
+        ...
+
+    # calibration_episode (AD-29): dated by Badr, never in the repository
+    def calibration_episodes(self, athlete_id: UUID) -> list[Dated]: ...
+
+    def add_calibration_episode(
+        self, athlete_id: UUID, episode: Dated, at: datetime
+    ) -> None: ...
+
+    def remove_calibration_episode(self, athlete_id: UUID, episode_id: UUID) -> bool:
+        """False if there was no such episode."""
         ...
 
     # overload_episode (AD-29)

@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import Connection, Engine, delete, insert, select, update
+from sqlalchemy import Connection, Engine, delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 
 from running.adapters.persistence import tables as t
@@ -28,7 +28,7 @@ from running.domain.feedback import (
 from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.intensity import HrBand, IntensityRef, PaceBand
-from running.domain.overload import Episode, Measured
+from running.domain.overload import Dated, Episode, Measured
 from running.domain.pace_threshold import Origin, ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
 from running.domain.plan import (
@@ -79,6 +79,13 @@ class SqlTx:
             .limit(1)
         ).one_or_none()
         return (row.id, Parameters.from_json(row.values)) if row else None
+
+    def parameters_version(self, athlete_id: UUID) -> int:
+        p = t.parameter_set
+        found = self._c.execute(
+            select(func.max(p.c.version)).where(p.c.athlete_id == athlete_id)
+        ).scalar()
+        return found or 0
 
     def add_parameters(
         self, athlete_id: UUID, version: int, parameters: Parameters, at: datetime
@@ -826,6 +833,34 @@ class SqlTx:
             .order_by(c.c.started_at)
         ).all()
         return [(r.icu_activity_id, Feeling(r.value)) for r in rows]
+
+    def calibration_episodes(self, athlete_id: UUID) -> list[Dated]:
+        c = t.calibration_episode
+        rows = self._c.execute(
+            select(c).where(c.c.athlete_id == athlete_id).order_by(c.c.starts_on)
+        ).mappings()
+        return [Dated(r["id"], r["starts_on"], r["ends_on"], r["kind"]) for r in rows]
+
+    def add_calibration_episode(
+        self, athlete_id: UUID, episode: Dated, at: datetime
+    ) -> None:
+        self._c.execute(
+            insert(t.calibration_episode).values(
+                id=episode.id,
+                athlete_id=athlete_id,
+                starts_on=episode.starts_on,
+                ends_on=episode.ends_on,
+                kind=episode.kind,
+                created_at=at,
+            )
+        )
+
+    def remove_calibration_episode(self, athlete_id: UUID, episode_id: UUID) -> bool:
+        c = t.calibration_episode
+        done = self._c.execute(
+            delete(c).where(c.c.athlete_id == athlete_id).where(c.c.id == episode_id)
+        )
+        return done.rowcount > 0
 
     def overload_episodes(self, athlete_id: UUID) -> list[Episode]:
         e = t.overload_episode

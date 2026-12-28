@@ -72,6 +72,7 @@ class Memory:
     reviews: dict = field(default_factory=dict)
     proposals: dict = field(default_factory=dict)  # id -> (athlete, Proposal)
     episodes: dict = field(default_factory=dict)  # id -> (athlete, Episode)
+    calibration: dict = field(default_factory=dict)  # id -> (athlete, Dated)
 
 
 class FakeTx:
@@ -81,6 +82,9 @@ class FakeTx:
     def current_parameters(self, athlete_id):
         found = [p for p in self.m.parameters if p[1] == athlete_id]
         return (found[-1][0], found[-1][3]) if found else None
+
+    def parameters_version(self, athlete_id):
+        return max((p[2] for p in self.m.parameters if p[1] == athlete_id), default=0)
 
     def add_parameters(self, athlete_id, version, parameters, at):
         new_id = uuid.uuid7()
@@ -290,6 +294,22 @@ class FakeTx:
             if who == athlete_id and (who, rid) in self.m.feelings
         )
         return [(rid, self.m.feelings[(athlete_id, rid)].value) for _, rid in runs]
+
+    def calibration_episodes(self, athlete_id):
+        return sorted(
+            (e for who, e in self.m.calibration.values() if who == athlete_id),
+            key=lambda e: e.starts_on,
+        )
+
+    def add_calibration_episode(self, athlete_id, episode, at):
+        self.m.calibration[episode.id] = (athlete_id, episode)
+
+    def remove_calibration_episode(self, athlete_id, episode_id):
+        found = self.m.calibration.get(episode_id)
+        if found is None or found[0] != athlete_id:
+            return False
+        del self.m.calibration[episode_id]
+        return True
 
     def overload_episodes(self, athlete_id):
         return sorted(

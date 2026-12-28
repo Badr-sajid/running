@@ -247,3 +247,11 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - L'évaluation après Ressenti tourne dans l'API juste après `record_feeling` (deux transactions) ; la synchro la refait de toute façon.
 - La réinitialisation d'essai (AR73) efface aussi les épisodes, puisqu'elle efface les Ressentis.
 - Textes du suivi (« Fatigue observée depuis le … », « 3 Courses 🥵 d'affilée · FC au repos … ») à valider.
+
+## Story 8.3 — Calibrer la détection sur mon passé
+
+- **À faire par Badr sur le VPS** (après déploiement des migrations jusqu'à `f9c1e3a48d19`, sur le vrai compte) : saisir ses périodes avec `tools/calibrate.py add`, lancer `run` avec plusieurs `--gap`, puis `keep --gap X` si le critère est atteint. Les périodes sont dans `app.calibration_episode`, donc dans la sauvegarde restic ; jamais dans le dépôt.
+- L'outil est dans `tools/` (copié dans l'image) et lit le lake en lecture seule, sans prendre le verrou `lake` d'AD-29 : un rejeu pendant un dbt build lirait l'état précédent, sans risque d'écriture.
+- Une alerte compte pour une période si elle la touche à 3 jours près (`overload_calibration_lead_days`). Critère FR16 : plus de la moitié des périodes détectées et aucune fausse alerte.
+- Seul le seuil en écarts-types (`--gap`) se règle par l'outil ; les autres valeurs (28 jours, 7 jours) restent celles de `parameter_set`.
+- `keep` marque `overload_calibrated` ; quitter l'observation seule est une étape à part (`observe --off`, story 8.4).

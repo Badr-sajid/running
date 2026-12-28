@@ -7,7 +7,7 @@ recorded and shown in the Profil: the Plan never changes.
 
 from dataclasses import replace
 from datetime import date, timedelta
-from uuid import UUID, uuid4
+from uuid import UUID, uuid7
 
 from running.application.calendar_day import today
 from running.application.parameters import current_parameters
@@ -57,7 +57,7 @@ def evaluate(
             return None
         if episodes and not new_fact(episodes[-1], decision):
             return None
-        episode = Episode(uuid4(), day, None, decision.hard_runs, measured(decision))
+        episode = Episode(uuid7(), day, None, decision.hard_runs, measured(decision))
         tx.save_overload_episode(athlete_id, episode, parameter_set_id, clock.now())
         return episode
 

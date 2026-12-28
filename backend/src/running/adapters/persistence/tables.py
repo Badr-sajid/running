@@ -378,3 +378,14 @@ overload_episode = Table(
     Column("parameter_set_id", Uuid, ForeignKey("parameter_set.id"), nullable=False),
     Column("created_at", TS, nullable=False),
 )
+
+calibration_episode = Table(
+    "calibration_episode",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), nullable=False),
+    Column("starts_on", Date, nullable=False),
+    Column("ends_on", Date, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("created_at", TS, nullable=False),
+)

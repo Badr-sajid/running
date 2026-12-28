@@ -590,3 +590,24 @@ def test_overload_episodes_are_kept_one_open_and_feelings_come_in_run_order(
         tx.erase_trial_state(athlete_id)
     with store.transaction() as tx:
         assert tx.overload_episodes(athlete_id) == []
+
+
+def test_calibration_periods_and_parameter_versions_are_kept(world) -> None:
+    from running.domain.overload import Dated
+
+    store, athlete_id, _, _, _ = world
+    sick = Dated(uuid.uuid7(), date(2026, 2, 3), date(2026, 2, 9), "sick")
+    with store.transaction() as tx:
+        assert tx.parameters_version(athlete_id) == 1
+        tx.add_parameters(athlete_id, 2, replace(P, overload_calibrated=True), NOW)
+        assert tx.parameters_version(athlete_id) == 2
+        assert tx.current_parameters(athlete_id)[1].overload_calibrated
+        tx.add_calibration_episode(athlete_id, sick, NOW)
+        assert tx.calibration_episodes(athlete_id) == [sick]
+    with pytest.raises(IntegrityError), store.transaction() as tx:
+        wrong = Dated(uuid.uuid7(), date(2026, 2, 9), date(2026, 2, 3), "sick")
+        tx.add_calibration_episode(athlete_id, wrong, NOW)
+    with store.transaction() as tx:
+        assert tx.remove_calibration_episode(athlete_id, sick.id)
+        assert not tx.remove_calibration_episode(athlete_id, sick.id)
+        assert tx.calibration_episodes(athlete_id) == []
