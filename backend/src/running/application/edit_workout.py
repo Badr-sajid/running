@@ -1,0 +1,230 @@
+"""Edit one Séance by hand (epic 6): move it (story 6.1).
+
+A decision use case: it reads DecisionFacts only (AD-26). The same guards as the
+generation judge the edit; only the new violations count. A safety cap crossed
+blocks it, a weekly volume crossed warns, a day off the athlete's habits informs.
+The Profil never changes.
+"""
+
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+from typing import Literal
+from uuid import UUID
+
+from running.application.calendar_day import today
+from running.application.plans import (
+    PlanError,
+    _done,
+    _preferences,
+    _races_run,
+    cancellable,
+)
+from running.application.ports.clock import Clock
+from running.application.ports.facts import DecisionFacts
+from running.application.ports.jobs import Jobs
+from running.application.ports.store import Store, Tx
+from running.domain.guards import (
+    Guard,
+    PlannedSession,
+    Preferences,
+    Violation,
+    check,
+    monday,
+)
+from running.domain.parameters import Parameters
+from running.domain.plan import PlanStatus, StoredWorkout, WorkoutStatus
+from running.domain.session import SessionType
+
+BLOCKING = frozenset({Guard.RUN_CAP})  # a safety cap: « Enregistrer » is disabled
+WARNING = frozenset({Guard.WEEKLY_VOLUME})  # warns, never blocks (FR22)
+TAKEN = frozenset({WorkoutStatus.PLANNED, WorkoutStatus.DONE})
+
+State = Literal["current", "possible", "disabled"]
+
+
+@dataclass(frozen=True)
+class Judged:
+    """What the guards say of the Plan with one Séance changed."""
+
+    blocking: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
+    infos: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DayOption:
+    day: date
+    state: State
+    reason: str | None = None  # why it is greyed
+    judged: Judged = Judged()
+
+
+@dataclass(frozen=True)
+class MoveOptions:
+    week: date  # its Monday
+    previous_week: date | None
+    next_week: date | None
+    days: tuple[DayOption, ...]
+
+
+@dataclass(frozen=True)
+class Context:
+    """The active Plan as the guards see it."""
+
+    workout: StoredWorkout
+    workouts: list[StoredWorkout]
+    today: date
+    target_day: date
+    race_day: date | None
+    prefs: Preferences
+    p: Parameters
+
+
+def _context(
+    tx: Tx, clock: Clock, athlete_id: UUID, workout_id: UUID
+) -> tuple[Context, frozenset[tuple[date, int]]]:
+    workout = tx.workout(workout_id)
+    if workout is None:
+        raise PlanError("WORKOUT_NOT_FOUND", "Séance introuvable.")
+    if not cancellable(tx, clock, athlete_id, workout):
+        raise PlanError(
+            "WORKOUT_NOT_EDITABLE",
+            "Cette Séance ne se modifie plus : elle est passée, rattachée à une "
+            "Course, ou c'est ton Épreuve.",
+        )
+    plan = tx.plan(workout.plan_id)
+    assert plan is not None
+    goal = tx.goal(plan.goal_id)
+    profile = tx.profile(athlete_id)
+    p = tx.parameters(plan.parameter_set_id)
+    assert goal is not None and profile is not None and p is not None
+    context = Context(
+        workout=workout,
+        workouts=tx.workouts(plan.id),
+        today=today(tx, clock, athlete_id),
+        target_day=goal.goal.target_day,
+        race_day=goal.goal.target_day if goal.goal.race else None,
+        prefs=_preferences(profile, goal.goal),
+        p=p,
+    )
+    return context, _races_run(tx, athlete_id)
+
+
+def _sessions(c: Context, changed: StoredWorkout | None = None) -> list[PlannedSession]:
+    out = []
+    for w in c.workouts:
+        if changed is not None and w.id == changed.id:
+            w = changed
+        if w.status is WorkoutStatus.PLANNED and w.day >= c.today:
+            out.append(PlannedSession(w.day, w.kind, w.distance_m, w.duration_s))
+    return out
+
+
+def judge(c: Context, done, changed: StoredWorkout) -> Judged:
+    """The violations the change adds: the ones already there are not its doing."""
+
+    def key(v: Violation) -> tuple[Guard, date | None]:
+        return (v.guard, v.day)
+
+    before = {key(v) for v in check(done, _sessions(c), c.prefs, c.p, c.race_day)}
+    added = [
+        v
+        for v in check(done, _sessions(c, changed), c.prefs, c.p, c.race_day)
+        if key(v) not in before
+    ]
+    return Judged(
+        blocking=tuple(v.message for v in added if v.guard in BLOCKING),
+        warnings=tuple(v.message for v in added if v.guard in WARNING),
+        infos=tuple(v.message for v in added if v.guard not in BLOCKING | WARNING),
+    )
+
+
+def _greyed(c: Context, day: date) -> str | None:
+    if day < c.today:
+        return "Jour passé"
+    if day == c.today:
+        return "Aujourd'hui"
+    if day >= c.target_day:
+        return "Date de l'Objectif" if day == c.target_day else "Après l'Objectif"
+    if any(
+        w.day == day and w.id != c.workout.id and w.status in TAKEN for w in c.workouts
+    ):
+        return "Déjà une Séance"
+    return None
+
+
+def _option(c: Context, done, day: date) -> DayOption:
+    if day == c.workout.day:
+        return DayOption(day, "current")
+    reason = _greyed(c, day)
+    if reason is not None:
+        return DayOption(day, "disabled", reason)
+    return DayOption(
+        day, "possible", judged=judge(c, done, replace(c.workout, day=day))
+    )
+
+
+def move_options(
+    store: Store,
+    facts: DecisionFacts,
+    clock: Clock,
+    athlete_id: UUID,
+    workout_id: UUID,
+    week: date | None = None,
+) -> MoveOptions:
+    """The days of one week for « Déplacer », each judged by the server (UX-DR23)."""
+    with store.transaction() as tx:
+        c, races = _context(tx, clock, athlete_id, workout_id)
+    done = _done(facts, c.today, races)
+    first = monday(c.today)
+    last = monday(c.target_day - timedelta(days=1))
+    shown = min(max(monday(week or c.workout.day), first), last)
+    return MoveOptions(
+        week=shown,
+        previous_week=shown - timedelta(weeks=1) if shown > first else None,
+        next_week=shown + timedelta(weeks=1) if shown < last else None,
+        days=tuple(_option(c, done, shown + timedelta(days=i)) for i in range(7)),
+    )
+
+
+def _edited(w: StoredWorkout, **changes: object) -> StoredWorkout:
+    """An edit by the athlete, counted apart from the Ajustements (SM-C1)."""
+    edits = int(str(w.snapshot.get("athlete_edits", 0)))
+    return replace(w, **changes, snapshot={**w.snapshot, "athlete_edits": edits + 1})  # type: ignore[arg-type]
+
+
+def move_workout(
+    store: Store,
+    facts: DecisionFacts,
+    jobs: Jobs,
+    clock: Clock,
+    athlete_id: UUID,
+    workout_id: UUID,
+    day: date,
+) -> tuple[StoredWorkout, Judged]:
+    """« Enregistrer »: judged again under the Plan lock, then republished: the
+    upsert by external_id moves the event, without a duplicate."""
+    with store.transaction() as tx:
+        tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
+        c, races = _context(tx, clock, athlete_id, workout_id)
+        if day == c.workout.day:
+            return c.workout, Judged()
+        reason = _greyed(c, day)
+        if reason is not None:
+            raise PlanError("MOVE_REFUSED", f"{reason} : choisis un autre jour.")
+        moved = replace(c.workout, day=day)
+        judged = judge(c, _done(facts, c.today, races), moved)
+        if judged.blocking:
+            raise PlanError("MOVE_REFUSED", judged.blocking[0])
+        moved = _edited(c.workout, day=day)
+        tx.save_workouts(moved.plan_id, [moved])
+        tx.enqueue_publication(athlete_id, moved.id, "upsert", clock.now())
+    jobs.request_publication(athlete_id)
+    return moved, judged
+
+
+def editable(store: Store, clock: Clock, athlete_id: UUID, w: StoredWorkout) -> bool:
+    if w.kind is SessionType.RACE:
+        return False
+    with store.transaction() as tx:
+        return cancellable(tx, clock, athlete_id, w)

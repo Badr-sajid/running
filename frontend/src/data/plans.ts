@@ -1,6 +1,7 @@
 import {
   getAiCost,
   getGoalForm,
+  getMoveOptions,
   getPlan,
   getPlanState,
   getPlanHistory,
@@ -13,16 +14,19 @@ import {
   postChronoCheck,
   postGeneration,
   postGoal,
+  postMove,
   postRefusal,
   postRegeneration,
   postResync,
   postStop,
   type AiCostOut,
   type ChronoOut,
+  type DayOptionOut,
   type GoalCreated,
   type GoalForm,
   type GoalIn,
   type Generation,
+  type MoveOptionsOut,
   type PlanOut,
   type PlanStateOut,
   type PublicationOut,
@@ -37,6 +41,8 @@ import { ApiError, send } from './http'
 export type {
   AiCostOut,
   ChronoOut,
+  DayOptionOut,
+  MoveOptionsOut,
   GoalCreated,
   GoalForm,
   GoalIn,
@@ -70,6 +76,11 @@ export const readWorkout = (workoutId: string) =>
   send((signal) => getWorkout({ path: { workout_id: workoutId }, signal }))
 export const cancelWorkout = (workoutId: string) =>
   send((signal) => postCancellation({ path: { workout_id: workoutId }, signal }))
+// « Déplacer » (story 6.1): the server judges each day; « Enregistrer » sends one.
+export const readMoveOptions = (workoutId: string, week?: string) =>
+  send((signal) => getMoveOptions({ path: { workout_id: workoutId }, query: week ? { week } : undefined, signal }))
+export const moveWorkout = (workoutId: string, day: string) =>
+  send((signal) => postMove({ path: { workout_id: workoutId }, body: { day }, signal }))
 export const readAiCost = () => send((signal) => getAiCost({ signal }))
 export const readPublication = () => send((signal) => getPublication({ signal }))
 export const resync = () => send((signal) => postResync({ signal }))

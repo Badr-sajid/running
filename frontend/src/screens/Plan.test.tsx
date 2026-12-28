@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postRefusal } from '../api'
+import { getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postMove, postRefusal } from '../api'
 import App from '../App'
-import type { PlanOut, WorkoutOut, WorkoutSummary } from '../api'
+import type { DayOptionOut, MoveOptionsOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
 import { answered, planState, refused, serve } from '../test/api'
 
@@ -149,6 +149,7 @@ test('a heart-rate Bloc shows its approximate pace with « ≈ »', async () => 
     is_past: false,
     run_id: null,
     can_cancel: false,
+    can_edit: false,
     cancel_reason: null,
     blocks: [
       {
@@ -207,6 +208,7 @@ test('a missed Séance carries a neutral word, no reproach', async () => {
     is_past: true,
     run_id: null,
     can_cancel: false,
+    can_edit: false,
     cancel_reason: null,
     blocks: [],
   }
@@ -249,6 +251,7 @@ const toCome = (changes: Partial<WorkoutOut> = {}): WorkoutOut => ({
   is_past: false,
   run_id: null,
   can_cancel: true,
+  can_edit: true,
   cancel_reason: null,
   blocks: [],
   ...changes,
@@ -275,12 +278,71 @@ test('cancelling a Séance asks once, naming it, then shows it cancelled', async
   expect(screen.getByText(/Annuler « Footing 8 km » \?/)).toBeDefined()
 
   vi.mocked(postCancellation).mockResolvedValue(
-    answered(toCome({ status: 'cancelled', can_cancel: false, cancel_reason: 'Annulée par toi.' })),
+    answered(toCome({ status: 'cancelled', can_cancel: false, can_edit: false, cancel_reason: 'Annulée par toi.' })),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Annuler la séance' }))
   expect(postCancellation).toHaveBeenCalledWith(expect.objectContaining({ path: { workout_id: 'w1' } }))
   expect(await screen.findByText('Annulée par toi.')).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Annuler la séance' })).toBeNull()
+})
+
+const none = { blocking: [], warnings: [], infos: [] }
+const option = (day: string, changes: Partial<DayOptionOut> = {}): DayOptionOut => ({
+  day,
+  state: 'possible',
+  reason: null,
+  judged: none,
+  ...changes,
+})
+const week = (changes: Partial<MoveOptionsOut> = {}): MoveOptionsOut => ({
+  week: '2026-12-28',
+  previous_week: null,
+  next_week: '2027-01-04',
+  days: [
+    option('2026-12-28', { judged: { ...none, infos: ['Footing du 28/12 : jour non disponible.'] } }),
+    option('2026-12-29', { state: 'current' }),
+    option('2026-12-30', { judged: { ...none, blocking: ['Footing à 15 km : +25 % au lieu de 10 % max (13,2 km au plus).'] } }),
+    option('2026-12-31', { state: 'disabled', reason: 'Déjà une Séance' }),
+    option('2027-01-01'),
+    option('2027-01-02', { state: 'disabled', reason: 'Déjà une Séance' }),
+    option('2027-01-03', { state: 'disabled', reason: 'Déjà une Séance' }),
+  ],
+  ...changes,
+})
+
+test('moving a Séance: the server judges each day, a safety cap blocks with its gap', async () => {
+  await openToCome(toCome())
+  vi.mocked(getMoveOptions).mockResolvedValue(answered(week()))
+  fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Déplacer' }))
+  const days = await screen.findByRole('list', { name: 'Jours possibles' })
+  expect(within(days).getByRole('button', { name: /31 déc.*Déjà une Séance/ })).toHaveProperty('disabled', true)
+  expect(screen.getByRole('button', { name: 'Semaine précédente' })).toHaveProperty('disabled', true)
+
+  fireEvent.click(within(days).getByRole('button', { name: /30 déc/ }))
+  expect(screen.getByText(/Plafond de sécurité : Footing à 15 km : \+25 %/)).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(postMove).not.toHaveBeenCalled()
+
+  fireEvent.click(within(days).getByRole('button', { name: /28 déc/ }))
+  expect(screen.getByText('Footing du 28/12 : jour non disponible.')).toBeDefined()
+  vi.mocked(postMove).mockResolvedValue(
+    answered({ workout: toCome({ day: '2026-12-28' }), judged: { ...none, infos: ['Footing du 28/12 : jour non disponible.'] } }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(postMove).toHaveBeenCalledWith(expect.objectContaining({ body: { day: '2026-12-28' } }))
+  expect(await screen.findByText('Séance déplacée. Elle part sur ta montre.')).toBeDefined()
+})
+
+test('the next week arrow asks the server for that week', async () => {
+  await openToCome(toCome())
+  vi.mocked(getMoveOptions).mockResolvedValue(answered(week()))
+  fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Déplacer' }))
+  vi.mocked(getMoveOptions).mockResolvedValue(answered(week({ week: '2027-01-04', previous_week: '2026-12-28' })))
+  fireEvent.click(await screen.findByRole('button', { name: 'Semaine suivante' }))
+  expect(await screen.findByText(/Semaine du 4 janv/)).toBeDefined()
+  expect(getMoveOptions).toHaveBeenLastCalledWith(expect.objectContaining({ query: { week: '2027-01-04' } }))
 })
 
 test('a run arrived first: the cancellation is refused and the screen updates', async () => {

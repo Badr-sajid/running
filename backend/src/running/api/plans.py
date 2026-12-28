@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from running.api.problems import problems
 from running.api.services import S
-from running.application import ai_cost, plans, publication, review
+from running.application import ai_cost, edit_workout, plans, publication, review
 from running.application.cap_warning import plan_cap_warnings
 from running.application.run_detail import run_of_workout
 from running.application.run_list import RunItem, free_runs_by_week
@@ -236,6 +236,7 @@ class WorkoutOut(WorkoutSummary):
     is_today: bool
     is_past: bool
     can_cancel: bool  # « Annuler la séance »: to come, no run yet (story 4.11)
+    can_edit: bool  # « Modifier » › « Déplacer »: not the Épreuve (story 6.1)
     cancel_reason: str | None
     run_id: str | None  # the run that made it réalisée: its screen (story 4.4)
 
@@ -652,6 +653,7 @@ def get_workout(workout_id: UUID, s: S) -> WorkoutOut:
         is_past=workout.day < today,
         run_id=run_of_workout(s.store, athlete_id, workout.id),
         can_cancel=plans.can_cancel(s.store, s.clock, athlete_id, workout),
+        can_edit=edit_workout.editable(s.store, s.clock, athlete_id, workout),
         cancel_reason=CANCEL_REASONS.get(str(workout.snapshot.get("cancel_reason", "")))
         if workout.status.value == "cancelled"
         else None,
@@ -663,6 +665,80 @@ def post_cancellation(workout_id: UUID, s: S) -> WorkoutOut:
     """« Annuler la séance »: 409 WORKOUT_NOT_CANCELLABLE once a run holds it."""
     plans.cancel_workout(s.store, s.jobs(), s.clock, s.current_athlete(), workout_id)
     return get_workout(workout_id, s)
+
+
+# --- Move a Séance (story 6.1) ---
+
+
+class JudgedOut(BaseModel):
+    blocking: list[str]  # a safety cap named with the gap: « Enregistrer » off
+    warnings: list[str]  # a weekly volume crossed: saved anyway
+    infos: list[str]  # off the athlete's habits: the Profil does not change
+
+
+class DayOptionOut(BaseModel):
+    day: date
+    state: Literal["current", "possible", "disabled"]
+    reason: str | None
+    judged: JudgedOut
+
+
+class MoveOptionsOut(BaseModel):
+    week: date
+    previous_week: date | None
+    next_week: date | None
+    days: list[DayOptionOut]
+
+
+class MoveIn(BaseModel):
+    day: date
+
+
+class MovedOut(BaseModel):
+    workout: WorkoutOut
+    judged: JudgedOut
+
+
+def _judged(j: edit_workout.Judged) -> JudgedOut:
+    return JudgedOut(
+        blocking=list(j.blocking), warnings=list(j.warnings), infos=list(j.infos)
+    )
+
+
+@router.get("/workouts/{workout_id}/move-options", responses=problems(404, 409))
+def get_move_options(
+    workout_id: UUID, s: S, week: date | None = None
+) -> MoveOptionsOut:
+    """The days of one week, each judged by the server (UX-DR23, UX-DR24)."""
+    o = edit_workout.move_options(
+        s.store, s.decision_facts, s.clock, s.current_athlete(), workout_id, week
+    )
+    return MoveOptionsOut(
+        week=o.week,
+        previous_week=o.previous_week,
+        next_week=o.next_week,
+        days=[
+            DayOptionOut(
+                day=d.day, state=d.state, reason=d.reason, judged=_judged(d.judged)
+            )
+            for d in o.days
+        ],
+    )
+
+
+@router.post("/workouts/{workout_id}/move", responses=problems(404, 409))
+def post_move(workout_id: UUID, body: MoveIn, s: S) -> MovedOut:
+    """« Enregistrer »: 409 MOVE_REFUSED when a safety cap is crossed."""
+    _, judged = edit_workout.move_workout(
+        s.store,
+        s.decision_facts,
+        s.jobs(),
+        s.clock,
+        s.current_athlete(),
+        workout_id,
+        body.day,
+    )
+    return MovedOut(workout=get_workout(workout_id, s), judged=_judged(judged))
 
 
 @router.get("/ai-cost")

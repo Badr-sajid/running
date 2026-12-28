@@ -1148,6 +1148,175 @@
         }
       }
     },
+    "/workouts/{workout_id}/move-options": {
+      "get": {
+        "summary": "Get Move Options",
+        "description": "The days of one week, each judged by the server (UX-DR23, UX-DR24).",
+        "operationId": "get_move_options",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
+            }
+          },
+          {
+            "name": "week",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveOptionsOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workouts/{workout_id}/move": {
+      "post": {
+        "summary": "Post Move",
+        "description": "« Enregistrer »: 409 MOVE_REFUSED when a safety cap is crossed.",
+        "operationId": "post_move",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovedOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ai-cost": {
       "get": {
         "summary": "Get Ai Cost",
@@ -2335,6 +2504,46 @@
         ],
         "title": "Correction"
       },
+      "DayOptionOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "current",
+              "possible",
+              "disabled"
+            ],
+            "title": "State"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "judged": {
+            "$ref": "#/components/schemas/JudgedOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "state",
+          "reason",
+          "judged"
+        ],
+        "title": "DayOptionOut"
+      },
       "EffortOut": {
         "properties": {
           "distance_m": {
@@ -3119,6 +3328,38 @@
         ],
         "title": "JobOut"
       },
+      "JudgedOut": {
+        "properties": {
+          "blocking": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocking"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "infos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Infos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "blocking",
+          "warnings",
+          "infos"
+        ],
+        "title": "JudgedOut"
+      },
       "LastRun": {
         "properties": {
           "started_at": {
@@ -3191,6 +3432,84 @@
           "onboarding"
         ],
         "title": "Me"
+      },
+      "MoveIn": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day"
+        ],
+        "title": "MoveIn"
+      },
+      "MoveOptionsOut": {
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date",
+            "title": "Week"
+          },
+          "previous_week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Week"
+          },
+          "next_week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Week"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayOptionOut"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "previous_week",
+          "next_week",
+          "days"
+        ],
+        "title": "MoveOptionsOut"
+      },
+      "MovedOut": {
+        "properties": {
+          "workout": {
+            "$ref": "#/components/schemas/WorkoutOut"
+          },
+          "judged": {
+            "$ref": "#/components/schemas/JudgedOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout",
+          "judged"
+        ],
+        "title": "MovedOut"
       },
       "NoteIO": {
         "properties": {
@@ -5262,6 +5581,10 @@
             "type": "boolean",
             "title": "Can Cancel"
           },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          },
           "cancel_reason": {
             "anyOf": [
               {
@@ -5303,6 +5626,7 @@
           "is_today",
           "is_past",
           "can_cancel",
+          "can_edit",
           "cancel_reason",
           "run_id"
         ],

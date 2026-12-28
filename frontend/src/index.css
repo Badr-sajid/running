@@ -732,3 +732,38 @@ fieldset.field {
   min-height: 44px;
   font: var(--type-body);
 }
+
+/* « Déplacer » (story 6.1, UX-DR23): two arrows change the week. */
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.icon-button {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  background: none;
+  font: var(--type-title-md);
+  color: var(--color-primary-ink);
+}
+
+.icon-button:disabled {
+  color: var(--color-ink-secondary);
+  opacity: 0.4;
+}
+
+.day-option {
+  justify-content: space-between;
+}
+
+.day-option:disabled {
+  color: var(--color-ink-secondary);
+}
+
+.day-option--chosen {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: -2px;
+}

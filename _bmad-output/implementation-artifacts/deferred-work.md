@@ -142,3 +142,8 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 ## 5.6 — Plan qui se souvient
 - Si une Course arrive entre la demande et le job de génération, son Ressenti manque : le job génère sans citer de Bilan (cas rare, demandé à la génération suivante).
 - Un Bilan pas encore ouvert est recalculé à la génération sans être figé, pour que celui que tu ouvres garde sa CTL.
+
+## 6.1 — Déplacer une Séance
+- Seul le plafond de sortie (RUN_CAP) bloque ; le volume hebdomadaire avertit, les jours hors habitudes informent. Seules les violations ajoutées par le déplacement comptent (clé garde-fou + jour).
+- Une Séance déjà au-dessus du plafond garde sa violation en changeant de jour : elle bloque aussi le déplacement (l'écart est nommé). La réduction est la story 6.6.
+- Maquette « Déplacer » avec flèches de semaine à valider par Badr (UX-DR51).

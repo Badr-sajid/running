@@ -240,6 +240,25 @@ export type Correction = {
 };
 
 /**
+ * DayOptionOut
+ */
+export type DayOptionOut = {
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * State
+     */
+    state: 'current' | 'possible' | 'disabled';
+    /**
+     * Reason
+     */
+    reason: string | null;
+    judged: JudgedOut;
+};
+
+/**
  * EffortOut
  */
 export type EffortOut = {
@@ -671,6 +690,24 @@ export type JobOut = {
 };
 
 /**
+ * JudgedOut
+ */
+export type JudgedOut = {
+    /**
+     * Blocking
+     */
+    blocking: Array<string>;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+    /**
+     * Infos
+     */
+    infos: Array<string>;
+};
+
+/**
  * LastRun
  */
 export type LastRun = {
@@ -704,6 +741,46 @@ export type Me = {
      * Onboarding
      */
     onboarding: 'welcome' | 'import' | 'done';
+};
+
+/**
+ * MoveIn
+ */
+export type MoveIn = {
+    /**
+     * Day
+     */
+    day: string;
+};
+
+/**
+ * MoveOptionsOut
+ */
+export type MoveOptionsOut = {
+    /**
+     * Week
+     */
+    week: string;
+    /**
+     * Previous Week
+     */
+    previous_week: string | null;
+    /**
+     * Next Week
+     */
+    next_week: string | null;
+    /**
+     * Days
+     */
+    days: Array<DayOptionOut>;
+};
+
+/**
+ * MovedOut
+ */
+export type MovedOut = {
+    workout: WorkoutOut;
+    judged: JudgedOut;
 };
 
 /**
@@ -1789,6 +1866,10 @@ export type WorkoutOut = {
      */
     can_cancel: boolean;
     /**
+     * Can Edit
+     */
+    can_edit: boolean;
+    /**
      * Cancel Reason
      */
     cancel_reason: string | null;
@@ -2527,6 +2608,87 @@ export type PostCancellationResponses = {
 };
 
 export type PostCancellationResponse = PostCancellationResponses[keyof PostCancellationResponses];
+
+export type GetMoveOptionsData = {
+    body?: never;
+    path: {
+        /**
+         * Workout Id
+         */
+        workout_id: string;
+    };
+    query?: {
+        /**
+         * Week
+         */
+        week?: string | null;
+    };
+    url: '/workouts/{workout_id}/move-options';
+};
+
+export type GetMoveOptionsErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMoveOptionsError = GetMoveOptionsErrors[keyof GetMoveOptionsErrors];
+
+export type GetMoveOptionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveOptionsOut;
+};
+
+export type GetMoveOptionsResponse = GetMoveOptionsResponses[keyof GetMoveOptionsResponses];
+
+export type PostMoveData = {
+    body: MoveIn;
+    path: {
+        /**
+         * Workout Id
+         */
+        workout_id: string;
+    };
+    query?: never;
+    url: '/workouts/{workout_id}/move';
+};
+
+export type PostMoveErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostMoveError = PostMoveErrors[keyof PostMoveErrors];
+
+export type PostMoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: MovedOut;
+};
+
+export type PostMoveResponse = PostMoveResponses[keyof PostMoveResponses];
 
 export type GetAiCostData = {
     body?: never;
