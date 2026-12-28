@@ -862,3 +862,24 @@ test('too late after a break: the length and the date, with « Nouvel objectif �
   expect(within(alert).getByRole('button', { name: 'Nouvel objectif' })).toBeDefined()
   expect(within(alert).getByRole('button', { name: 'Arrêter le plan' })).toBeDefined()
 })
+
+test('new paces: the sheet shows the threshold before and after, then « Confirmer »', async () => {
+  serve('done')
+  const paces = disruption({
+    id: 'pr9',
+    kind: 'pace_threshold',
+    subject: 'Nouvelles allures',
+    why: 'Fin du Mode Reprise : vitesse critique sur 2 distances.',
+    changes: [],
+    expires_on: null,
+    threshold_from_s_per_km: 265,
+    threshold_to_s_per_km: 249,
+  })
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [paces] }))
+  render(<App />)
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText(/Seuil d’allure/)).toBeDefined()
+  expect(within(sheet).getByText('4:25 /km')).toBeDefined()
+  expect(within(sheet).getByText('4:09 /km')).toBeDefined()
+  expect(within(sheet).getByRole('button', { name: 'Confirmer' })).toBeDefined()
+})

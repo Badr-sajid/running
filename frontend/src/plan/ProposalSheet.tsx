@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
 import { confirmProposal, freshProposal, laterProposal, refuseProposal, type ProposalOut } from '../data/proposals'
-import { fullDay, km } from '../format'
+import { fullDay, km, pace } from '../format'
+import Spoken from '../ui/Spoken'
 import PrimaryButton from '../ui/PrimaryButton'
 import SecondaryButton from '../ui/SecondaryButton'
 
@@ -79,7 +80,9 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
     laterProposal(shown.id).then(onLater, onLater)
   }
   // A protocol with nothing to change still starts with « Confirmer » (story 6.5).
-  const empty = shown.changes.length === 0 && !shown.ends_on
+  // New paces change no Séance by name, but every pace (stories 7.8, 8.5).
+  const paces = shown.threshold_from_s_per_km != null && shown.threshold_to_s_per_km != null
+  const empty = shown.changes.length === 0 && !shown.ends_on && !paces
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby="proposal-title" onCancel={(event) => event.preventDefault()}>
       <h2 id="proposal-title" ref={title} tabIndex={-1} className="title-md">
@@ -87,6 +90,11 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
       </h2>
       <p className="body">{shown.why}</p>
       {shown.ends_on && <p className="meta">Jusqu’au {fullDay(shown.ends_on)}.</p>}
+      {paces && (
+        <p className="body">
+          Seuil d’allure : <Spoken said={pace(shown.threshold_from_s_per_km!)} /> → <Spoken said={pace(shown.threshold_to_s_per_km!)} />
+        </p>
+      )}
       {shown.changes.length > 0 && (
         <ul className="list" aria-label="Séances touchées">
           {shown.changes.map((c) => (

@@ -93,6 +93,9 @@ class Effect:
     why: str
     changes: tuple[Change, ...] = field(default=())
     ends_on: date | None = None  # a protocol's end, shown (story 6.5)
+    # New paces (stories 7.8, 8.5): the threshold in force, then the one proposed.
+    threshold: tuple[int, int] | None = None
+    threshold_id: UUID | None = None  # the estimated version it would confirm
 
     @property
     def digest(self) -> str:
@@ -109,7 +112,7 @@ class Effect:
             ]
             for c in self.changes
         ]
-        text = json.dumps(body, sort_keys=True)
+        text = json.dumps([body, self.threshold], sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 

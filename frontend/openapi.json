@@ -4917,6 +4917,28 @@
           "auto_open": {
             "type": "boolean",
             "title": "Auto Open"
+          },
+          "threshold_from_s_per_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold From S Per Km"
+          },
+          "threshold_to_s_per_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold To S Per Km"
           }
         },
         "type": "object",

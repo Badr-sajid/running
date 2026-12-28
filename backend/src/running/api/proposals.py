@@ -36,6 +36,9 @@ class PendingProposalOut(BaseModel):
     ends_on: date | None  # a protocol's end (story 6.5)
     digest: str  # sent back with « Confirmer »: the effect that was shown
     auto_open: bool  # false once « Décider plus tard »
+    # New paces (stories 7.8, 8.5): the threshold in force, then the one proposed.
+    threshold_from_s_per_km: int | None = None
+    threshold_to_s_per_km: int | None = None
 
 
 class LastMinuteOut(BaseModel):
@@ -108,6 +111,8 @@ def proposal_out(shown: proposals.Shown) -> PendingProposalOut:
         ends_on=e.ends_on,
         digest=e.digest,
         auto_open=shown.auto_open,
+        threshold_from_s_per_km=e.threshold[0] if e.threshold else None,
+        threshold_to_s_per_km=e.threshold[1] if e.threshold else None,
     )
 
 

@@ -1155,6 +1155,14 @@ export type PendingProposalOut = {
      * Auto Open
      */
     auto_open: boolean;
+    /**
+     * Threshold From S Per Km
+     */
+    threshold_from_s_per_km?: number | null;
+    /**
+     * Threshold To S Per Km
+     */
+    threshold_to_s_per_km?: number | null;
 };
 
 /**

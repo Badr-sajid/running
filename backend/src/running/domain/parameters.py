@@ -24,6 +24,8 @@ class Parameters:
     threshold_bootstrap_window_days: int = 365  # 12 months
     threshold_min_s_per_km: int = 150  # 2:30 /km
     threshold_max_s_per_km: int = 600  # 10:00 /km
+    # A new estimate is proposed only this far from the one in force (7.8, 8.5).
+    threshold_change_min_s: int = 3
     # profile (FR-2, FR-3)
     hr_zone_count: int = 5
     trend_days: int = 28

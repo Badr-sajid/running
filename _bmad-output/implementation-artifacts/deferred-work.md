@@ -218,3 +218,10 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 
 - `RECOVERY_TOO_LATE` ne vaut que pour un nouvel arrêt : une révision d'un Plan déjà en Mode Reprise (mêmes repères) reste possible sous 4 semaines.
 - Texte du message à valider avec Badr.
+
+## Story 7.8 — Sortir du Mode Reprise
+
+- La sortie efface les repères du Plan (`recovery=None`) : le repère « reprise » disparaît aussi des semaines passées.
+- La réestimation de sortie est d'origine `periodic` (pas d'origine dédiée dans la contrainte) ; écart minimal `threshold_change_min_s = 3` s/km, à valider.
+- `in_force` départage désormais deux versions confirmées au même instant par leur id uuid7.
+- Le module `new_paces` (proposition `pace_threshold`) servira à la story 8.5.

@@ -41,12 +41,13 @@ class Handler:
 
 
 def _handlers() -> dict[ProposalKind, Handler]:
-    from running.application import ai_edit, cap_breach, disruption
+    from running.application import ai_edit, cap_breach, disruption, new_paces
 
     return {
         ProposalKind.DISRUPTION: disruption.HANDLER,
         ProposalKind.CAP_BREACH: cap_breach.HANDLER,
         ProposalKind.AI_EDIT: ai_edit.HANDLER,
+        ProposalKind.PACE_THRESHOLD: new_paces.HANDLER,
     }
 
 

@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from running.application import cap_breach
+from running.application import cap_breach, recovery_exit
 from running.application.advance_calendar import advance_calendar
 from running.application.attachment import attach_runs
 from running.application.calendar_day import today
@@ -98,6 +98,7 @@ def run_sync(
     evaluate_compliances(store, reader.facts, clock, athlete_id)
     advance_calendar(store, clock, athlete_id)
     cap_breach.review(store, reader.facts, clock, athlete_id)  # story 6.6
+    recovery_exit.review(store, reader.facts, clock, athlete_id)  # story 7.8
     progress(len(STEPS))
     # An import batch left unfinished goes back in the queue, below this sync (AD-2).
     resume_import(store, jobs, clock, athlete_id)
