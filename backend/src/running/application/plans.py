@@ -910,6 +910,9 @@ def abandon(store: Store, clock: Clock, athlete_id: UUID, plan_id: UUID) -> None
 
 # --- Accept, replace, stop (stories 3.11, 3.12, 3.15) ---
 
+# At most one: active, or suspended by « Blessé » (story 7.1).
+CURRENT = frozenset({PlanStatus.ACTIVE, PlanStatus.SUSPENDED})
+
 
 def _cancel_from(
     tx: Tx, athlete_id: UUID, plan: PlanRecord, first_day: date, at: datetime
@@ -952,7 +955,7 @@ def accept(
         stale = staleness(tx, facts, clock, athlete_id, plan, workouts)
         if stale is not None:
             raise PlanError("PLAN_STALE", stale.message, reason=stale.code)
-        active = tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
+        active = tx.plans(athlete_id, CURRENT, for_update=True)
         day = today(tx, clock, athlete_id)
         if active and not replace_active:
             raise PlanError(
@@ -997,7 +1000,7 @@ def stop_plan(
     jobs.request_sync(athlete_id)
     with store.transaction() as tx:
         plan = tx.plan(plan_id, for_update=True)
-        if plan is None or plan.status is not PlanStatus.ACTIVE:
+        if plan is None or plan.status not in CURRENT:
             raise PlanError("PLAN_NOT_ACTIVE", "Ce Plan n'est pas actif.")
         now = clock.now()
         _cancel_from(tx, athlete_id, plan, today(tx, clock, athlete_id), now)

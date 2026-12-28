@@ -107,6 +107,9 @@ class Parameters:
     sick_return_pct: tuple[int, int] = (50, 75)  # first steps, then the next ones
     sick_mild_endurance_days: int = 5  # above the neck: endurance only until J5
     sick_mild_shorten_pct: int = 67  # today's Séance shortened by a third
+    # « Blessé », douleur légère (story 7.1): 7 days of footings at 70 %.
+    injury_light_days: int = 7
+    injury_light_pct: int = 70
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)

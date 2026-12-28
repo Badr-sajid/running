@@ -23,6 +23,7 @@ class PlanStatus(StrEnum):
     REPLACED = "replaced"
     ABANDONED = "abandoned"
     ACTIVE = "active"
+    SUSPENDED = "suspended"  # « Plan en pause » (story 7.1)
     CANCELLED = "cancelled"
     FINISHED = "finished"
 
@@ -123,4 +124,6 @@ CANCEL_REASONS = {
     "plan_stopped": "Plan arrêté.",
     "disruption": "Annulée : empêchement.",
     "sick": "Annulée : malade.",
+    "injury": "Annulée : blessure.",
+    "suspended": "Plan en pause.",
 }

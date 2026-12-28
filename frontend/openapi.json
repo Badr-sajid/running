@@ -2452,6 +2452,77 @@
         }
       }
     },
+    "/injury": {
+      "get": {
+        "summary": "Get Injury",
+        "description": "« Blessé »: how strong is the pain? Never a diagnosis.",
+        "operationId": "get_injury",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InjuryOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Post Injury",
+        "description": "Light: a 7-day protocol; serious or « Autre › Mettre en pause »: the Plan\nwaits, its Séances leave the watch. Nothing before « Confirmer ».",
+        "operationId": "post_injury",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InjuryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingProposalOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ai-edits": {
       "post": {
         "summary": "Post Ai Edit",
@@ -4102,6 +4173,73 @@
           "too_few"
         ],
         "title": "HrZonesOut"
+      },
+      "InjuryIn": {
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "serious",
+              "light",
+              "suspend"
+            ],
+            "title": "Severity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "severity"
+        ],
+        "title": "InjuryIn"
+      },
+      "InjuryLevelOut": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "serious",
+              "light",
+              "other"
+            ],
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "criteria": {
+            "type": "string",
+            "title": "Criteria"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "label",
+          "criteria"
+        ],
+        "title": "InjuryLevelOut"
+      },
+      "InjuryOut": {
+        "properties": {
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/InjuryLevelOut"
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "consult": {
+            "type": "string",
+            "title": "Consult"
+          }
+        },
+        "type": "object",
+        "required": [
+          "levels",
+          "consult"
+        ],
+        "title": "InjuryOut"
       },
       "Instruction": {
         "properties": {

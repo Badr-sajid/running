@@ -1,5 +1,7 @@
 import {
   getLastMinute,
+  getInjury,
+  postInjury,
   getJob,
   getSick,
   getPendingActions,
@@ -28,6 +30,11 @@ export const proposeSick = (fever: boolean, todayChoice: 'shorten' | 'cancel' | 
   send((signal) => postSick({ body: { fever, today_choice: todayChoice }, signal }))
 
 // « Demander un changement à l'IA » (story 6.7): a job, then a proposal or a code.
+export const readInjury = () => send((signal) => getInjury({ signal }))
+export const proposeInjury = (severity: 'serious' | 'light' | 'suspend') =>
+  send((signal) => postInjury({ body: { severity }, signal }))
+export type { InjuryOut } from '../api'
+
 export const askAiEdit = (instruction: string) => send((signal) => postAiEdit({ body: { instruction }, signal }))
 export const readAiEditJob = (jobId: number) => send((signal) => getJob({ path: { job_id: jobId }, signal }))
 

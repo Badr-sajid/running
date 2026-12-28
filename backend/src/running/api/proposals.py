@@ -57,6 +57,22 @@ class SickIn(BaseModel):
     today_choice: Literal["shorten", "cancel"] | None = None
 
 
+class InjuryLevelOut(BaseModel):
+    value: Literal["serious", "light", "other"]
+    label: str
+    criteria: str
+
+
+class InjuryOut(BaseModel):
+    levels: list[InjuryLevelOut]  # one question, with the criteria of each (FR17)
+    consult: str
+
+
+class InjuryIn(BaseModel):
+    # « Autre » leads to « suspend » here, or to « Arrêter le plan ».
+    severity: Literal["serious", "light", "suspend"]
+
+
 class AiEditIn(BaseModel):
     instruction: str  # « réduis la semaine 6 »
 
@@ -141,6 +157,28 @@ def post_sick(body: SickIn, s: S) -> PendingProposalOut:
         s.current_athlete(),
         body.fever,
         body.today_choice,
+    )
+    return proposal_out(proposals.Shown(proposal, effect))
+
+
+@router.get("/injury")
+def get_injury() -> InjuryOut:
+    """« Blessé »: how strong is the pain? Never a diagnosis."""
+    return InjuryOut(
+        levels=[
+            InjuryLevelOut(value=v, label=label, criteria=c)  # type: ignore[arg-type]
+            for v, label, c in disruption.INJURY_LEVELS
+        ],
+        consult=disruption.CONSULT,
+    )
+
+
+@router.post("/injury", status_code=status.HTTP_201_CREATED, responses=problems(409))
+def post_injury(body: InjuryIn, s: S) -> PendingProposalOut:
+    """Light: a 7-day protocol; serious or « Autre › Mettre en pause »: the Plan
+    waits, its Séances leave the watch. Nothing before « Confirmer »."""
+    proposal, effect = disruption.propose_injury(
+        s.store, s.decision_facts, s.clock, s.current_athlete(), body.severity
     )
     return proposal_out(proposals.Shown(proposal, effect))
 

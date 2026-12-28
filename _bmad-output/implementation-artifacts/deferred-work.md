@@ -177,3 +177,10 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - La fermeture de la feuille pendant l'attente laisse le job finir : la proposition attend sur l'Accueil (dismissed_at posé à la création), sans notification.
 - Les empreintes (fingerprint) remplacent une colonne `revision` sur `workout` ; à reconsidérer si d'autres éditions concurrentes apparaissent.
 - Pas de mesure réelle du coût/latence de l'appel `llm_edit_model` (effort low) : à faire avec le crédit Anthropic.
+
+## Story 7.1 — Déclarer une blessure
+
+- « Légère » ne touche pas l'Épreuve dans les 7 jours (contrairement à « Malade » qui l'annule) : à trancher avec Badr.
+- Les critères de « Forte ou gênante » / « Légère » / « Autre » sont des textes provisoires à valider (UX, sans pathologie nommée).
+- L'Imprévu « Blessé » n'a pas de table `disruption` dédiée : il vit dans la `proposal` confirmée (payload reason=injury), comme « Malade ».
+- Migration `a3c5e7f92e14` (index plan_one_active étendu à suspended) à déployer.

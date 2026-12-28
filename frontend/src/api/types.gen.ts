@@ -771,6 +771,48 @@ export type HrZonesOut = {
 };
 
 /**
+ * InjuryIn
+ */
+export type InjuryIn = {
+    /**
+     * Severity
+     */
+    severity: 'serious' | 'light' | 'suspend';
+};
+
+/**
+ * InjuryLevelOut
+ */
+export type InjuryLevelOut = {
+    /**
+     * Value
+     */
+    value: 'serious' | 'light' | 'other';
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Criteria
+     */
+    criteria: string;
+};
+
+/**
+ * InjuryOut
+ */
+export type InjuryOut = {
+    /**
+     * Levels
+     */
+    levels: Array<InjuryLevelOut>;
+    /**
+     * Consult
+     */
+    consult: string;
+};
+
+/**
  * Instruction
  */
 export type Instruction = {
@@ -3572,6 +3614,51 @@ export type PostSickResponses = {
 };
 
 export type PostSickResponse = PostSickResponses[keyof PostSickResponses];
+
+export type GetInjuryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/injury';
+};
+
+export type GetInjuryResponses = {
+    /**
+     * Successful Response
+     */
+    200: InjuryOut;
+};
+
+export type GetInjuryResponse = GetInjuryResponses[keyof GetInjuryResponses];
+
+export type PostInjuryData = {
+    body: InjuryIn;
+    path?: never;
+    query?: never;
+    url: '/injury';
+};
+
+export type PostInjuryErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostInjuryError = PostInjuryErrors[keyof PostInjuryErrors];
+
+export type PostInjuryResponses = {
+    /**
+     * Successful Response
+     */
+    201: PendingProposalOut;
+};
+
+export type PostInjuryResponse = PostInjuryResponses[keyof PostInjuryResponses];
 
 export type PostAiEditData = {
     body: AiEditIn;

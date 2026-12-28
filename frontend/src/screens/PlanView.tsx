@@ -223,7 +223,7 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
           </div>
         ) : (
           <>
-            <Impediment onChanged={plan.reload} />
+            <Impediment onChanged={plan.reload} onStop={() => setConfirm('stop')} />
             <SecondaryButton onPress={() => setAsking(true)}>Demander un changement à l’IA</SecondaryButton>
             {asked && (
               <p className="meta" role="status">

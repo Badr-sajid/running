@@ -1,5 +1,5 @@
-"""An Imprévu (FR17, FR19): « Empêchement › Dernière minute » (story 6.3) and
-« Malade » (story 6.5).
+"""An Imprévu (FR17, FR19): « Empêchement › Dernière minute » (story 6.3),
+« Malade » (story 6.5) and « Blessé » (story 7.1).
 
 The athlete answers one question, cancel or move; the app proposes, with its why
 and the Séances touched, before and after. Nothing changes before « Confirmer ».
@@ -115,6 +115,8 @@ def _own(
 ) -> Effect | None:
     if p.payload["reason"] == "sick":
         return _sick(tx, clock, athlete_id, p)
+    if p.payload["reason"] == "injury":
+        return _injury(tx, clock, athlete_id, p)
     workout_id = UUID(p.payload["workout_id"])
     try:
         c, races = edit_workout._context(tx, clock, athlete_id, workout_id)
@@ -160,6 +162,8 @@ def _own(
 
 def apply(tx: Tx, clock: Clock, athlete_id: UUID, p: Proposal, effect: Effect) -> None:
     adjust.apply_changes(tx, clock, athlete_id, effect.changes)
+    if p.payload["reason"] == "injury" and p.payload["severity"] != "light":
+        _suspend(tx, athlete_id, p)
 
 
 HANDLER = Handler(compute=compute, apply=apply)
@@ -363,3 +367,125 @@ def illness(tx: Tx, clock: Clock, athlete_id: UUID, p: Parameters) -> str | None
         f"Malade (au-dessus du cou) depuis le {j0.isoformat()} : endurance seule "
         f"(footing Z2) jusqu'au {end.isoformat()}."
     )
+
+
+# --- « Blessé » (story 7.1) ---
+
+Severity = Literal["serious", "light", "suspend"]
+# One question, with the criteria of each answer (FR17). No pathology is named.
+INJURY_LEVELS = (
+    (
+        "serious",
+        "Forte ou gênante",
+        "Elle te fait boiter, change ta foulée, te réveille la nuit ou augmente "
+        "pendant que tu cours.",
+    ),
+    (
+        "light",
+        "Légère",
+        "Tu la sens sans qu'elle change ta foulée, et elle ne s'aggrave pas en "
+        "courant.",
+    ),
+    ("other", "Autre", "Rien de tout ça : tu choisis de mettre en pause ou d'arrêter."),
+)
+CONSULT = "Consulte un professionnel de santé avant de reprendre."
+
+
+def injury_end(payload: dict, p: Parameters) -> date:
+    return date.fromisoformat(payload["day"]) + timedelta(days=p.injury_light_days - 1)
+
+
+def _held(tx: Tx, athlete_id: UUID) -> set[UUID]:
+    return {
+        a.workout_id
+        for a in tx.attachments(athlete_id)
+        if a.status in (AttachmentStatus.PROPOSED, AttachmentStatus.CONFIRMED)
+    }
+
+
+def _injury(tx: Tx, clock: Clock, athlete_id: UUID, p: Proposal) -> Effect | None:
+    plan = tx.plan(p.plan_id) if p.plan_id else None
+    if plan is None or plan.status is not PlanStatus.ACTIVE:
+        return None
+    params = tx.parameters(plan.parameter_set_id)
+    assert params is not None
+    j0 = date.fromisoformat(p.payload["day"])
+    first = max(j0, today(tx, clock, athlete_id))
+    held = _held(tx, athlete_id)
+    coming = sorted(
+        (
+            w
+            for w in tx.workouts(plan.id)
+            if w.status is WorkoutStatus.PLANNED and w.day >= first and w.id not in held
+        ),
+        key=lambda w: w.day,
+    )
+    subject = f"Blessé depuis le {said(j0)}"
+    if p.payload["severity"] == "light":
+        end = injury_end(p.payload, params)
+        pct = params.injury_light_pct
+        changes = tuple(
+            adjust.footing_change(
+                tx, athlete_id, w, w.distance_m * pct // 100, "injury"
+            )
+            for w in coming
+            if w.day <= end and w.kind is not SessionType.RACE
+        )
+        why = (
+            f"Douleur légère : tes Séances sont réduites de {100 - pct} % et "
+            f"deviennent des footings sans intensité jusqu'au {said(end)}. Si la "
+            "douleur dure ou augmente, redéclare « Blessé »."
+        )
+        if not changes:
+            why += " Aucune Séance à changer."
+        return Effect(subject=subject, why=why, changes=changes, ends_on=end)
+    changes = tuple(adjust.cancel_change(w, "suspended") for w in coming)
+    why = (
+        "Douleur forte ou gênante : ton Plan est mis en pause et ses Séances à "
+        f"venir sont retirées de ta montre. {CONSULT}"
+        if p.payload["severity"] == "serious"
+        else "Ton Plan est mis en pause et ses Séances à venir sont retirées de ta "
+        "montre. Tu le reprendras quand tu seras prêt."
+    )
+    return Effect(subject=subject, why=why, changes=changes)
+
+
+def _suspend(tx: Tx, athlete_id: UUID, p: Proposal) -> None:
+    """The Plan waits; its other proposals are moot (AD-21)."""
+    assert p.plan_id is not None
+    plan = tx.plan(p.plan_id, for_update=True)
+    assert plan is not None
+    tx.save_plan(replace(plan, status=PlanStatus.SUSPENDED))
+    for other in tx.proposals(athlete_id):
+        if other.plan_id == plan.id and other.id != p.id:
+            tx.save_proposal(athlete_id, replace(other, status=ProposalStatus.OBSOLETE))
+
+
+def propose_injury(
+    store: Store,
+    facts: DecisionFacts,
+    clock: Clock,
+    athlete_id: UUID,
+    severity: Severity,
+) -> tuple[Proposal, Effect]:
+    """« Blessé »: a new declaration replaces the open one (story 7.1)."""
+    with store.transaction() as tx:
+        active = tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}))
+        if not active:
+            raise PlanError("NOTHING_TO_PROPOSE", "Aucun Plan en cours.")
+        plan = active[0]
+        day = today(tx, clock, athlete_id)
+        proposal = Proposal(
+            id=uuid.uuid7(),
+            kind=ProposalKind.DISRUPTION,
+            status=ProposalStatus.OPEN,
+            plan_id=plan.id,
+            payload={"reason": "injury", "severity": severity, "day": day.isoformat()},
+            proposed_on=day,
+            created_at=clock.now(),
+            base_plan_version=plan.version,
+        )
+        effect = compute(tx, facts, clock, athlete_id, proposal)
+        assert effect is not None
+        replace_open(tx, athlete_id, proposal)
+    return proposal, effect

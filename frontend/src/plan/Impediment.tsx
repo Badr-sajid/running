@@ -2,10 +2,13 @@ import { useState } from 'react'
 import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
 import {
+  proposeInjury,
   proposeLastMinute,
+  readInjury,
   proposeSick,
   readLastMinute,
   readSick,
+  type InjuryOut,
   type LastMinuteOut,
   type ProposalOut,
   type SickOut,
@@ -15,17 +18,19 @@ import PrimaryButton from '../ui/PrimaryButton'
 import SecondaryButton from '../ui/SecondaryButton'
 import ProposalSheet from './ProposalSheet'
 
-type Props = { onChanged: () => void }
-type Step = 'closed' | 'menu' | 'question' | 'sick' | 'sick-today'
+// onStop: « Autre › Arrêter le plan », where the Plan can be stopped.
+type Props = { onChanged: () => void; onStop?: () => void }
+type Step = 'closed' | 'menu' | 'question' | 'sick' | 'sick-today' | 'injury' | 'injury-other'
 
 // « Empêchement » (FR17, UX-DR25): « Dernière minute » names the Séance and asks one
 // question, annuler ou déplacer; « Malade » shows the alarm signs, then asks about
 // fever. The proposal shows its why before anything changes.
-export default function Impediment({ onChanged }: Props) {
+export default function Impediment({ onChanged, onStop }: Props) {
   const { reach } = useConnection()
   const [step, setStep] = useState<Step>('closed')
   const [target, setTarget] = useState<LastMinuteOut | null>(null)
   const [sick, setSick] = useState<SickOut | null>(null)
+  const [injury, setInjury] = useState<InjuryOut | null>(null)
   const [proposal, setProposal] = useState<ProposalOut | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -59,6 +64,25 @@ export default function Impediment({ onChanged }: Props) {
         setMessage('Impossible de lire ton Plan. Réessaie.')
       },
     )
+  }
+  const injuryQuestion = () => {
+    setBusy(true)
+    setMessage(null)
+    readInjury().then(
+      (found) => {
+        setBusy(false)
+        setInjury(found)
+        setStep('injury')
+      },
+      () => {
+        setBusy(false)
+        setMessage('Impossible de lire ton Plan. Réessaie.')
+      },
+    )
+  }
+  const hurt = (level: string) => {
+    if (level === 'other') return setStep('injury-other')
+    propose(() => proposeInjury(level === 'light' ? 'light' : 'serious'))
   }
   const declare = (fever: boolean, todayChoice: 'shorten' | 'cancel' | null) => {
     if (!fever && todayChoice === null && sick?.today) return setStep('sick-today')
@@ -101,6 +125,9 @@ export default function Impediment({ onChanged }: Props) {
           <SecondaryButton onPress={sickQuestion} busy={busy}>
             Malade
           </SecondaryButton>
+          <SecondaryButton onPress={injuryQuestion} busy={busy}>
+            Blessé
+          </SecondaryButton>
           <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
         </div>
       )}
@@ -142,6 +169,41 @@ export default function Impediment({ onChanged }: Props) {
             La raccourcir
           </PrimaryButton>
           <SecondaryButton onPress={() => declare(false, 'cancel')}>L’annuler</SecondaryButton>
+          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
+        </div>
+      )}
+      {step === 'injury' && injury && (
+        <fieldset className="action-bar">
+          <legend className="body">Ta douleur est…</legend>
+          {injury.levels.map((level) => (
+            <div key={level.value} className="field">
+              <SecondaryButton onPress={() => hurt(level.value)} busy={busy}>
+                {level.label}
+              </SecondaryButton>
+              <p className="meta">{level.criteria}</p>
+            </div>
+          ))}
+          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
+        </fieldset>
+      )}
+      {step === 'injury-other' && (
+        <div className="action-bar">
+          <p className="body">Mettre ton Plan en pause, ou l’arrêter ?</p>
+          <PrimaryButton onPress={() => propose(() => proposeInjury('suspend'))} busy={busy} disabledReason={offlineReason(reach)}>
+            Mettre en pause
+          </PrimaryButton>
+          {onStop ? (
+            <SecondaryButton
+              onPress={() => {
+                setStep('closed')
+                onStop()
+              }}
+            >
+              Arrêter le plan
+            </SecondaryButton>
+          ) : (
+            <p className="meta">Pour l’arrêter : Plan › Arrêter le plan.</p>
+          )}
           <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
         </div>
       )}

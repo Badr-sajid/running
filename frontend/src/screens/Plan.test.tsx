@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getEditOptions, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
+import { getEditOptions, getInjury, postInjury, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
 import App from '../App'
 import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PendingProposalOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -702,4 +702,43 @@ test('out of scope or refused: the IA says where to go, and « Réessayer » kee
   expect(await within(sheet).findByText(/Ta demande est gardée/)).toBeDefined()
   expect((within(sheet).getByLabelText('Ce que tu veux changer') as HTMLTextAreaElement).value).toBe('change tout le plan')
   expect(within(sheet).getByRole('button', { name: 'Réessayer' })).toBeDefined()
+})
+
+const levels = {
+  levels: [
+    { value: 'serious' as const, label: 'Forte ou gênante', criteria: 'Elle te fait boiter.' },
+    { value: 'light' as const, label: 'Légère', criteria: 'Tu la sens sans qu’elle change ta foulée.' },
+    { value: 'other' as const, label: 'Autre', criteria: 'Rien de tout ça.' },
+  ],
+  consult: 'Consulte un professionnel de santé avant de reprendre.',
+}
+
+test('« Blessé »: one question with its criteria, then the proposal before anything changes', async () => {
+  await openToCome(toCome())
+  vi.mocked(getInjury).mockResolvedValue(answered(levels))
+  fireEvent.click(await screen.findByRole('button', { name: 'Empêchement' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Blessé' }))
+  expect(await screen.findByText('Elle te fait boiter.')).toBeDefined()
+  expect(screen.getByText('Tu la sens sans qu’elle change ta foulée.')).toBeDefined()
+  vi.mocked(postInjury).mockResolvedValue(
+    answered(disruption({ subject: 'Blessé depuis le dimanche 27', why: 'Douleur légère : tes Séances sont réduites de 30 %.', ends_on: '2027-01-02' })),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Légère' }))
+  expect(postInjury).toHaveBeenCalledWith(expect.objectContaining({ body: { severity: 'light' } }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText(/réduites de 30 %/)).toBeDefined()
+  expect(postConfirmation).not.toHaveBeenCalled()
+})
+
+test('« Blessé › Autre »: put the Plan on pause, or stop it', async () => {
+  await openToCome(toCome())
+  vi.mocked(getInjury).mockResolvedValue(answered(levels))
+  fireEvent.click(await screen.findByRole('button', { name: 'Empêchement' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Blessé' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Autre' }))
+  expect(screen.getByText('Pour l’arrêter : Plan › Arrêter le plan.')).toBeDefined()
+  vi.mocked(postInjury).mockResolvedValue(answered(disruption({ why: 'Ton Plan est mis en pause.' })))
+  fireEvent.click(screen.getByRole('button', { name: 'Mettre en pause' }))
+  expect(postInjury).toHaveBeenCalledWith(expect.objectContaining({ body: { severity: 'suspend' } }))
+  expect(await screen.findByRole('dialog')).toBeDefined()
 })
