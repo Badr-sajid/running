@@ -200,6 +200,19 @@ def facts_text(inp: GenerationInput) -> str:
             f"{p.polarized_hard_min_pct} % en Z4-Z5."
         )
     lines += ["", *_previous_lines(inp.previous)]
+    if inp.revision:
+        lines += [
+            "",
+            "Révision : propose la suite du Plan en cours à partir de demain, en "
+            "partant de ce que le coureur a réellement fait."
+            + (
+                " Moins de 4 semaines avant l'Objectif : pas de semaine allégée ni "
+                "de bande d'intensités imposées ; garde les plafonds et un affûtage "
+                "raccourci."
+                if inp.short_revision
+                else ""
+            ),
+        ]
     if inp.illness:
         lines += [
             "",

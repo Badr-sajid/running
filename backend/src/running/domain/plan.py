@@ -63,6 +63,10 @@ class PlanRecord:
     error_code: str | None = None
     error_message: str | None = None
     replaces_id: UUID | None = None
+    # A revision of the current Plan (stories 7.3, 7.4): its Séances replace the
+    # coming ones of `revises_id`; the digest is the Plan it was generated against.
+    revises_id: UUID | None = None
+    revises_digest: str | None = None
     proposed_at: datetime | None = None
     activated_at: datetime | None = None
     ended_at: datetime | None = None
@@ -126,4 +130,5 @@ CANCEL_REASONS = {
     "sick": "Annulée : malade.",
     "injury": "Annulée : blessure.",
     "suspended": "Plan en pause.",
+    "revised": "Remplacée par la révision.",
 }

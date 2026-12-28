@@ -6,6 +6,7 @@ import {
   readPlan,
   refusePlan,
   regeneratePlan,
+  requestRevision,
   stopPlan,
   type PlanOut,
   type WeekOut,
@@ -149,12 +150,18 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
     }, 'Rien n’a été enregistré : ton Plan reste actif.')
 
   const proposed = data.status === 'proposed'
+  const revising = proposed && Boolean(data.revises_id)
+  const revise = () =>
+    act(async () => {
+      const started = await requestRevision()
+      push(started.status === 'proposed' ? `plan-view:${started.plan_id}` : `generating:${started.plan_id}`)
+    }, 'Rien n’a démarré : réessaie dans un instant.')
   return (
     <>
       <div className="screen-header">
         <BackLink to={backLabel} onBack={onBack} />
         <ScreenTitle>
-          {proposed ? 'Plan proposé' : data.status === 'active' ? 'Plan actuel' : data.status === 'suspended' ? 'Plan en pause' : 'Plan'}
+          {revising ? 'Révision du plan' : proposed ? 'Plan proposé' : data.status === 'active' ? 'Plan actuel' : data.status === 'suspended' ? 'Plan en pause' : 'Plan'}
         </ScreenTitle>
       </div>
 
@@ -179,6 +186,12 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
       {error && (
         <p className="banner banner--warning" role="alert">
           {error}
+        </p>
+      )}
+
+      {revising && data.not_kept.length > 0 && (
+        <p className="banner banner--warning" role="note">
+          Séances modifiées à la main non conservées : {data.not_kept.join(', ')}.
         </p>
       )}
 
@@ -208,6 +221,18 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
               <div ref={refuseButton}>
                 <SecondaryButton onPress={() => setSheet(true)}>Refuser</SecondaryButton>
               </div>
+              {revising && (
+                <SecondaryButton
+                  onPress={() =>
+                    act(async () => {
+                      await abandonPlan(planId)
+                      onBack()
+                    }, 'Rien n’a été enregistré : réessaie.')
+                  }
+                >
+                  Garder mon plan actuel
+                </SecondaryButton>
+              )}
               <SecondaryButton onPress={onBack}>Décider plus tard</SecondaryButton>
             </>
           )}
@@ -242,6 +267,9 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
         ) : (
           <>
             <Impediment onChanged={plan.reload} onStop={() => setConfirm('stop')} />
+            <SecondaryButton onPress={revise} busy={busy}>
+              Revoir le plan
+            </SecondaryButton>
             <SecondaryButton onPress={() => setAsking(true)}>Demander un changement à l’IA</SecondaryButton>
             {asked && (
               <p className="meta" role="status">

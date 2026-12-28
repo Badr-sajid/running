@@ -152,6 +152,7 @@ def review(
         )
         for w in workouts
         if w.status is WorkoutStatus.CANCELLED
+        and w.snapshot.get("cancel_reason") != "revised"  # replaced, not counted
     ]
     scored = [r.score_pct for r in runs if r.evaluable and r.score_pct is not None]
     races = {str(w.id) for w in workouts if w.kind is SessionType.RACE}

@@ -46,6 +46,23 @@ function WeekProgress({ done, total }: { done: number; total: number }) {
   )
 }
 
+// « Revoir le plan » (story 7.3): the current Plan goes on while it is generated.
+function Revision({ state }: { state: PlanStateOut }) {
+  const { push } = useNavigation()
+  const r = state.revision
+  if (!r) return null
+  if (r.status === 'proposed')
+    return <PrimaryButton onPress={() => push(`plan-view:${r.plan_id}`)}>Relire la révision</PrimaryButton>
+  return (
+    <button type="button" className="list-row" onClick={() => push(`generating:${r.plan_id}`)}>
+      <span className="list-row__label">{r.status === 'failed' ? 'Révision non créée' : 'Révision en cours…'}</span>
+      <span className="list-row__chevron" aria-hidden="true">
+        ›
+      </span>
+    </button>
+  )
+}
+
 // The one card of the Accueil and of the Plan hub, chosen by the server (AR38, UX-DR30).
 type CardProps = {
   state: PlanStateOut
@@ -165,6 +182,7 @@ export default function PlanCard({ state, onChange, reviewLabel = 'Voir ton bila
           <SecondaryButton onPress={() => push(`plan-view:${a.plan_id}`)}>
             <span aria-hidden="true">📅 </span>Plan actuel
           </SecondaryButton>
+          <Revision state={state} />
         </section>
       )
     }

@@ -190,3 +190,12 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - « Plan annulé : la date est passée pendant la pause » se déduit de `ended_at > target_day` (date UTC) : pas de colonne de raison sur `plan`.
 - Le prompt reçoit désormais « Imprévu en cours (maladie ou blessure) » ; à relire lors de la prochaine mesure LLM.
 - Maquette de la carte « Plan en pause » à valider sur iPhone (UX-DR30).
+
+## Stories 7.3 et 7.4 — Revoir le plan, appliquer la révision
+
+- Une révision est un enregistrement `plan` avec `revises_id` (migration `b4d6f8a03f15`), pas une ligne `proposal` de kind `plan_revision` : elle réutilise toute la relecture d'un Plan proposé (Consigne, régénération, abandon = « Garder mon plan actuel »). Le kind `plan_revision` reste inutilisé.
+- Comme un Plan proposé, une révision proposée remplace un autre Plan proposé (et inversement) : un seul à la fois.
+- « Plus à jour » se détecte par l'empreinte des Séances à venir (`revises_digest`) : un Imprévu confirmé sans aucun changement de Séance ne rend pas la révision caduque.
+- Les Séances remplacées passent annulées avec la raison `revised`, masquées de la semaine et du Bilan ; l'acceptation reprend le seuil, les paramètres et la Méthode de la révision.
+- SM-C1 : `revision.applied()` compte les révisions acceptées ; pas encore exposé dans l'UI.
+- Maquette du bouton « Revoir le plan » à valider (UX-DR51).

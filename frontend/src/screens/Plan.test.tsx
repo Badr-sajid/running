@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getEditOptions, getInjury, postInjury, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
+import { getEditOptions, postAbandon, postBackToPlan, postRevision, getInjury, postInjury, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
 import App from '../App'
 import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PendingProposalOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -773,4 +773,42 @@ test('past its date in pause: the Accueil says the Plan was cancelled', async ()
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'Plan annulé' })).toBeDefined()
   expect(screen.getByText(/passée pendant la pause/)).toBeDefined()
+})
+
+test('« Revoir le plan »: a revision is generated while the Plan goes on', async () => {
+  await openCurrentPlan()
+  vi.mocked(postRevision).mockResolvedValue(answered({ plan_id: 'r1', job_id: 4, status: 'generating' }))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan({ id: 'r1', status: 'generating', revises_id: 'p1', not_kept: [] })))
+  fireEvent.click(screen.getByRole('button', { name: 'Revoir le plan' }))
+  expect(await screen.findByRole('heading', { name: 'Révision du plan' })).toBeDefined()
+  expect(postRevision).toHaveBeenCalled()
+})
+
+test('a revision to read names the Séances it does not keep, and the Plan can be kept', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'r1' })))
+  vi.mocked(getPlan).mockResolvedValue(
+    answered(plan({ id: 'r1', revises_id: 'p1', not_kept: ['Footing 8 km du mardi 29'] })),
+  )
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  expect(await screen.findByRole('heading', { name: 'Révision du plan' })).toBeDefined()
+  expect(screen.getByText(/non conservées : Footing 8 km du mardi 29/)).toBeDefined()
+  vi.mocked(postAbandon).mockResolvedValue(answered({}))
+  fireEvent.click(screen.getByRole('button', { name: 'Garder mon plan actuel' }))
+  expect(postAbandon).toHaveBeenCalledWith(expect.objectContaining({ path: { plan_id: 'r1' } }))
+})
+
+test('a failed revision says why, and « Revenir au plan » changes nothing', async () => {
+  await openCurrentPlan()
+  vi.mocked(postRevision).mockResolvedValue(answered({ plan_id: 'r1', job_id: 4, status: 'generating' }))
+  vi.mocked(getPlan).mockResolvedValue(
+    answered(plan({ id: 'r1', status: 'failed', revises_id: 'p1', not_kept: [], error_code: 'LLM_UNAVAILABLE', error_message: 'L’IA ne répond pas.' })),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Revoir le plan' }))
+  expect(await screen.findByRole('heading', { name: 'Révision non créée' })).toBeDefined()
+  expect(screen.getByText('Ton Plan actuel n’a pas changé.')).toBeDefined()
+  vi.mocked(postBackToPlan).mockResolvedValue(answered(undefined))
+  fireEvent.click(screen.getByRole('button', { name: 'Revenir au plan' }))
+  expect(postBackToPlan).toHaveBeenCalledWith(expect.objectContaining({ path: { plan_id: 'r1' } }))
 })

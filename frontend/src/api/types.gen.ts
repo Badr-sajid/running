@@ -1224,6 +1224,14 @@ export type PlanOut = {
      * Activated At
      */
     activated_at: string | null;
+    /**
+     * Revises Id
+     */
+    revises_id?: string | null;
+    /**
+     * Not Kept
+     */
+    not_kept?: Array<string>;
 };
 
 /**
@@ -1274,6 +1282,7 @@ export type PlanStateOut = {
      */
     goal_id: string | null;
     suspended?: SuspendedOut | null;
+    revision?: RevisionOut | null;
     /**
      * Stopped Expired
      */
@@ -1654,6 +1663,26 @@ export type ReviewOut = {
      * Partial
      */
     partial: boolean;
+};
+
+/**
+ * RevisionOut
+ *
+ * « Revoir le plan »: generating, to read, or failed with its cause.
+ */
+export type RevisionOut = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Status
+     */
+    status: 'generating' | 'proposed' | 'failed';
+    /**
+     * Error Message
+     */
+    error_message: string | null;
 };
 
 /**
@@ -2820,6 +2849,69 @@ export type PostAcceptanceResponses = {
 };
 
 export type PostAcceptanceResponse = PostAcceptanceResponses[keyof PostAcceptanceResponses];
+
+export type PostRevisionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/revisions';
+};
+
+export type PostRevisionErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostRevisionError = PostRevisionErrors[keyof PostRevisionErrors];
+
+export type PostRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    202: Generation;
+};
+
+export type PostRevisionResponse = PostRevisionResponses[keyof PostRevisionResponses];
+
+export type PostBackToPlanData = {
+    body?: never;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/revisions/{plan_id}/back';
+};
+
+export type PostBackToPlanErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostBackToPlanError = PostBackToPlanErrors[keyof PostBackToPlanErrors];
+
+export type PostBackToPlanResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PostBackToPlanResponse = PostBackToPlanResponses[keyof PostBackToPlanResponses];
 
 export type PostStopData = {
     body?: never;

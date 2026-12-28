@@ -837,7 +837,7 @@ class SqlTx:
             # replaces_id points inside the same rows: cleared first.
             update(t.plan)
             .where(t.plan.c.athlete_id == athlete_id)
-            .values(replaces_id=None),
+            .values(replaces_id=None, revises_id=None),
             delete(t.plan).where(t.plan.c.athlete_id == athlete_id),
             delete(t.goal).where(t.goal.c.athlete_id == athlete_id),
             delete(t.pace_threshold).where(t.pace_threshold.c.athlete_id == athlete_id),
@@ -909,6 +909,8 @@ def _plan_row(plan: PlanRecord) -> dict:
         "error_code": plan.error_code,
         "error_message": plan.error_message,
         "replaces_id": plan.replaces_id,
+        "revises_id": plan.revises_id,
+        "revises_digest": plan.revises_digest,
         "created_at": plan.created_at,
         "proposed_at": plan.proposed_at,
         "activated_at": plan.activated_at,
@@ -937,6 +939,8 @@ def _plan(row) -> PlanRecord:
         error_code=row.error_code,
         error_message=row.error_message,
         replaces_id=row.replaces_id,
+        revises_id=row.revises_id,
+        revises_digest=row.revises_digest,
         proposed_at=row.proposed_at,
         activated_at=row.activated_at,
         ended_at=row.ended_at,

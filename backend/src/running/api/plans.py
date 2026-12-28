@@ -16,6 +16,7 @@ from running.application import (
     plans,
     publication,
     review,
+    revision,
 )
 from running.application.cap_warning import plan_cap_warnings
 from running.application.run_detail import run_of_workout
@@ -180,6 +181,17 @@ class PlanOut(BaseModel):
     stale: StaleOut | None
     created_at: datetime
     activated_at: datetime | None
+    # A revision of the current Plan (stories 7.3, 7.4).
+    revises_id: UUID | None = None
+    not_kept: list[str] = []  # the Séances changed by hand it does not keep
+
+
+class RevisionOut(BaseModel):
+    """« Revoir le plan »: generating, to read, or failed with its cause."""
+
+    plan_id: UUID
+    status: Literal["generating", "proposed", "failed"]
+    error_message: str | None
 
 
 class PlanRef(BaseModel):
@@ -231,6 +243,7 @@ class PlanStateOut(BaseModel):
     stopped_finished: bool
     goal_id: UUID | None
     suspended: SuspendedOut | None = None
+    revision: RevisionOut | None = None
     # Cancelled by the date of its Objectif while in pause (story 7.2).
     stopped_expired: bool = False
 
@@ -398,6 +411,8 @@ def _plan_out(
         else None,
         created_at=plan.created_at,
         activated_at=plan.activated_at,
+        revises_id=plan.revises_id,
+        not_kept=list(detail.not_kept),
     )
 
 
@@ -583,6 +598,13 @@ def get_plan_state(s: S) -> PlanStateOut:
         if state.suspended
         else None,
         stopped_expired=state.stopped_expired,
+        revision=RevisionOut(
+            plan_id=state.revision.id,
+            status=state.revision.status.value,  # type: ignore[arg-type]
+            error_message=state.revision.error_message,
+        )
+        if state.revision
+        else None,
     )
 
 
@@ -650,8 +672,9 @@ def post_abandon(plan_id: UUID, s: S) -> Response:
 
 @router.post("/plans/{plan_id}/acceptance", responses=problems(409))
 def post_acceptance(plan_id: UUID, body: Acceptance, s: S) -> PlanOut:
-    """« Valider le plan » (FR-7): ACTIVE_PLAN_CONFIRM until the athlete confirms."""
-    plans.accept(
+    """« Valider le plan » (FR-7): ACTIVE_PLAN_CONFIRM until the athlete confirms.
+    A revision answers with the Plan it changed (story 7.4)."""
+    accepted = plans.accept(
         s.store,
         s.decision_facts,
         s.jobs(),
@@ -660,7 +683,31 @@ def post_acceptance(plan_id: UUID, body: Acceptance, s: S) -> PlanOut:
         plan_id,
         body.replace_active,
     )
-    return _detail(s, plan_id)
+    return _detail(s, accepted.id)
+
+
+@router.post(
+    "/revisions", status_code=status.HTTP_202_ACCEPTED, responses=problems(409, 422)
+)
+def post_revision(s: S) -> Generation:
+    """« Revoir le plan » (FR18): the current Plan goes on meanwhile; one already
+    waiting is opened again, without the LLM."""
+    return _generation(
+        revision.request(
+            s.store, s.decision_facts, s.jobs(), s.clock, s.current_athlete()
+        )
+    )
+
+
+@router.post(
+    "/revisions/{plan_id}/back",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problems(404),
+)
+def post_back_to_plan(plan_id: UUID, s: S) -> Response:
+    """« Revenir au plan » after a failed revision: nothing changed."""
+    revision.back_to_plan(s.store, s.current_athlete(), plan_id, s.clock.now())
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/plans/{plan_id}/stop", responses=problems(409))

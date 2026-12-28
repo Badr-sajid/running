@@ -167,6 +167,8 @@ plan = Table(
     Column("error_code", Text),
     Column("error_message", Text),
     Column("replaces_id", Uuid, ForeignKey("plan.id")),
+    Column("revises_id", Uuid, ForeignKey("plan.id")),
+    Column("revises_digest", Text),
     Column("created_at", TS, nullable=False),
     Column("proposed_at", TS),
     Column("activated_at", TS),

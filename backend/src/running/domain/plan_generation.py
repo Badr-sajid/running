@@ -92,6 +92,13 @@ class GenerationInput:
     realistic_time_s: int | None = None  # when the chrono alert is active (AD-13)
     previous: PreviousPlan | None = None  # None: a first Plan (story 5.6)
     illness: str | None = None  # a « Malade » protocol in progress (story 6.5)
+    revision: bool = False  # « Revoir le plan »: the rest of the current Plan (7.3)
+
+    @property
+    def short_revision(self) -> bool:
+        """Under 4 weeks before the Objectif: safety caps and a short taper only,
+        neither light week nor intensity band (story 7.3)."""
+        return self.revision and (self.goal.target_day - self.today).days < 28
 
     @property
     def first_day(self) -> date:
@@ -197,6 +204,8 @@ def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
     if race_day is not None:
         start = taper_from(race_day, inp.goal.distance_m, p)
         out += check_taper(list(inp.done), planned, race_day, inp.goal.distance_m, p)
+    if inp.short_revision:
+        return out + _after_target(candidate, inp)
     out += bands(
         others,
         inp.method.method,
@@ -207,10 +216,14 @@ def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
     )
     building = [s for s in others if start is None or s.day < start]
     out += light_week_rhythm(list(inp.done), building, p)
+    return out + _after_target(candidate, inp)
+
+
+def _after_target(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
     if any(s.day > inp.goal.target_day for s in candidate.sessions):
-        out.append(
+        return [
             Violation(
                 Guard.RACE_DAY, "Séance après la date cible.", inp.goal.target_day
             )
-        )
-    return out
+        ]
+    return []

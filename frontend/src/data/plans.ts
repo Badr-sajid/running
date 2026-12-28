@@ -10,6 +10,8 @@ import {
   getReview,
   getWorkout,
   postAbandon,
+  postBackToPlan,
+  postRevision,
   postAcceptance,
   postCancellation,
   postChronoCheck,
@@ -80,6 +82,9 @@ export const regeneratePlan = (planId: string) => send((signal) => postRegenerat
 export const abandonPlan = (planId: string) => send((signal) => postAbandon({ ...plan(planId), signal }))
 export const acceptPlan = (planId: string, replaceActive: boolean) =>
   send((signal) => postAcceptance({ ...plan(planId), body: { replace_active: replaceActive }, signal }))
+// « Revoir le plan » (stories 7.3, 7.4): generated, read, then applied to the same Plan.
+export const requestRevision = () => send((signal) => postRevision({ signal }))
+export const backToPlan = (planId: string) => send((signal) => postBackToPlan({ ...plan(planId), signal }))
 export const stopPlan = (planId: string) => send((signal) => postStop({ ...plan(planId), signal }))
 export const readWorkout = (workoutId: string) =>
   send((signal) => getWorkout({ path: { workout_id: workoutId }, signal }))
