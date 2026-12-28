@@ -6907,6 +6907,11 @@
             "title": "Taper",
             "default": false
           },
+          "recovery": {
+            "type": "boolean",
+            "title": "Recovery",
+            "default": false
+          },
           "current": {
             "type": "boolean",
             "title": "Current"

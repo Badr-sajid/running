@@ -40,7 +40,13 @@ from running.domain.intensity import (
     goal_pace,
 )
 from running.domain.method import choose
-from running.domain.pace_threshold import Effort, ThresholdVersion, in_force
+from running.domain.pace_threshold import (
+    Effort,
+    Origin,
+    ThresholdStatus,
+    ThresholdVersion,
+    in_force,
+)
 from running.domain.parameters import Parameters
 from running.domain.plan import (
     GoalRecord,
@@ -59,6 +65,14 @@ from running.domain.plan_generation import (
     as_planned,
 )
 from running.domain.proposal import ProposalStatus
+from running.domain.recovery import (
+    Marks,
+    factor_pct,
+    marks_for,
+    recent_break,
+    recovery_end_on,
+    slowed,
+)
 from running.domain.runner_profile import DAYS, RunnerProfile
 from running.domain.runner_profile import check as check_profile
 from running.domain.session import (
@@ -266,11 +280,40 @@ def request_generation(
             f"{first:%d/%m/%Y}.",
             first_possible_day=first,
         )
-    stop = check_stop((r.day for r in _done(facts, day)), day, p)
-    if not stop.allowed:
-        raise PlanError(
-            "STOP_TOO_RECENT", stop.message or "", available_on=stop.available_on
+    done = _done(facts, day)
+    brk = recent_break((r.day for r in done), day, p)
+    marks: Marks | None = None
+    recovery_threshold: ThresholdVersion | None = None
+    kept = None
+    if revises_id is not None:
+        with store.transaction() as tx:
+            revised = tx.plan(revises_id)
+        kept = revised.recovery if revised is not None else None
+    if kept is not None and (
+        brk is None or brk.last_run_before == kept.last_run_before
+    ):
+        marks = kept  # a revision keeps the mode and its marks (AD-28)
+    elif brk is not None:
+        # Mode Reprise instead of the refusal of epic 3 (story 7.6, FR24).
+        marks = marks_for(brk, done, day + timedelta(days=1), p)
+        pct = factor_pct(brk.days(day), p)
+        recovery_threshold = ThresholdVersion(
+            uuid.uuid7(),
+            slowed(threshold.s_per_km, pct),
+            Origin.RECOVERY,
+            ThresholdStatus.ESTIMATED,
+            f"Reprise après {brk.days(day)} jours sans courir : allures à {pct} % "
+            "de ta vitesse d'avant.",
+            day,
+            None,
+            None,
         )
+    else:
+        stop = check_stop((r.day for r in done), day, p)
+        if not stop.allowed:
+            raise PlanError(
+                "STOP_TOO_RECENT", stop.message or "", available_on=stop.available_on
+            )
     # The next Plan starts from the last Bilan: a missing Ressenti waits (5.6).
     if revises_id is None:
         previous_review(store, facts, clock, athlete_id)
@@ -304,7 +347,10 @@ def request_generation(
         replaces_id=replaces_id,
         revises_id=revises_id,
         revises_digest=revises_digest,
+        recovery=marks,
     )
+    if recovery_threshold is not None:
+        plan = replace(plan, pace_threshold_id=recovery_threshold.id)
     with store.transaction() as tx:
         if tx.plans(athlete_id, GENERATING, for_update=True):
             # Another request won the race: return its Plan.
@@ -313,6 +359,10 @@ def request_generation(
             previous = tx.plan(replaces_id)
             if previous is not None:
                 plan = replace(plan, version=previous.version + 1)
+        if recovery_threshold is not None:
+            tx.add_threshold(
+                athlete_id, recovery_threshold, parameter_set_id, clock.now()
+            )
         tx.add_plan(athlete_id, plan)
     job_id = jobs.enqueue_generation(athlete_id, plan.id)
     with store.transaction() as tx:
@@ -551,6 +601,9 @@ def _run_generation(
 
         sick = illness(tx, clock, athlete_id, settings.parameters)
     done = _done(facts, day, races)
+    if plan.recovery is not None:
+        # The runs before the break never open the run cap (AD-28).
+        done = tuple(r for r in done if r.day >= plan.recovery.started_on)
     plan = _progress(store, clock, athlete_id, plan, "profile", job_id)
     method = choose(list(done), day, settings.parameters)
     plan = replace(plan, method=method.method.value, method_reason=method.reason)
@@ -571,6 +624,7 @@ def _run_generation(
         else _previous(store, facts, clock, athlete_id),
         illness=sick,
         revision=plan.revises_id is not None,
+        recovery=plan.recovery,
     )
 
     def log(call: CallLog) -> None:
@@ -636,6 +690,7 @@ def _run_generation(
             athlete_id, frozenset({PlanStatus.PROPOSED}), for_update=True
         ):
             tx.save_plan(replace(old, status=PlanStatus.REPLACED, ended_at=clock.now()))
+            settle_recovery(tx, athlete_id, old, ThresholdStatus.REJECTED, clock)
         tx.save_plan(proposed)
         tx.save_workouts(
             plan.id, [_workout(plan.id, s, settings) for s in candidate.sessions]
@@ -682,7 +737,7 @@ def staleness(
     p = tx.parameters(plan.parameter_set_id)
     assert p is not None
     stop = check_stop((r.day for r in _done(facts, day)), day, p)
-    if not stop.allowed:
+    if not stop.allowed and plan.recovery is None:
         return Staleness("STOP", stop.message or "")
     done = _done(facts, day, _races_run(tx, athlete_id))
     settings = _settings(tx, athlete_id, plan)
@@ -726,6 +781,7 @@ class WeekView:
     light: bool  # the « allégée » marker (UX-DR18)
     workouts: list[StoredWorkout]
     taper: bool = False  # the « affûtage » marker (story 5.2)
+    recovery: bool = False  # the « reprise » marker (story 7.6)
 
 
 @dataclass(frozen=True)
@@ -748,6 +804,7 @@ def _weeks(
     done: tuple[DoneRun, ...],
     p: Parameters,
     goal: Goal | None = None,
+    recovery_end: date | None = None,
 ) -> list[WeekView]:
     start = (
         taper_from(goal.target_day, goal.distance_m, p)
@@ -772,6 +829,7 @@ def _weeks(
             week in light and (start is None or week < start),
             items,
             start is not None and week >= start,
+            recovery_end is not None and week < recovery_end,
         )
         for week, items in sorted(by.items())
     ]
@@ -810,7 +868,13 @@ def plan_detail(
         p = tx.parameters(plan.parameter_set_id)
         assert p is not None
         day = today(tx, clock, athlete_id)
-    weeks = _weeks(workouts, _done(facts, day), p, goal.goal)
+    weeks = _weeks(
+        workouts,
+        _done(facts, day),
+        p,
+        goal.goal,
+        recovery_end_on(plan.recovery, p) if plan.recovery else None,
+    )
     return PlanDetail(
         plan,
         goal,
@@ -988,6 +1052,32 @@ def abandon(store: Store, clock: Clock, athlete_id: UUID, plan_id: UUID) -> None
         if plan is None or plan.status is not PlanStatus.PROPOSED:
             raise PlanError("PLAN_NOT_PROPOSED", "Ce Plan n'est plus proposé.")
         tx.save_plan(replace(plan, status=PlanStatus.ABANDONED, ended_at=clock.now()))
+        settle_recovery(tx, athlete_id, plan, ThresholdStatus.REJECTED, clock)
+
+
+def settle_recovery(
+    tx: Tx,
+    athlete_id: UUID,
+    plan: PlanRecord,
+    status: ThresholdStatus,
+    clock: Clock,
+) -> None:
+    """The reduced threshold of a Mode Reprise is confirmed with its Plan, and
+    becomes the one in force; refused, it is rejected and the former stays (AD-28)."""
+    pinned = next(
+        (v for v in tx.thresholds(athlete_id) if v.id == plan.pace_threshold_id), None
+    )
+    if (
+        pinned is None
+        or pinned.origin is not Origin.RECOVERY
+        or pinned.status is not ThresholdStatus.ESTIMATED
+    ):
+        return
+    if status is ThresholdStatus.CONFIRMED:
+        day = today(tx, clock, athlete_id)
+        tx.set_threshold_status(pinned.id, status, day, clock.now())
+    else:
+        tx.set_threshold_status(pinned.id, status)
 
 
 # --- Accept, replace, stop (stories 3.11, 3.12, 3.15) ---
@@ -1088,6 +1178,7 @@ def _activate(
         _cancel_from(tx, athlete_id, old, day + timedelta(days=1), now)
         tx.save_plan(replace(old, status=PlanStatus.CANCELLED, ended_at=now))
     plan = replace(plan, status=PlanStatus.ACTIVE, activated_at=now)
+    settle_recovery(tx, athlete_id, plan, ThresholdStatus.CONFIRMED, clock)
     tx.save_plan(plan)
     for w in workouts:
         if w.status is WorkoutStatus.PLANNED:
@@ -1129,7 +1220,8 @@ def reresolve(
     for plan in tx.plans(
         athlete_id, frozenset({PlanStatus.PROPOSED, PlanStatus.ACTIVE}), for_update=True
     ):
-        settings = _settings(tx, athlete_id, plan, threshold.id)
+        pin = _recovery_pin(tx, athlete_id, plan, threshold, day, now)
+        settings = _settings(tx, athlete_id, plan, pin.id)
         first_day = day + timedelta(days=1)
         changed = []
         for w in tx.workouts(plan.id):
@@ -1148,18 +1240,48 @@ def reresolve(
                     duration_s=planned_duration_s(blocks, settings),
                     snapshot={
                         **w.snapshot,
-                        "threshold_s_per_km": threshold.s_per_km,
+                        "threshold_s_per_km": pin.s_per_km,
                     },
                 )
             )
         tx.save_workouts(plan.id, changed)
         if plan.status is PlanStatus.PROPOSED:
-            tx.save_plan(replace(plan, pace_threshold_id=threshold.id))
+            tx.save_plan(replace(plan, pace_threshold_id=pin.id))
         else:
             for w in changed:
                 tx.enqueue_publication(athlete_id, w.id, "upsert", now)
             publish = publish or bool(changed)
     return publish
+
+
+def _recovery_pin(
+    tx: Tx,
+    athlete_id: UUID,
+    plan: PlanRecord,
+    threshold: ThresholdVersion,
+    day: date,
+    now: datetime,
+) -> ThresholdVersion:
+    """A threshold corrected while a Mode Reprise waits: the proposal takes the value
+    entered times the factor, in a new `recovery` version (AD-27, AD-28)."""
+    if plan.status is not PlanStatus.PROPOSED or plan.recovery is None:
+        return threshold
+    m = plan.recovery
+    p = tx.parameters(plan.parameter_set_id)
+    assert p is not None
+    pct = factor_pct((m.started_on - m.last_run_before).days, p)
+    pin = ThresholdVersion(
+        uuid.uuid7(),
+        slowed(threshold.s_per_km, pct),
+        Origin.RECOVERY,
+        ThresholdStatus.ESTIMATED,
+        f"Reprise : ton seuil corrigé, à {pct} % de sa vitesse.",
+        day,
+        None,
+        None,
+    )
+    tx.add_threshold(athlete_id, pin, plan.parameter_set_id, now)
+    return pin
 
 
 # --- Cancel one Séance (story 4.11) ---

@@ -837,3 +837,13 @@ test('the Plan in pause: « Reprendre » starts its new version', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
   expect(await screen.findByRole('heading', { name: 'Révision du plan' })).toBeDefined()
 })
+
+test('a Plan in Mode Reprise marks its weeks « reprise »', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
+  const base = plan()
+  vi.mocked(getPlan).mockResolvedValue(answered({ ...base, weeks: base.weeks.map((w, i) => ({ ...w, recovery: i === 0 })) }))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  expect(await screen.findByText('· reprise')).toBeDefined()
+})

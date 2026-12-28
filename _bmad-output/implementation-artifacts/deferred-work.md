@@ -204,3 +204,12 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 
 - « Reprendre » est une révision du Plan en pause : les nouvelles Séances commencent demain (premier jour de toute génération), pas aujourd'hui.
 - La blessure « se clôt » parce que le Plan redevient actif : aucun état d'Imprévu stocké à part.
+
+## Story 7.6 — Repartir en douceur après un long arrêt
+
+- Table des facteurs de désentraînement provisoire : 14 jours → 95 % de la vitesse, 28 jours → 90 % (`recovery_factor_pct`). À valider (AD-11) avant usage réel.
+- Un arrêt sans aucune Course visible dans l'historique lu (365 jours) garde le refus « Aucune course depuis au moins 14 jours » : pas de dernière semaine normale pour borner la reprise.
+- La dernière semaine normale saute une semaine allégée, mais pas une semaine d'affûtage (l'historique ne dit pas laquelle l'était).
+- Le facteur appliqué au seuil corrigé pendant une reprise en attente se recalcule depuis les repères (± 1 jour près de la génération).
+- Correctif de 7.1 : la contrainte `plan_status` ne connaissait pas `suspended` (migration `d7a9c1e26b17`), vu par le nouveau test d'intégration.
+- Migrations à déployer : `c5e7a9b14a16` (repères) et `d7a9c1e26b17` (contrainte).

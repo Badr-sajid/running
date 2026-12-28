@@ -171,18 +171,14 @@ def test_an_llm_outage_says_retry() -> None:
     assert "ne répond pas" in failed.error_message
 
 
-def test_a_stop_of_fourteen_days_refuses_without_calling_the_llm() -> None:
+def test_a_stop_of_fourteen_days_starts_a_mode_reprise_not_a_refusal() -> None:
     world = World()
     goal = world.goal()
     world.facts.run_days = [RunDay(TODAY - timedelta(days=14), 8000)]
-    with pytest.raises(PlanError) as error:
-        world.request(goal.id)
-    assert error.value.code == "STOP_TOO_RECENT"
-    assert world.jobs.generations == [] and world.m.plans == {}
-    assert world.m.goals  # the Objectif is kept
-
-    world.facts.run_days = [RunDay(TODAY - timedelta(days=13), 8000)]
-    assert world.request(goal.id).status is PlanStatus.GENERATING
+    plan = world.request(goal.id)  # story 7.6 (FR24): the refusal is gone
+    assert plan.status is PlanStatus.GENERATING
+    assert plan.recovery is not None
+    assert plan.recovery.last_run_before == TODAY - timedelta(days=14)
 
 
 def test_the_realistic_chrono_sets_the_race_pace_when_the_alert_is_on() -> None:

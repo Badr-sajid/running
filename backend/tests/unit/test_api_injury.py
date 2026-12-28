@@ -226,12 +226,16 @@ def test_not_now_or_a_failure_keeps_the_plan_in_pause() -> None:
     assert the_plan(api).status is PlanStatus.SUSPENDED
 
 
-def test_after_14_days_without_a_run_the_refusal_of_epic_3_applies() -> None:
+def test_after_14_days_without_a_run_the_resumption_is_in_mode_reprise() -> None:
     api = active()
     suspended(api)
     api.facts.run_days = [
         r for r in api.facts.run_days if r.day < NOW.date() - timedelta(20)
     ]
-    refused = api.http.post("/revisions")
-    assert refused.status_code in (409, 422)
-    assert refused.json()["code"] == "STOP_TOO_RECENT"
+    started = api.http.post("/revisions")
+    assert started.status_code == 202, started.json()  # story 7.6
+    assert record_of(api, started.json()["plan_id"]).recovery is not None
+
+
+def record_of(api, plan_id: str):
+    return next(p for _, p in api.store.memory.plans.values() if str(p.id) == plan_id)

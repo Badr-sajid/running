@@ -137,18 +137,15 @@ def test_three_guard_failures_show_plan_impossible() -> None:
     assert failed["failed"]["message"].startswith("Hausse d'une sortie")
 
 
-def test_a_stop_refuses_the_generation_with_its_date() -> None:
+def test_after_a_stop_the_generation_starts_in_mode_reprise() -> None:
     api = Api()
     goal = api.http.post("/goals", json=GOAL).json()["goal"]["id"]
     api.facts.run_days = [
         RunDay(TODAY - timedelta(days=40), 8000),
         RunDay(TODAY - timedelta(days=3), 8000),
     ]
-    refused = api.http.post(f"/goals/{goal}/plans")
-    assert refused.status_code == 409
-    assert refused.json()["code"] == "STOP_TOO_RECENT"
-    assert refused.json()["data"] == {"available_on": "2027-01-07"}
-    assert api.jobs.generations == []
+    started = api.http.post(f"/goals/{goal}/plans")
+    assert started.status_code == 202, started.json()  # story 7.6: no refusal
 
 
 def test_refuse_accept_and_stop_through_the_api() -> None:

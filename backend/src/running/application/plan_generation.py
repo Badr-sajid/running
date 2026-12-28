@@ -28,6 +28,7 @@ from running.domain.plan_generation import (
     PreviousPlan,
     build_candidate,
 )
+from running.domain.recovery import recovery_end_on
 from running.domain.taper import taper_from, taper_weeks
 
 DAY_NAMES = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
@@ -212,6 +213,21 @@ def facts_text(inp: GenerationInput) -> str:
                 if inp.short_revision
                 else ""
             ),
+        ]
+    if inp.recovery is not None:
+        m = inp.recovery
+        p = inp.settings.parameters
+        end = recovery_end_on(m, p)
+        lines += [
+            "",
+            f"Mode Reprise : reprise le {m.started_on.isoformat()} après un arrêt "
+            f"(dernière course le {m.last_run_before.isoformat()}). Première "
+            "semaine complète au plus "
+            f"{m.last_normal_week_volume_m * p.recovery_volume_pct // 100} m, "
+            "première séance au plus "
+            f"{m.last_normal_week_longest_m} m, aucun bloc à allure de course "
+            f"(GOAL) avant le {end.isoformat()}, l'Épreuve exceptée. Les allures "
+            "tiennent déjà compte de l'arrêt.",
         ]
     if inp.illness:
         lines += [

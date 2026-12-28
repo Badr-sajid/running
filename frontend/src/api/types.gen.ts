@@ -2134,6 +2134,10 @@ export type WeekOut = {
      */
     taper?: boolean;
     /**
+     * Recovery
+     */
+    recovery?: boolean;
+    /**
      * Current
      */
     current: boolean;

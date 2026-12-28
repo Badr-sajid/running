@@ -13,6 +13,7 @@ from uuid import UUID
 
 from running.domain.intensity import IntensityRef, PaceBand
 from running.domain.plan_generation import Goal
+from running.domain.recovery import Marks
 from running.domain.session import PlannedBlock, SessionType, Volume
 
 
@@ -67,6 +68,7 @@ class PlanRecord:
     # coming ones of `revises_id`; the digest is the Plan it was generated against.
     revises_id: UUID | None = None
     revises_digest: str | None = None
+    recovery: Marks | None = None  # Mode Reprise, frozen at generation (AD-28)
     proposed_at: datetime | None = None
     activated_at: datetime | None = None
     ended_at: datetime | None = None

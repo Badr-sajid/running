@@ -42,6 +42,7 @@ from running.domain.plan import (
 )
 from running.domain.plan_generation import Goal
 from running.domain.proposal import Proposal, ProposalKind, ProposalStatus
+from running.domain.recovery import Marks
 from running.domain.runner_profile import RunnerProfile, Unavailability
 from running.domain.session import (
     PlannedBlock,
@@ -889,6 +890,7 @@ def _goal(row) -> GoalRecord:
 
 
 def _plan_row(plan: PlanRecord) -> dict:
+    m = plan.recovery
     return {
         "id": plan.id,
         "goal_id": plan.goal_id,
@@ -911,6 +913,11 @@ def _plan_row(plan: PlanRecord) -> dict:
         "replaces_id": plan.replaces_id,
         "revises_id": plan.revises_id,
         "revises_digest": plan.revises_digest,
+        "recovery_started_on": m.started_on if m else None,
+        "last_run_before_break_on": m.last_run_before if m else None,
+        "last_normal_week_start": m.last_normal_week_start if m else None,
+        "last_normal_week_volume_m": m.last_normal_week_volume_m if m else None,
+        "last_normal_week_longest_m": m.last_normal_week_longest_m if m else None,
         "created_at": plan.created_at,
         "proposed_at": plan.proposed_at,
         "activated_at": plan.activated_at,
@@ -941,6 +948,15 @@ def _plan(row) -> PlanRecord:
         replaces_id=row.replaces_id,
         revises_id=row.revises_id,
         revises_digest=row.revises_digest,
+        recovery=Marks(
+            row.recovery_started_on,
+            row.last_run_before_break_on,
+            row.last_normal_week_start,
+            row.last_normal_week_volume_m,
+            row.last_normal_week_longest_m,
+        )
+        if row.recovery_started_on is not None
+        else None,
         proposed_at=row.proposed_at,
         activated_at=row.activated_at,
         ended_at=row.ended_at,

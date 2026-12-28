@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from running.domain import recovery
 from running.domain.guards import (
     SAFETY,
     DoneRun,
@@ -25,6 +26,7 @@ from running.domain.method import (
     bands,
     light_week_rhythm,
 )
+from running.domain.recovery import Marks
 from running.domain.session import (
     PURPOSES,
     InvalidSkeleton,
@@ -93,6 +95,7 @@ class GenerationInput:
     previous: PreviousPlan | None = None  # None: a first Plan (story 5.6)
     illness: str | None = None  # a « Malade » protocol in progress (story 6.5)
     revision: bool = False  # « Revoir le plan »: the rest of the current Plan (7.3)
+    recovery: Marks | None = None  # Mode Reprise (story 7.6, AD-28)
 
     @property
     def short_revision(self) -> bool:
@@ -200,6 +203,9 @@ def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
     goal = inp.settings.goal
     race_day = inp.goal.target_day if inp.goal.race else None
     out = check(list(inp.done), planned, inp.preferences, p, race_day)
+    if inp.recovery is not None:
+        out = [v for v in out if not recovery.unreferenced(v)]
+        out += recovery.check(inp.recovery, planned, p)
     start = None
     if race_day is not None:
         start = taper_from(race_day, inp.goal.distance_m, p)

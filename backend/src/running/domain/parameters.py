@@ -110,6 +110,12 @@ class Parameters:
     # « Blessé », douleur légère (story 7.1): 7 days of footings at 70 %.
     injury_light_days: int = 7
     injury_light_pct: int = 70
+    # Mode Reprise (story 7.6, AD-28): its shortest length, the first week's volume
+    # as a % of the last normal week, and the detraining factor (% of the speed)
+    # by length of the break. Values to validate (AD-11).
+    recovery_min_days: int = 14
+    recovery_volume_pct: int = 50
+    recovery_factor_pct: tuple[tuple[int, int], ...] = ((14, 95), (28, 90))
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)

@@ -19,6 +19,7 @@ from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
 from running.application.ports.store import Store, Tx
 from running.application.proposals import obsolete_for_plan
+from running.domain.pace_threshold import ThresholdStatus
 from running.domain.plan import PlanRecord, PlanStatus, StoredWorkout, WorkoutStatus
 
 PENDING = frozenset({PlanStatus.GENERATING, PlanStatus.PROPOSED})
@@ -169,7 +170,9 @@ def apply(
         method=revision.method,
         method_reason=revision.method_reason,
         rationale=revision.rationale,
+        recovery=revision.recovery,
     )
+    plans.settle_recovery(tx, athlete_id, revision, ThresholdStatus.CONFIRMED, clock)
     tx.save_plan(went_on)
     return went_on
 

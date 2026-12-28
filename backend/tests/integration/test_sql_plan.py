@@ -38,6 +38,7 @@ from running.domain.plan import (
     WorkoutStatus,
 )
 from running.domain.plan_generation import Goal
+from running.domain.recovery import Marks
 from running.domain.session import (
     SessionType,
     Settings,
@@ -141,6 +142,31 @@ def test_a_plan_moves_through_its_states(world) -> None:
         assert tx.plan(generating.id, for_update=True) == proposed
         assert tx.plans(athlete_id, frozenset({PlanStatus.PROPOSED})) == [proposed]
         assert tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE})) == []
+
+
+def test_a_revision_in_mode_reprise_is_read_back(world) -> None:
+    """Stories 7.3 to 7.6: the revised Plan, its digest and the frozen marks."""
+    store, athlete_id, goal, threshold_id, parameters = world
+    current = replace(plan(goal, threshold_id, parameters), status=PlanStatus.ACTIVE)
+    marks = Marks(
+        date(2027, 1, 4), date(2026, 12, 10), date(2026, 11, 30), 40000, 14000
+    )
+    revision = replace(
+        plan(goal, threshold_id, parameters),
+        revises_id=current.id,
+        revises_digest="abc",
+        recovery=marks,
+    )
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, current)
+        tx.add_plan(athlete_id, revision)
+    with store.transaction() as tx:
+        assert tx.plan(revision.id) == revision
+        tx.save_plan(replace(current, status=PlanStatus.SUSPENDED))
+    with store.transaction() as tx:
+        assert tx.plans(athlete_id, frozenset({PlanStatus.SUSPENDED})) == [
+            replace(current, status=PlanStatus.SUSPENDED)
+        ]
 
 
 def test_only_one_proposed_plan_at_a_time(world) -> None:

@@ -25,6 +25,7 @@ from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
 from running.application.ports.store import Store, Tx
+from running.domain.compliance import flatten
 from running.domain.guards import (
     Guard,
     PlannedSession,
@@ -36,6 +37,7 @@ from running.domain.guards import (
 from running.domain.intensity import IntensityRef
 from running.domain.parameters import Parameters
 from running.domain.plan import PlanStatus, StoredWorkout, WorkoutStatus
+from running.domain.recovery import recovery_end_on
 from running.domain.session import (
     ALLOWED_REFS,
     PURPOSES,
@@ -97,6 +99,7 @@ class Context:
     prefs: Preferences
     p: Parameters
     settings: Settings
+    recovery_end: date | None = None  # Mode Reprise: no race pace before (AD-28)
 
 
 def _context(
@@ -126,6 +129,7 @@ def _context(
         prefs=_preferences(profile, goal.goal),
         p=p,
         settings=_settings(tx, athlete_id, plan),
+        recovery_end=recovery_end_on(plan.recovery, p) if plan.recovery else None,
     )
     return context, _races_run(tx, athlete_id)
 
@@ -152,11 +156,25 @@ def judge(c: Context, done, changed: StoredWorkout) -> Judged:
         for v in check(done, _sessions(c, changed), c.prefs, c.p, c.race_day)
         if key(v) not in before
     ]
+    early = _race_pace_too_early(c, changed)
     return Judged(
-        blocking=tuple(v.message for v in added if v.guard in BLOCKING),
+        blocking=tuple(v.message for v in added if v.guard in BLOCKING) + early,
         warnings=tuple(v.message for v in added if v.guard in WARNING),
         infos=tuple(v.message for v in added if v.guard not in BLOCKING | WARNING),
     )
+
+
+def _race_pace_too_early(c: Context, changed: StoredWorkout) -> tuple[str, ...]:
+    """In Mode Reprise, a Séance with race pace cannot come before the estimated end
+    of the mode; the Épreuve keeps it (story 7.6, AD-12)."""
+    if (
+        c.recovery_end is None
+        or changed.kind is SessionType.RACE
+        or changed.day >= c.recovery_end
+        or not any(s.ref is IntensityRef.GOAL for s in flatten(changed.blocks))
+    ):
+        return ()
+    return (f"Reprise : pas d'allure de course avant le {c.recovery_end:%d/%m}.",)
 
 
 def _greyed(c: Context, day: date) -> str | None:
