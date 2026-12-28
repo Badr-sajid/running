@@ -151,6 +151,31 @@ class StateOut(BaseModel):
     label: str
 
 
+class RepOut(BaseModel):
+    number: int
+    pace_s_per_km: int
+    low: int
+    high: int
+    off_target: bool  # « ✗ » on the graph
+
+
+class PointOut(BaseModel):
+    t_s: int
+    pace_s_per_km: int | None
+    hr: int | None
+
+
+class ChartOut(BaseModel):
+    """The graph by type (story 4.17); `message` replaces a misleading curve."""
+
+    kind: Literal["reps", "hr_pace", "hr", "pace", "none"]
+    reps: list[RepOut]
+    points: list[PointOut]
+    hr_low: int | None
+    hr_high: int | None
+    message: str | None
+
+
 class RunDetailOut(BaseModel):
     """The run after its Ressenti: Bloc by Bloc, its figures, the État du jour."""
 
@@ -169,6 +194,7 @@ class RunDetailOut(BaseModel):
     figures: list[FigureOut]
     state: StateOut
     intervals_url: str
+    chart: ChartOut
 
 
 @router.get("/runs/{icu_activity_id}", responses=problems(404, 409))
@@ -224,6 +250,26 @@ def get_run(icu_activity_id: str, s: S) -> RunDetailOut:
             label=d.state.label,
         ),
         intervals_url=d.intervals_url,
+        chart=ChartOut(
+            kind=d.chart.kind.value,  # type: ignore[arg-type]
+            reps=[
+                RepOut(
+                    number=r.number,
+                    pace_s_per_km=r.pace_s_per_km,
+                    low=r.low,
+                    high=r.high,
+                    off_target=r.off_target,
+                )
+                for r in d.chart.reps
+            ],
+            points=[
+                PointOut(t_s=p.t_s, pace_s_per_km=p.pace_s_per_km, hr=p.hr)
+                for p in d.chart.points
+            ],
+            hr_low=d.chart.hr_low,
+            hr_high=d.chart.hr_high,
+            message=d.chart.message,
+        ),
     )
 
 

@@ -16,6 +16,7 @@ from running.application.ports.facts import (
     RunSummary,
 )
 from running.domain.compliance import RunLap
+from running.domain.run_chart import RunSeries
 
 GOLD = "lake.gold"
 
@@ -97,6 +98,22 @@ class LakeFacts:
         i, started, distance, moving, hr, gap, model = rows[0]
         return RunSummary(
             i, started, int(distance or 0), int(moving or 0), hr, _pace(gap), model
+        )
+
+    def series(self, icu_activity_id: str) -> RunSeries | None:
+        rows = self._rows(
+            f"SELECT time_s, distance_m, heartrate, gap_m_per_s"
+            f" FROM {GOLD}.gold_run_series WHERE icu_activity_id = ?",
+            icu_activity_id,
+        )
+        if not rows:
+            return None
+        time_s, distance, hr, gap = rows[0]
+        return RunSeries(
+            tuple(time_s or ()),
+            tuple(d or 0.0 for d in (distance or ())),
+            tuple(h or 0 for h in (hr or ())),
+            tuple(g or 0.0 for g in (gap or ())),
         )
 
     def laps(self, icu_activity_id: str) -> list[RunLap]:

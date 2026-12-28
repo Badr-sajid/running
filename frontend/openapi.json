@@ -1982,6 +1982,79 @@
         ],
         "title": "BlockOut"
       },
+      "ChartOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reps",
+              "hr_pace",
+              "hr",
+              "pace",
+              "none"
+            ],
+            "title": "Kind"
+          },
+          "reps": {
+            "items": {
+              "$ref": "#/components/schemas/RepOut"
+            },
+            "type": "array",
+            "title": "Reps"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PointOut"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "hr_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hr Low"
+          },
+          "hr_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hr High"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "reps",
+          "points",
+          "hr_low",
+          "hr_high",
+          "message"
+        ],
+        "title": "ChartOut",
+        "description": "The graph by type (story 4.17); `message` replaces a misleading curve."
+      },
       "ChronoIn": {
         "properties": {
           "distance_m": {
@@ -3346,6 +3419,43 @@
         "title": "PlanStateOut",
         "description": "The card the Accueil and the Plan hub show, decided here (AR38)."
       },
+      "PointOut": {
+        "properties": {
+          "t_s": {
+            "type": "integer",
+            "title": "T S"
+          },
+          "pace_s_per_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace S Per Km"
+          },
+          "hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "t_s",
+          "pace_s_per_km",
+          "hr"
+        ],
+        "title": "PointOut"
+      },
       "Problem": {
         "properties": {
           "type": {
@@ -3775,6 +3885,39 @@
         ],
         "title": "RecordsOut"
       },
+      "RepOut": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "pace_s_per_km": {
+            "type": "integer",
+            "title": "Pace S Per Km"
+          },
+          "low": {
+            "type": "integer",
+            "title": "Low"
+          },
+          "high": {
+            "type": "integer",
+            "title": "High"
+          },
+          "off_target": {
+            "type": "boolean",
+            "title": "Off Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "pace_s_per_km",
+          "low",
+          "high",
+          "off_target"
+        ],
+        "title": "RepOut"
+      },
       "RunBlockOut": {
         "properties": {
           "index": {
@@ -3974,6 +4117,9 @@
           "intervals_url": {
             "type": "string",
             "title": "Intervals Url"
+          },
+          "chart": {
+            "$ref": "#/components/schemas/ChartOut"
           }
         },
         "type": "object",
@@ -3992,7 +4138,8 @@
           "raw_pace",
           "figures",
           "state",
-          "intervals_url"
+          "intervals_url",
+          "chart"
         ],
         "title": "RunDetailOut",
         "description": "The run after its Ressenti: Bloc by Bloc, its figures, the État du jour."

@@ -33,6 +33,7 @@ from running.domain.plan import (
     PublicationStatus,
     StoredWorkout,
 )
+from running.domain.run_chart import RunSeries
 from running.domain.runner_profile import RunnerProfile
 
 ATHLETE = UUID("01940000-0000-7000-8000-000000000001")
@@ -484,6 +485,7 @@ class FakeFacts:
         self.summaries: dict[str, RunSummary] = {}
         self.run_laps: dict[str, list[RunLap]] = {}
         self.temperatures: dict[str, float] = {}
+        self.run_series: dict[str, RunSeries] = {}
 
     def best_efforts(self, since: date) -> list[BestEffort]:
         return [e for e in self.efforts if e.day >= since]
@@ -517,6 +519,9 @@ class FakeFacts:
 
     def run(self, icu_activity_id: str) -> RunSummary | None:
         return self.summaries.get(icu_activity_id)
+
+    def series(self, icu_activity_id: str) -> RunSeries | None:
+        return self.run_series.get(icu_activity_id)
 
     def laps(self, icu_activity_id: str) -> list[RunLap]:
         return list(self.run_laps.get(icu_activity_id, []))

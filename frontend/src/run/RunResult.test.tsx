@@ -55,6 +55,17 @@ const run = (changes: Partial<RunDetailOut> = {}): RunDetailOut => ({
   ],
   state: { feeling: 'hard', respected: false, label: 'fatigue probable' },
   intervals_url: 'https://intervals.icu/activities/i70',
+  chart: {
+    kind: 'reps',
+    reps: [
+      { number: 1, pace_s_per_km: 244, low: 240, high: 250, off_target: false },
+      { number: 2, pace_s_per_km: 262, low: 240, high: 250, off_target: true },
+    ],
+    points: [],
+    hr_low: null,
+    hr_high: null,
+    message: null,
+  },
   ...changes,
 })
 
@@ -195,4 +206,29 @@ test('a note is saved when the field is left; a failure keeps the text to retry'
   expect(putNote).toHaveBeenLastCalledWith(
     expect.objectContaining({ path: { icu_activity_id: 'i70' }, body: { text: 'Jambes lourdes au 3e km' } }),
   )
+})
+
+test('the graph marks the repetitions off target and is read as a summary', async () => {
+  vi.mocked(getRun).mockResolvedValue(answered(run()))
+  await openDone()
+  const graph = await screen.findByRole('img', { name: /Allure de 2 répétitions, cible 4:00 à 4:10 \/km\. Répétition 2 hors cible à 4:22 \/km\./ })
+  expect(graph.textContent).toContain('✗')
+})
+
+test('a long run stacks its HR then its pace; missing data says so', async () => {
+  const pts = [0, 60, 120].map((t, i) => ({ t_s: t, pace_s_per_km: 330 + i * 5, hr: 140 + i }))
+  vi.mocked(getRun).mockResolvedValue(
+    answered(run({ chart: { kind: 'hr_pace', reps: [], points: pts, hr_low: null, hr_high: null, message: null } })),
+  )
+  await openDone()
+  const graphs = await screen.findAllByRole('img', { name: /de .* à .*, sur 2 minutes/ })
+  expect(graphs.map((g) => g.getAttribute('aria-label')?.split(' de ')[0])).toEqual(['Fréquence cardiaque', 'Allure'])
+})
+
+test('without data a message replaces the graph', async () => {
+  vi.mocked(getRun).mockResolvedValue(
+    answered(run({ chart: { kind: 'none', reps: [], points: [], hr_low: null, hr_high: null, message: 'Données de la montre incomplètes : pas de graphe pour cette Course.' } })),
+  )
+  await openDone()
+  expect(await screen.findByText(/pas de graphe pour cette Course/)).toBeDefined()
 })

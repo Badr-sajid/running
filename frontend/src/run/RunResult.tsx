@@ -5,6 +5,7 @@ import { bpm, km, pace, type Said } from '../format'
 import { BLOCK_NAMES } from '../plan/names'
 import Spoken from '../ui/Spoken'
 import FeedbackPanel from './FeedbackPanel'
+import RunChart from './RunChart'
 import RunNote from './RunNote'
 
 type Block = RunDetailOut['blocks'][number]
@@ -132,6 +133,7 @@ export default function RunResult({ runId }: { runId: string }) {
           {r.raw_pace && ' · jugé sur l’allure brute, sans correction du dénivelé'}
         </p>
       </section>
+      <RunChart chart={r.chart} />
       {main && (
         <section className="section" aria-labelledby="your-data">
           <h2 id="your-data" className="section-label">

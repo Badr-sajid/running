@@ -23,6 +23,7 @@ from running.domain.compliance import (
 from running.domain.feeling import Feeling
 from running.domain.figures import Figure, RunFacts, figures
 from running.domain.matrix import StateOfDay, state_of_day
+from running.domain.run_chart import Chart, chart
 from running.domain.session import PlannedStep, SessionType
 from running.domain.workout import StepKind
 
@@ -59,6 +60,7 @@ class RunDetail:
     figures: list[Figure]
     state: StateOfDay
     intervals_url: str
+    chart: Chart
 
 
 def run_detail(
@@ -134,6 +136,12 @@ def run_detail(
         ),
         state=state_of_day(given.value, compliance),
         intervals_url=INTERVALS_ACTIVITY_URL.format(icu_activity_id),
+        chart=chart(
+            workout.kind if workout else None,
+            workout.blocks if workout else (),
+            compliance,
+            facts.series(icu_activity_id),
+        ),
     )
 
 

@@ -11,6 +11,7 @@ from datetime import date, datetime
 from typing import Literal, Protocol
 
 from running.domain.compliance import RunLap
+from running.domain.run_chart import RunSeries
 
 type Basis = Literal["real", "gap"]
 
@@ -92,6 +93,10 @@ class DecisionFacts(Protocol):
         ...
 
     def run(self, icu_activity_id: str) -> RunSummary | None: ...
+
+    def series(self, icu_activity_id: str) -> RunSeries | None:
+        """The streams of the run, for its graph (story 4.17)."""
+        ...
 
     def laps(self, icu_activity_id: str) -> list[RunLap]:
         """The laps in order, each with its slice of HR and time samples."""

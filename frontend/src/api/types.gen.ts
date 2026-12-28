@@ -107,6 +107,38 @@ export type BlockOut = {
 };
 
 /**
+ * ChartOut
+ *
+ * The graph by type (story 4.17); `message` replaces a misleading curve.
+ */
+export type ChartOut = {
+    /**
+     * Kind
+     */
+    kind: 'reps' | 'hr_pace' | 'hr' | 'pace' | 'none';
+    /**
+     * Reps
+     */
+    reps: Array<RepOut>;
+    /**
+     * Points
+     */
+    points: Array<PointOut>;
+    /**
+     * Hr Low
+     */
+    hr_low: number | null;
+    /**
+     * Hr High
+     */
+    hr_high: number | null;
+    /**
+     * Message
+     */
+    message: string | null;
+};
+
+/**
  * ChronoIn
  */
 export type ChronoIn = {
@@ -817,6 +849,24 @@ export type PlanStateOut = {
 };
 
 /**
+ * PointOut
+ */
+export type PointOut = {
+    /**
+     * T S
+     */
+    t_s: number;
+    /**
+     * Pace S Per Km
+     */
+    pace_s_per_km: number | null;
+    /**
+     * Hr
+     */
+    hr: number | null;
+};
+
+/**
  * Problem
  */
 export type Problem = {
@@ -1027,6 +1077,32 @@ export type RecordsOut = {
 };
 
 /**
+ * RepOut
+ */
+export type RepOut = {
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Pace S Per Km
+     */
+    pace_s_per_km: number;
+    /**
+     * Low
+     */
+    low: number;
+    /**
+     * High
+     */
+    high: number;
+    /**
+     * Off Target
+     */
+    off_target: boolean;
+};
+
+/**
  * RunBlockOut
  */
 export type RunBlockOut = {
@@ -1127,6 +1203,7 @@ export type RunDetailOut = {
      * Intervals Url
      */
     intervals_url: string;
+    chart: ChartOut;
 };
 
 /**

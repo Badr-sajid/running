@@ -264,3 +264,12 @@ def test_each_lap_carries_its_own_slice_of_the_streams(lake) -> None:
     assert rows(
         lake, "SELECT count(*) FROM lake.gold.gold_lap WHERE icu_activity_id <> 'i1'"
     ) == [(0,)]
+
+
+def test_the_run_series_keeps_the_streams_as_measured(lake) -> None:
+    (row,) = rows(
+        lake,
+        "SELECT len(time_s), len(heartrate), len(distance_m), len(gap_m_per_s)"
+        " FROM lake.gold.gold_run_series WHERE icu_activity_id = 'i1'",
+    )
+    assert len(set(row)) == 1 and row[0] > 0
