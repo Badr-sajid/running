@@ -17,13 +17,9 @@ export default function History({ onBack, backLabel }: Props) {
       <div className="screen-header">
         <BackLink to={backLabel} onBack={onBack} />
         <ScreenTitle>Historique</ScreenTitle>
+        <p className="meta">Touche un plan pour revoir son bilan.</p>
       </div>
-      {past.data && past.data.length === 0 && (
-        <section className="section">
-          <p className="body">Aucun Plan terminé pour l’instant.</p>
-          <p className="meta">Chaque Plan terminé ou arrêté viendra ici, avec son Bilan.</p>
-        </section>
-      )}
+      {past.data && past.data.length === 0 && <p className="body">Ton premier bilan arrivera à la fin de ce plan.</p>}
       {past.data && past.data.length > 0 && (
         <ul className="list">
           {past.data.map((p) => (
@@ -32,10 +28,10 @@ export default function History({ onBack, backLabel }: Props) {
                 <span className="list-row__label">
                   {p.race ? 'Épreuve' : 'Date cible'} · {distanceName(p.goal_distance_m)}
                   <span className="list-row__sub">
-                    {dayMonthYear(p.first_day)} – {dayMonthYear(p.last_day)} · {p.weeks} semaines ·{' '}
-                    {p.ended === 'finished' ? 'terminé' : 'arrêté'}
+                    {dayMonthYear(p.first_day)} – {dayMonthYear(p.last_day)} · {p.weeks} semaines
                   </span>
                 </span>
+                <span className="badge">{p.ended === 'finished' ? 'terminé' : 'annulé'}</span>
                 <span className="list-row__chevron" aria-hidden="true">
                   ›
                 </span>

@@ -64,7 +64,7 @@ test('the approximate pace is read « environ … par kilomètre »', () => {
 test('without a Plan, the Accueil offers « Définir un objectif »', async () => {
   serve('done')
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Pas encore de plan' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Pas de plan en cours' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Définir un objectif' })).toBeDefined()
 })
 
@@ -80,8 +80,8 @@ test('an active Plan shows today’s Séance and the countdown', async () => {
   )
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'Footing 8 km' })).toBeDefined()
-  expect(screen.getByText('En attente de la course')).toBeDefined()
-  expect(screen.getByText('J-35 avant ton objectif')).toBeDefined()
+  expect(screen.getByText('en attente de la course')).toBeDefined()
+  expect(screen.getByText('J-35')).toBeDefined()
 })
 
 test('a proposed Plan is reviewed week by week, then accepted', async () => {
@@ -90,20 +90,20 @@ test('a proposed Plan is reviewed week by week, then accepted', async () => {
   vi.mocked(getPlan).mockResolvedValue(answered(plan()))
   vi.mocked(postAcceptance).mockResolvedValue(answered(plan({ status: 'active' })))
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
 
-  expect(await screen.findByRole('heading', { name: 'Plan proposé' })).toBeDefined()
-  const week = screen.getByRole('button', { name: /Semaine du 28 déc\./ })
-  expect(week.getAttribute('aria-expanded')).toBe('false')
+  expect(await screen.findByRole('heading', { name: 'Ton plan est prêt' })).toBeDefined()
+  const week = screen.getByRole('button', { name: /Semaine 1/ })
+  expect(week.getAttribute('aria-expanded')).toBe('true') // the first week opens to read
   expect(screen.getByText(/allégée/)).toBeDefined()
-  fireEvent.click(week)
   expect(screen.getByRole('button', { name: /Footing 8 km/ })).toBeDefined()
+  fireEvent.click(week)
+  expect(week.getAttribute('aria-expanded')).toBe('false')
   expect(screen.getByRole('button', { name: 'Valider le plan' })).toBeDefined() // still in reach
-  expect(screen.getByText('Malade : annule les séances. Blessé : arrête le plan.')).toBeDefined()
 
   fireEvent.click(screen.getByRole('button', { name: 'Valider le plan' }))
   expect(await screen.findByRole('heading', { name: 'Plan actuel' })).toBeDefined()
-  expect(screen.getByText('Malade : annule les séances. Blessé : arrête le plan.')).toBeDefined() // AR61
+  expect(screen.getByRole('button', { name: 'Modifier' })).toBeDefined()
   expect(postAcceptance).toHaveBeenCalledWith(expect.objectContaining({ body: { replace_active: false } }))
 })
 
@@ -114,7 +114,7 @@ test('a Plan no longer up to date says why and offers « Régénérer » only', 
     answered(plan({ stale: { code: 'PAST_SESSION', message: 'Sa première Séance est passée.' } })),
   )
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
   expect(await screen.findByText('Sa première Séance est passée.')).toBeDefined()
   expect(screen.getByRole('button', { name: 'Régénérer' })).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Valider le plan' })).toBeNull()
@@ -126,7 +126,7 @@ test('the Consigne sheet keeps « Régénérer » disabled while empty', async (
   vi.mocked(getPlan).mockResolvedValue(answered(plan()))
   vi.mocked(postRefusal).mockResolvedValue(answered({ plan_id: 'p2', job_id: 3, status: 'generating' }))
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Refuser' }))
 
   const regenerate = screen.getByRole('button', { name: 'Régénérer' })
@@ -180,7 +180,7 @@ test('a heart-rate Bloc shows its approximate pace with « ≈ »', async () => 
   )
   vi.mocked(getWorkout).mockResolvedValue(answered(detail))
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Voir la séance' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir le détail' }))
   expect(await screen.findByText('environ 5 minutes 40 par kilomètre')).toBeDefined()
   expect(screen.getByText('≈ 5:40 /km')).toBeDefined()
   expect(screen.queryByText(/Mes notes/)).toBeNull()
@@ -222,8 +222,8 @@ test('a missed Séance carries a neutral word, no reproach', async () => {
   )
   vi.mocked(getWorkout).mockResolvedValue(answered(missed))
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Voir la séance' }))
-  expect(await screen.findByText('· manquée')).toBeDefined()
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir le détail' }))
+  expect(await screen.findByText('manquée')).toBeDefined()
 })
 
 test('a Séance past its cap carries ⚠️ and the gap in one line', async () => {
@@ -269,7 +269,7 @@ async function openToCome(detail: WorkoutOut) {
   )
   vi.mocked(getWorkout).mockResolvedValue(answered(detail))
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Voir la séance' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir le détail' }))
 }
 
 test('cancelling a Séance asks once, naming it, then shows it cancelled', async () => {
@@ -310,21 +310,28 @@ const week = (changes: Partial<MoveOptionsOut> = {}): MoveOptionsOut => ({
   ...changes,
 })
 
+// « Modifier » sits at the head of the Plan actuel: mode, then « Quelle séance ? ».
+async function openModify(mode: string, detail: WorkoutOut) {
+  await openCurrentPlan()
+  vi.mocked(getWorkout).mockResolvedValue(answered(detail))
+  fireEvent.click(screen.getByRole('button', { name: 'Modifier' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: mode }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Quelle séance ?' })).getByRole('button', { name: /Footing 8 km/ }))
+}
+
 test('moving a Séance: the server judges each day, a safety cap blocks with its gap', async () => {
-  await openToCome(toCome())
   vi.mocked(getMoveOptions).mockResolvedValue(answered(week()))
-  fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Déplacer' }))
-  const days = await screen.findByRole('list', { name: 'Jours possibles' })
-  expect(within(days).getByRole('button', { name: /31 déc.*Déjà une Séance/ })).toHaveProperty('disabled', true)
+  await openModify('Déplacer', toCome())
+  const days = await screen.findByRole('radiogroup', { name: 'Nouveau jour' })
+  expect(within(days).getByRole('radio', { name: /31 décembre.*Déjà une Séance/ }).getAttribute('aria-disabled')).toBe('true')
   expect(screen.getByRole('button', { name: 'Semaine précédente' })).toHaveProperty('disabled', true)
 
-  fireEvent.click(within(days).getByRole('button', { name: /30 déc/ }))
-  expect(screen.getByText(/Plafond de sécurité : Footing à 15 km : \+25 %/)).toBeDefined()
+  fireEvent.click(within(days).getByRole('radio', { name: /30 décembre/ }))
+  expect(screen.getByText(/Footing à 15 km : \+25 %/)).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
   expect(postMove).not.toHaveBeenCalled()
 
-  fireEvent.click(within(days).getByRole('button', { name: /28 déc/ }))
+  fireEvent.click(within(days).getByRole('radio', { name: /28 décembre/ }))
   expect(screen.getByText('Footing du 28/12 : jour non disponible.')).toBeDefined()
   vi.mocked(postMove).mockResolvedValue(
     answered({ workout: toCome({ day: '2026-12-28' }), judged: { ...none, infos: ['Footing du 28/12 : jour non disponible.'] } }),
@@ -335,13 +342,11 @@ test('moving a Séance: the server judges each day, a safety cap blocks with its
 })
 
 test('the next week arrow asks the server for that week', async () => {
-  await openToCome(toCome())
   vi.mocked(getMoveOptions).mockResolvedValue(answered(week()))
-  fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Déplacer' }))
+  await openModify('Déplacer', toCome())
   vi.mocked(getMoveOptions).mockResolvedValue(answered(week({ week: '2027-01-04', previous_week: '2026-12-28' })))
   fireEvent.click(await screen.findByRole('button', { name: 'Semaine suivante' }))
-  expect(await screen.findByText(/Semaine du 4 janv/)).toBeDefined()
+  expect(await screen.findByText(/semaine du 4 janv/)).toBeDefined()
   expect(getMoveOptions).toHaveBeenLastCalledWith(expect.objectContaining({ query: { week: '2027-01-04' } }))
 })
 
@@ -372,10 +377,8 @@ const editOptions: EditOptionsOut = {
 }
 
 test('editing by hand: a named intensity with its target, a rise over the cap refused live', async () => {
-  await openToCome(toCome())
   vi.mocked(getEditOptions).mockResolvedValue(answered(editOptions))
-  fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Modifier à la main' }))
+  await openModify('Modifier à la main', toCome())
   const type = await screen.findByRole('combobox', { name: 'Type' })
   fireEvent.change(type, { target: { value: 'threshold' } })
   expect(screen.getByRole('option', { name: /Seuil \(T\) · 4:25/ })).toBeDefined()
@@ -385,7 +388,7 @@ test('editing by hand: a named intensity with its target, a rise over the cap re
     answered({ name: 'Footing 16 km', distance_m: 16000, duration_s: 5600, judged: { blocking: ['Footing à 16 km : +33 % au lieu de 10 % max (13,2 km au plus).'], warnings: [], infos: [] } }),
   )
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Distance (km)' }), { target: { value: '16' } })
-  expect(await screen.findByText(/Plafond de sécurité : Footing à 16 km/)).toBeDefined()
+  expect(await screen.findByText(/Footing à 16 km : \+33 %/)).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
   expect(postEdit).not.toHaveBeenCalled()
 
@@ -423,14 +426,15 @@ test('today’s Séance: « Dernière minute » names it, proposes, and applies 
   vi.mocked(getLastMinute).mockResolvedValue(answered({ workout: today, none_reason: null }))
   fireEvent.click(await screen.findByRole('button', { name: 'Empêchement' }))
   fireEvent.click(screen.getByRole('button', { name: 'Dernière minute' }))
-  expect(await screen.findByText(/« Footing 8 km » du mardi 29 décembre : l’annuler ou la déplacer \?/)).toBeDefined()
+  expect(await screen.findByRole('heading', { name: /Footing 8 km (d’aujourd’hui|du mardi 29 décembre) : annuler ou déplacer \?/ })).toBeDefined()
 
   vi.mocked(postLastMinute).mockResolvedValue(answered(disruption()))
-  fireEvent.click(screen.getByRole('button', { name: 'La déplacer' }))
-  const sheet = await screen.findByRole('dialog')
+  fireEvent.click(screen.getByRole('button', { name: 'Déplacer' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Footing 8 km du mardi 29' })
   expect(within(sheet).getByText(/passe au mercredi 30/)).toBeDefined()
-  expect(within(sheet).getByText(/Avant : Footing 8 km · mardi 29 décembre/)).toBeDefined()
-  expect(within(sheet).getByText(/Après : Footing 8 km · mercredi 30 décembre/)).toBeDefined()
+  const touched = within(within(sheet).getByRole('list', { name: 'Séances touchées' }))
+  expect(touched.getByText('mar. 29')).toBeDefined()
+  expect(touched.getByText('mer. 30 · Footing 8 km')).toBeDefined()
   expect(within(sheet).getByText('Valable jusqu’à ce soir minuit.')).toBeDefined()
   expect(postConfirmation).not.toHaveBeenCalled()
 
@@ -446,8 +450,8 @@ test('a Plan changed since: the new proposal is shown before anything is applied
   fireEvent.click(await screen.findByRole('button', { name: 'Empêchement' }))
   fireEvent.click(screen.getByRole('button', { name: 'Dernière minute' }))
   vi.mocked(postLastMinute).mockResolvedValue(answered(disruption()))
-  fireEvent.click(await screen.findByRole('button', { name: 'La déplacer' }))
-  const sheet = await screen.findByRole('dialog')
+  fireEvent.click(await screen.findByRole('button', { name: 'Déplacer' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Footing 8 km du mardi 29' })
   vi.mocked(postConfirmation).mockResolvedValue(refused('PROPOSAL_STALE'))
   const fresh = disruption({ digest: 'd2', why: 'Empêchement de dernière minute : la Séance passe au vendredi 1, premier jour libre qui garde tes garde-fous.' })
   vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [fresh] }))
@@ -487,7 +491,7 @@ test('« Malade »: the alarm signs come before the buttons, then today’s Séa
   expect(signs.compareDocumentPosition(yes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'Non' }))
-  expect(await screen.findByText(/« Footing 8 km » aujourd’hui : la raccourcir d’un tiers en footing, ou l’annuler \?/)).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Footing 8 km d’aujourd’hui : la raccourcir ou l’annuler ?' })).toBeDefined()
   vi.mocked(postSick).mockResolvedValue(
     answered(
       disruption({
@@ -500,9 +504,9 @@ test('« Malade »: the alarm signs come before the buttons, then today’s Séa
   )
   fireEvent.click(screen.getByRole('button', { name: 'La raccourcir' }))
   expect(postSick).toHaveBeenCalledWith(expect.objectContaining({ body: { fever: false, today_choice: 'shorten' } }))
-  const sheet = await screen.findByRole('dialog')
+  const sheet = await screen.findByRole('dialog', { name: 'Malade depuis le mardi 29' })
   expect(within(sheet).getByText('Jusqu’au samedi 2 janvier.')).toBeDefined()
-  expect(within(sheet).getByText(/Après : Footing 5,4 km/)).toBeDefined()
+  expect(within(sheet).getByText('Footing 5,4 km')).toBeDefined()
 })
 
 test('a run arrived first: the cancellation is refused and the screen updates', async () => {
@@ -512,7 +516,7 @@ test('a run arrived first: the cancellation is refused and the screen updates', 
   vi.mocked(getWorkout).mockResolvedValue(answered(toCome({ status: 'done', can_cancel: false, is_today: false })))
   fireEvent.click(screen.getByRole('button', { name: 'Annuler la séance' }))
   expect(await screen.findByRole('alert')).toBeDefined()
-  expect(await screen.findByText('· réalisée')).toBeDefined()
+  expect(await screen.findByText('✓ réalisée')).toBeDefined()
 })
 
 test('the week shows its progress, and the last feedback leads to its Course', async () => {
@@ -549,10 +553,10 @@ test('a new Objectif is an Épreuve by default, a target date stays possible', a
   fireEvent.click(await screen.findByRole('button', { name: 'Définir un objectif' }))
 
   const race = await screen.findByRole('radio', { name: 'C’est une épreuve' })
-  expect((race as HTMLInputElement).checked).toBe(true)
-  expect(screen.getByLabelText('Date de l’épreuve')).toBeDefined()
+  expect(race.getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByLabelText('Date', { selector: 'input[type="date"]' })).toBeDefined()
   fireEvent.click(screen.getByRole('radio', { name: 'Date cible' }))
-  expect(screen.getByLabelText('Date cible', { selector: 'input[type="date"]' })).toBeDefined()
+  expect(screen.getByText('Ton plan finira au plus tard ce jour-là, sans affûtage.')).toBeDefined()
 })
 
 test('after the Épreuve without its run, the Accueil waits for it', async () => {
@@ -616,10 +620,12 @@ test('an ended Plan leads to its Bilan, counted without AI', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Voir ton bilan' }))
 
   expect(await screen.findByRole('heading', { name: 'Bilan de ton plan' })).toBeDefined()
-  expect(screen.getByText('571 km sur 600 km prévus')).toBeDefined()
-  expect(screen.getByText(/82 % en moyenne sur 40 Séances, 5 non évaluables à part/)).toBeDefined()
-  expect(screen.getByText(/indicative/)).toBeDefined()
-  expect(screen.getByText(/Annulée par toi/)).toBeDefined()
+  expect(screen.getByText(/sur 600 km prévus · 95 % du volume/)).toBeDefined()
+  expect(screen.getByText('sur 40 séances évaluées · 5 non évaluables')).toBeDefined()
+  expect(screen.getByText('CTL · indicatif')).toBeDefined()
+  expect(screen.getByText('1 séance annulée (annulée par toi).')).toBeDefined()
+  expect(screen.getByText('nouveau record')).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Définir un nouvel objectif' })).toBeDefined()
 })
 
 test('a Bilan waiting for a Ressenti asks for it first', async () => {
@@ -641,7 +647,7 @@ test('Historique lists the closed Plans, or says there is none yet', async () =>
   vi.mocked(getPlanHistory).mockResolvedValue(answered([]))
   await openTab('Plan')
   fireEvent.click(await screen.findByRole('button', { name: 'Historique' }))
-  expect(await screen.findByText('Aucun Plan terminé pour l’instant.')).toBeDefined()
+  expect(await screen.findByText('Ton premier bilan arrivera à la fin de ce plan.')).toBeDefined()
 })
 
 test('a row of Historique opens its Bilan', async () => {
@@ -664,16 +670,17 @@ async function openCurrentPlan() {
   vi.mocked(getPlan).mockResolvedValue(answered(plan()))
   vi.mocked(postAcceptance).mockResolvedValue(answered(plan({ status: 'active' })))
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Valider le plan' }))
   await screen.findByRole('heading', { name: 'Plan actuel' })
 }
 
 const job = (changes: object) => answered({ job_id: 7, kind: 'ai_edit', status: 'succeeded', step: null, error_code: null, ...changes })
 
-test('« Demander un changement à l’IA »: waiting, then the proposal to confirm', async () => {
+test('« Modifier › Demander à l’IA »: waiting, then the proposal to confirm', async () => {
   await openCurrentPlan()
-  fireEvent.click(screen.getByRole('button', { name: 'Demander un changement à l’IA' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Modifier' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Demander à l’IA' }))
   const sheet = await screen.findByRole('dialog')
   fireEvent.change(within(sheet).getByLabelText('Ce que tu veux changer'), { target: { value: 'réduis la semaine 1' } })
   vi.mocked(postAiEdit).mockResolvedValue(answered({ job_id: 7 }))
@@ -682,13 +689,14 @@ test('« Demander un changement à l’IA »: waiting, then the proposal to conf
   vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [asked] }))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Envoyer' }))
   expect(postAiEdit).toHaveBeenCalledWith(expect.objectContaining({ body: { instruction: 'réduis la semaine 1' } }))
-  expect(await screen.findByText('Moins long, pour récupérer.')).toBeDefined()
+  expect(await screen.findByText(/Moins long, pour récupérer\./)).toBeDefined()
   expect(postConfirmation).not.toHaveBeenCalled()
 })
 
 test('out of scope or refused: the IA says where to go, and « Réessayer » keeps the phrase', async () => {
   await openCurrentPlan()
-  fireEvent.click(screen.getByRole('button', { name: 'Demander un changement à l’IA' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Modifier' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Demander à l’IA' }))
   const sheet = await screen.findByRole('dialog')
   const field = within(sheet).getByLabelText('Ce que tu veux changer')
   fireEvent.change(field, { target: { value: 'change tout le plan' } })
@@ -725,7 +733,7 @@ test('« Blessé »: one question with its criteria, then the proposal before an
   )
   fireEvent.click(screen.getByRole('button', { name: 'Légère' }))
   expect(postInjury).toHaveBeenCalledWith(expect.objectContaining({ body: { severity: 'light' } }))
-  const sheet = await screen.findByRole('dialog')
+  const sheet = await screen.findByRole('dialog', { name: 'Blessé depuis le dimanche 27' })
   expect(within(sheet).getByText(/réduites de 30 %/)).toBeDefined()
   expect(postConfirmation).not.toHaveBeenCalled()
 })
@@ -736,14 +744,15 @@ test('« Blessé › Autre »: put the Plan on pause, or stop it', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Empêchement' }))
   fireEvent.click(screen.getByRole('button', { name: 'Blessé' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Autre' }))
-  expect(screen.getByText('Pour l’arrêter : Plan › Arrêter le plan.')).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'Suspendre ou annuler le plan ?' })).toBeDefined()
+  expect(screen.getByText('Pour l’annuler : Plan actuel › Arrêter le plan.')).toBeDefined()
   vi.mocked(postInjury).mockResolvedValue(answered(disruption({ why: 'Ton Plan est mis en pause.' })))
-  fireEvent.click(screen.getByRole('button', { name: 'Mettre en pause' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Suspendre le plan' }))
   expect(postInjury).toHaveBeenCalledWith(expect.objectContaining({ body: { severity: 'suspend' } }))
-  expect(await screen.findByRole('dialog')).toBeDefined()
+  expect(await screen.findByRole('dialog', { name: 'Footing 8 km du mardi 29' })).toBeDefined()
 })
 
-test('a Plan in pause: its reason, no Séance du jour, and only « Nouvel objectif »', async () => {
+test('a Plan in pause: its reason, no Séance du jour, and « Reprendre »', async () => {
   serve('done')
   vi.mocked(getPlanState).mockResolvedValue(
     answered(
@@ -763,15 +772,15 @@ test('a Plan in pause: its reason, no Séance du jour, and only « Nouvel object
   expect(await screen.findByRole('heading', { name: 'Plan en pause' })).toBeDefined()
   expect(screen.getByText('Blessure : douleur forte ou gênante.')).toBeDefined()
   expect(screen.getByText(/Depuis le dimanche 27 décembre/)).toBeDefined()
-  expect(screen.queryByRole('button', { name: 'Voir la séance' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Nouvel objectif' })).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Voir le détail' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Reprendre' })).toBeDefined()
 })
 
 test('past its date in pause: the Accueil says the Plan was cancelled', async () => {
   serve('done')
   vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'stopped', stopped_plan_id: 'p1', stopped_expired: true })))
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Plan annulé' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Plan arrêté' })).toBeDefined()
   expect(screen.getByText(/passée pendant la pause/)).toBeDefined()
 })
 
@@ -791,7 +800,7 @@ test('a revision to read names the Séances it does not keep, and the Plan can b
     answered(plan({ id: 'r1', revises_id: 'p1', not_kept: ['Footing 8 km du mardi 29'] })),
   )
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
   expect(await screen.findByRole('heading', { name: 'Révision du plan' })).toBeDefined()
   expect(screen.getByText(/non conservées : Footing 8 km du mardi 29/)).toBeDefined()
   vi.mocked(postAbandon).mockResolvedValue(answered({}))
@@ -818,7 +827,7 @@ test('a Plan in pause offers « Reprendre », and its review can be put off', as
   vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'r1' })))
   vi.mocked(getPlan).mockResolvedValue(answered(plan({ id: 'r1', revises_id: 'p1', resuming: true, not_kept: [] })))
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
   expect(await screen.findByRole('heading', { name: 'Reprise du plan' })).toBeDefined()
   vi.mocked(postAbandon).mockResolvedValue(answered({}))
   fireEvent.click(screen.getByRole('button', { name: 'Ne pas reprendre maintenant' }))
@@ -830,7 +839,7 @@ test('the Plan in pause: « Reprendre » starts its new version', async () => {
   vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
   vi.mocked(getPlan).mockResolvedValue(answered(plan({ status: 'suspended' })))
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
   expect(await screen.findByRole('heading', { name: 'Plan en pause' })).toBeDefined()
   vi.mocked(postRevision).mockResolvedValue(answered({ plan_id: 'r1', job_id: 4, status: 'generating' }))
   vi.mocked(getPlan).mockResolvedValue(answered(plan({ id: 'r1', status: 'generating', revises_id: 'p1', resuming: true, not_kept: [] })))
@@ -844,8 +853,8 @@ test('a Plan in Mode Reprise marks its weeks « reprise »', async () => {
   const base = plan()
   vi.mocked(getPlan).mockResolvedValue(answered({ ...base, weeks: base.weeks.map((w, i) => ({ ...w, recovery: i === 0 })) }))
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
-  expect(await screen.findByText('· reprise')).toBeDefined()
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
+  expect(await screen.findByText('reprise')).toBeDefined()
 })
 
 test('too late after a break: the length and the date, with « Nouvel objectif » and « Arrêter le plan »', async () => {
@@ -853,7 +862,7 @@ test('too late after a break: the length and the date, with « Nouvel objectif �
   vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
   vi.mocked(getPlan).mockResolvedValue(answered(plan({ status: 'suspended' })))
   await openTab('Plan')
-  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
   const said = '20 jours sans courir, et ton Objectif est le 23/01/2027 : moins de 4 semaines pour reprendre.'
   vi.mocked(postRevision).mockResolvedValue(refused('RECOVERY_TOO_LATE', said))
   fireEvent.click(await screen.findByRole('button', { name: 'Reprendre' }))

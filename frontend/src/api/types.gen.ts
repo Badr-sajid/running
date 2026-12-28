@@ -41,6 +41,14 @@ export type ActiveOut = {
      */
     week_total: number;
     /**
+     * Goal Distance M
+     */
+    goal_distance_m?: number;
+    /**
+     * Goal Race
+     */
+    goal_race?: boolean;
+    /**
      * Awaiting Race
      */
     awaiting_race?: boolean;
@@ -1576,24 +1584,6 @@ export type PublicationOut = {
 };
 
 /**
- * RecordOut
- */
-export type RecordOut = {
-    /**
-     * Distance M
-     */
-    distance_m: number;
-    /**
-     * Time S
-     */
-    time_s: number;
-    /**
-     * Day
-     */
-    day: string;
-};
-
-/**
  * RecordsOut
  */
 export type RecordsOut = {
@@ -1608,7 +1598,7 @@ export type RecordsOut = {
     /**
      * Efforts
      */
-    efforts: Array<RecordOut>;
+    efforts: Array<RunningApiAppRecordOut>;
 };
 
 /**
@@ -1737,7 +1727,7 @@ export type ReviewOut = {
     /**
      * Records
      */
-    records: Array<RecordOut>;
+    records: Array<RunningApiPlansRecordOut>;
     /**
      * Feelings
      */
@@ -1752,6 +1742,10 @@ export type ReviewOut = {
      * Partial
      */
     partial: boolean;
+    /**
+     * Respected
+     */
+    respected?: number | null;
 };
 
 /**
@@ -2320,6 +2314,19 @@ export type WorkoutOut = {
      */
     cap_warning?: string | null;
     /**
+     * Why
+     */
+    why?: string | null;
+    target_pace?: PaceOut | null;
+    /**
+     * Target Hr Low
+     */
+    target_hr_low?: number | null;
+    /**
+     * Target Hr High
+     */
+    target_hr_high?: number | null;
+    /**
      * Plan Id
      */
     plan_id: string;
@@ -2402,6 +2409,59 @@ export type WorkoutSummary = {
      * Cap Warning
      */
     cap_warning?: string | null;
+    /**
+     * Why
+     */
+    why?: string | null;
+    target_pace?: PaceOut | null;
+    /**
+     * Target Hr Low
+     */
+    target_hr_low?: number | null;
+    /**
+     * Target Hr High
+     */
+    target_hr_high?: number | null;
+};
+
+/**
+ * RecordOut
+ */
+export type RunningApiAppRecordOut = {
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Time S
+     */
+    time_s: number;
+    /**
+     * Day
+     */
+    day: string;
+};
+
+/**
+ * RecordOut
+ */
+export type RunningApiPlansRecordOut = {
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Time S
+     */
+    time_s: number;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Previous S
+     */
+    previous_s?: number | null;
 };
 
 export type GetHealthData = {

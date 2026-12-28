@@ -122,7 +122,7 @@ test('days: several available, one long run among them, each chip saying its sta
   expect(longRun.getByRole('radio', { name: 'lundi' }).getAttribute('aria-disabled')).toBe('true')
   fireEvent.click(longRun.getByRole('radio', { name: 'dimanche' }))
   expect(longRun.getByRole('radio', { name: 'dimanche' }).getAttribute('aria-checked')).toBe('true')
-  expect(longRun.getByRole('radio', { name: 'dimanche' }).textContent).toBe('✓ Dim')
+  expect(longRun.getByRole('radio', { name: 'dimanche' }).textContent).toBe('✓dim.')
 
   // Making the long run day unavailable asks for another one.
   fireEvent.click(available.getByRole('checkbox', { name: 'dimanche' }))

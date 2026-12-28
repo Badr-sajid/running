@@ -19,6 +19,7 @@ const VERDICTS: Record<Block['verdict'], { icon: string; word: string }> = {
   not_judged: { icon: '', word: 'non jugé' },
 }
 const FEELING_ICONS = { easy: '😌', normal: '😐', hard: '🥵' } as const
+const FEELING_WORDS = { easy: 'facile', normal: 'normal', hard: 'dur' } as const
 const FIGURE_NAMES: Record<Figure['kind'], string> = {
   pace_vs_target: 'Allure des Blocs rapides',
   time_in_zone: 'Temps dans la zone',
@@ -72,32 +73,35 @@ function BlockRow({ block }: { block: Block }) {
   const verdict = VERDICTS[block.verdict]
   const got = measured(block)
   return (
-    <li className="block-step">
-      <span className="list-row__label">
+    <li className="bloc-row">
+      <span className="bloc-row__name">
         {BLOCK_NAMES[block.kind] ?? block.kind} {block.index + 1}
+        <small>
+          cible <Spoken said={target(block)} />
+          {block.basis === 'raw' && ' · allure brute'}
+        </small>
+        {block.drift && <small>Dérive cardiaque normale en fin de sortie longue : hors du verdict.</small>}
       </span>
-      <span className="list-row__sub">
+      <span className="bloc-row__target">
+        {got && (
+          <strong>
+            <Spoken said={got} />
+          </strong>
+        )}
         <span className={`verdict verdict--${block.verdict}`}>
           {verdict.icon && <span aria-hidden="true">{verdict.icon} </span>}
           {verdict.word}
         </span>
-        {got && (
-          <>
-            {' · '}
-            <Spoken said={got} />
-          </>
-        )}
-        {' · cible '}
-        <Spoken said={target(block)} />
-        {block.basis === 'raw' && ' · allure brute'}
-        {block.drift && ' · dérive cardiaque normale en fin de sortie longue'}
       </span>
     </li>
   )
 }
 
-// The run of a Séance réalisée (stories 4.4 to 4.6): after the Ressenti only.
-export default function RunResult({ runId }: { runId: string }) {
+type Props = { runId: string; purpose?: string; sensations?: string }
+
+// The run of a Séance réalisée (stories 4.4 to 4.6), after the Ressenti only, in the
+// order of the key mockup: state of the day, avis, data, graph, Bloc by Bloc, notes.
+export default function RunResult({ runId, purpose, sensations }: Props) {
   const run = useResource(`run:${runId}`, () => readRun(runId))
   if (!run.data) return null
   const r = run.data.run
@@ -113,85 +117,93 @@ export default function RunResult({ runId }: { runId: string }) {
   const [main, ...secondary] = r.figures
   return (
     <>
+      <div className="chips-row">
+        <span className="badge">
+          <span aria-hidden="true">{FEELING_ICONS[r.state.feeling]} </span>
+          {FEELING_WORDS[r.state.feeling]}
+        </span>
+        {!r.race && r.respected !== null && r.respected !== undefined && (
+          <span className={`badge ${r.respected ? 'badge--ok' : 'badge--ko'}`}>
+            {r.respected ? '✓ réalisée · respectée' : '✗ réalisée · non respectée'}
+          </span>
+        )}
+        {!r.race && r.score_pct !== null && <span className="badge">Conformité {r.score_pct} %</span>}
+      </div>
       {!r.race && (
-        <section className="section" aria-labelledby="state-of-day">
-          <h2 id="state-of-day" className="section-label">
-            État du jour
-          </h2>
-          <p className="body state-of-day">
-            <span aria-hidden="true">{FEELING_ICONS[r.state.feeling]} </span>
-            {r.state.label}
-          </p>
-        </section>
+        <p className="expected-feel">
+          <b>État du jour</b> — <span>{r.state.label}</span>
+        </p>
       )}
       <FeedbackPanel runId={runId} />
-      {!r.race && (
-      <section className="section" aria-labelledby="compliance">
-        <h2 id="compliance" className="section-label">
-          Bloc par Bloc
-        </h2>
-        {r.global_reason ? (
-          <p className="body">{r.global_reason}</p>
-        ) : (
-          <>
-            {r.score_pct !== null && (
-              <p className="body">
-                {r.respected ? 'Séance respectée' : 'Séance non respectée'} · {r.score_pct} % des Blocs jugés
-              </p>
-            )}
-            <ol className="list">
-              {r.blocks.map((b) => (
-                <BlockRow key={b.index} block={b} />
-              ))}
-            </ol>
-          </>
-        )}
-        <p className="meta">
-          {r.temperature_c !== null ? `${r.temperature_c.toLocaleString('fr-FR')} °C` : 'Température non disponible'}
-          {r.raw_pace && ' · jugé sur l’allure brute, sans correction du dénivelé'}
-        </p>
-      </section>
-      )}
-      <RunChart chart={r.chart} />
       {main && (
         <section className="section" aria-labelledby="your-data">
           <h2 id="your-data" className="section-label">
             Tes données
           </h2>
-          <p className="figure-main">
-            <span className="list-row__sub">{FIGURE_NAMES[main.kind]}</span>
-            <span className="figure-main__value">
+          <div>
+            <p className="figure-main__value">
               <Spoken said={value(main)} />
-            </span>
-            {main.kind === 'chrono' && main.low !== null && (
-              <span className="list-row__sub">
-                {' visé '}
-                <Spoken said={raceTime(main.low)} />
-              </span>
-            )}
-            {main.kind === 'pace_vs_target' && main.low !== null && main.high !== null && (
-              <span className="list-row__sub">
-                {' cible '}
-                <Spoken said={target({ basis: 'gap', low: main.low, high: main.high } as Block)} />
-              </span>
-            )}
-          </p>
-          <ul className="list">
+            </p>
+            <p className="body-sm">
+              {FIGURE_NAMES[main.kind]}
+              {main.kind === 'chrono' && main.low !== null && (
+                <>
+                  {' · visé '}
+                  <Spoken said={raceTime(main.low)} />
+                </>
+              )}
+              {main.kind === 'pace_vs_target' && main.low !== null && main.high !== null && (
+                <>
+                  {' · cible '}
+                  <Spoken said={target({ basis: 'gap', low: main.low, high: main.high } as Block)} />
+                </>
+              )}
+            </p>
+          </div>
+          <ul className="metric-tiles">
             {secondary.map((f) => (
-              <li key={f.kind} className="list-row">
-                <span className="list-row__label">
+              <li key={f.kind} className="metric-tile">
+                <span>
                   {FIGURE_NAMES[f.kind]}
                   {TRENDS.has(f.kind) && <span className="tag"> · tendance</span>}
                 </span>
-                <span className="list-row__sub">
+                <strong>
                   <Spoken said={value(f)} />
-                </span>
+                </strong>
               </li>
             ))}
           </ul>
-          <a className="run-link" href={r.intervals_url} target="_blank" rel="noreferrer">
-            Voir dans intervals.icu
-          </a>
+        </section>
+      )}
+      <RunChart chart={r.chart} />
+      {main && (
+        <a className="button-text button-text--start" href={r.intervals_url} target="_blank" rel="noreferrer">
+          Voir dans intervals.icu
+        </a>
+      )}
+      {!r.race && (
+        <section className="section" aria-labelledby="compliance">
+          <h2 id="compliance" className="section-label">
+            Bloc par Bloc
+          </h2>
+          {(purpose || sensations) && (
+            <p className="expected-feel">
+              {purpose} {sensations && <b>Sensations</b>} {sensations && `— ${sensations}`}
+            </p>
+          )}
+          <p className="body-sm">
+            {r.temperature_c !== null ? `${r.temperature_c.toLocaleString('fr-FR')} °C pendant la course` : 'Température non disponible'}
+            {r.raw_pace && ' · jugé sur l’allure brute : pas d’allure ajustée à la pente.'}
+          </p>
+          {r.global_reason ? (
+            <p className="banner">{r.global_reason}</p>
+          ) : (
+            <ol className="bloc-card">
+              {r.blocks.map((b) => (
+                <BlockRow key={b.index} block={b} />
+              ))}
+            </ol>
+          )}
         </section>
       )}
       <RunNote runId={runId} />

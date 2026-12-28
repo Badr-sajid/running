@@ -11,10 +11,11 @@ import {
 import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
 import { useResource } from '../data/useResource'
-import { km, pace } from '../format'
+import { km, pace, weekdayDayMonth } from '../format'
 import { KIND_NAMES, REF_NAMES } from './names'
 import PrimaryButton from '../ui/PrimaryButton'
 import SecondaryButton from '../ui/SecondaryButton'
+import Sheet from '../ui/Sheet'
 
 type Props = { workout: WorkoutOut; onEdited: (next: WorkoutOut, notes: string[]) => void; onClose: () => void }
 
@@ -84,10 +85,13 @@ export default function EditSheet({ workout, onEdited, onClose }: Props) {
         ? (refusal ?? 'Vérification…')
         : offlineReason(reach)
   return (
-    <section className="section" aria-labelledby="edit-title">
-      <h2 id="edit-title" className="section-label">
-        Modifier « {workout.name} »
-      </h2>
+    <Sheet title="Modifier à la main" onClose={onClose}>
+      <p className="field">
+        <span className="field__label">Quelle séance ?</span>
+        <span className="field__input field__input--static">
+          {workout.name} · {weekdayDayMonth(workout.day)}
+        </span>
+      </p>
       <label className="field">
         <span className="field__label">Type</span>
         <select
@@ -152,19 +156,26 @@ export default function EditSheet({ workout, onEdited, onClose }: Props) {
       )}
       {preview &&
         [...preview.judged.warnings, ...preview.judged.infos].map((note) => (
-          <p key={note} className="meta" role="note">
-            ⚠️ {note}
+          <p key={note} className="banner banner--warning" role="status">
+            <span aria-hidden="true">⚠️ </span>
+            {note}
           </p>
         ))}
       {refusal && (
         <p role="alert" className="banner banner--warning">
+          <span aria-hidden="true">⚠️ </span>
           {refusal}
         </p>
       )}
-      <PrimaryButton onPress={save} busy={busy} disabledReason={disabledReason}>
+      {blocking && (
+        <p role="alert" className="banner banner--warning">
+          <b>⚠️ {blocking}</b>
+        </p>
+      )}
+      <PrimaryButton onPress={save} busy={busy} disabledReason={blocking ? 'Choisis une autre valeur pour enregistrer.' : disabledReason}>
         Enregistrer
       </PrimaryButton>
-      <SecondaryButton onPress={onClose}>Fermer</SecondaryButton>
-    </section>
+      <SecondaryButton onPress={onClose}>Annuler</SecondaryButton>
+    </Sheet>
   )
 }

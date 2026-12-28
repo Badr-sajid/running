@@ -16,48 +16,36 @@ import Spoken from '../ui/Spoken'
 export const ZONES_TOO_FEW =
   'Tes zones FC d’intervals.icu ne conviennent pas : il m’en faut au moins cinq. Corrige-les dans intervals.icu, puis rafraîchis.'
 
-type SignalOut = ProfileOut['fatigue']['signals'][number]
+type Fatigue = ProfileOut['fatigue']
+type EpisodeOut = Fatigue['episodes'][number]
 
-const SIGNAL_LABEL = { resting_hr: 'FC au repos', sleep: 'Durée de sommeil' } as const
+const SIGNAL_WORDS = { resting_hr: 'FC au repos', sleep: 'sommeil' } as const
 
-// Story 8.1 (UX-DR12): the Ligne de base fills up first; a signal without it is
-// ignored, and sleep may never come from intervals.icu (AR10).
-function signalLine(signal: SignalOut): Said | string {
-  if (signal.name === 'sleep' && signal.days === 0) return 'Non reçue : signal ignoré'
-  if (!signal.ready || signal.mean === null || signal.recent === null)
-    return `${signal.days} jours sur ${signal.needed}`
-  const show = signal.name === 'sleep' ? hoursMinutes : bpm
-  const usual = show(signal.mean)
-  const recent = show(signal.recent)
-  return {
-    text: `${recent.text} sur 7 jours · habituel ${usual.text}`,
-    spoken: `${recent.spoken} sur 7 jours, habituel ${usual.spoken}`,
-  }
-}
-
-type EpisodeOut = ProfileOut['fatigue']['episodes'][number]
-
-// Story 8.2 (AR45): what the detector saw, with the measured gap; never a diagnosis.
-function episodeLine(episode: EpisodeOut): Said {
-  const measured = episode.measured.map((m) => {
-    const show = m.name === 'sleep' ? hoursMinutes : bpm
-    const recent = show(m.recent)
-    const usual = show(m.mean)
+// « Suivi du surmenage » (EXPERIENCE.md § Component Patterns): one line, the last
+// episode seen, the Ligne de base being built, or « Rien à signaler »; never a diagnosis.
+function fatigueLine(fatigue: Fatigue): Said {
+  const last: EpisodeOut | undefined = fatigue.episodes[0]
+  if (last) {
+    const signals = last.measured.map((m) => `${SIGNAL_WORDS[m.name]} ${m.name === 'sleep' ? 'sous' : 'au-dessus de'} ta normale`)
+    const after = fatigue.observation_only ? ' Observé seulement, ton plan ne change pas.' : ''
+    const day = dayMonth(last.triggered_on)
     return {
-      text: `${SIGNAL_LABEL[m.name]} ${recent.text} sur 7 jours, habituel ${usual.text}`,
-      spoken: `${SIGNAL_LABEL[m.name]} ${recent.spoken} sur 7 jours, habituel ${usual.spoken}`,
+      text: `Signes de fatigue le ${day} : 🥵 ×3${signals.map((x) => ` et ${x}`).join('')}.${after}`,
+      spoken: `Signes de fatigue le ${day} : dur, 3 fois${signals.map((x) => ` et ${x}`).join('')}.${after}`,
     }
-  })
-  return {
-    text: ['3 Courses 🥵 d’affilée', ...measured.map((m) => m.text)].join(' · '),
-    spoken: ['3 Courses dures d’affilée', ...measured.map((m) => m.spoken)].join(', '),
   }
+  const building = fatigue.signals.filter((x) => !x.ready && x.days > 0)
+  if (!fatigue.signals.some((x) => x.ready)) {
+    const most = Math.max(0, ...building.map((x) => x.days))
+    const needed = fatigue.signals[0]?.needed ?? 28
+    const text = `Ligne de base en construction : ${most} jours sur ${needed}. Pas encore utilisée.`
+    return { text, spoken: text }
+  }
+  return { text: 'Rien à signaler', spoken: 'Rien à signaler' }
 }
 
-const episodeLabel = (episode: EpisodeOut) =>
-  episode.ended_on === null
-    ? `Fatigue observée depuis le ${dayMonth(episode.triggered_on)}`
-    : `Fatigue observée du ${dayMonth(episode.triggered_on)} au ${dayMonth(episode.ended_on)}`
+// Sleep may never come from intervals.icu (AR10): said once, under the line.
+const sleepMissing = (fatigue: Fatigue) => fatigue.signals.some((x) => x.name === 'sleep' && x.days === 0)
 
 function Row({ label, value, sub }: { label: string; value: Said | string; sub?: string }) {
   const said = typeof value === 'string' ? { text: value, spoken: value } : value
@@ -134,33 +122,14 @@ export default function Imported({ profile }: { profile: ProfileOut }) {
 
       <section className="section" aria-labelledby="fatigue">
         <h2 id="fatigue" className="section-label">
-          Suivi de la fatigue
+          Suivi du surmenage
         </h2>
         <ul className="list">
-          {profile.fatigue.signals.map((signal) => (
-            <Row
-              key={signal.name}
-              label={SIGNAL_LABEL[signal.name]}
-              sub={signal.ready ? undefined : 'pas encore utilisé'}
-              value={signalLine(signal)}
-            />
-          ))}
+          <li className="list-row list-row--static">
+            <Spoken said={fatigueLine(profile.fatigue)} className="list-row__label" />
+          </li>
         </ul>
-        {profile.fatigue.episodes.length > 0 && (
-          <ul className="list" aria-label="Fatigues observées">
-            {profile.fatigue.episodes.map((episode) => (
-              <li key={episode.triggered_on} className="list-row list-row--static">
-                <span className="list-row__label">
-                  {episodeLabel(episode)}
-                  <Spoken said={episodeLine(episode)} className="list-row__sub" />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {profile.fatigue.observation_only && (
-          <p className="meta">Observation seule : je note ce que je vois, sans toucher ton Plan.</p>
-        )}
+        {sleepMissing(profile.fatigue) && <p className="meta">Durée de sommeil non reçue : signal ignoré.</p>}
       </section>
     </>
   )
