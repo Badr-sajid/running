@@ -105,3 +105,20 @@ def test_the_conformite_stays_once_the_feeling_is_given() -> None:
     assert [b["verdict"] for b in after["blocks"]] == [
         b["verdict"] for b in before["blocks"]
     ]
+
+
+def test_a_seance_past_the_cap_carries_its_warning_until_it_fits() -> None:
+    api = active()
+    w = first_workout(api)
+    short = datetime(2026, 12, 26, 9, 0)
+    api.facts.received = [ReceivedRun("i5", short, w.distance_m // 2, 1500)]
+
+    shown = api.http.get(f"/workouts/{w.id}").json()
+    assert shown["cap_warning"].startswith(f"{w.distance_m // 1000} km : +")
+    plan_id = shown["plan_id"]
+    weeks = api.http.get(f"/plans/{plan_id}").json()["weeks"]
+    flagged = [x for wk in weeks for x in wk["workouts"] if x["cap_warning"]]
+    assert [x["id"] for x in flagged] == [str(w.id)]
+
+    api.facts.received = [ReceivedRun("i5", short, w.distance_m, 2700)]
+    assert api.http.get(f"/workouts/{w.id}").json()["cap_warning"] is None

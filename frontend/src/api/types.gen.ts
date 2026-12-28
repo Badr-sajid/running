@@ -1368,6 +1368,10 @@ export type WorkoutOut = {
      */
     status: string;
     /**
+     * Cap Warning
+     */
+    cap_warning?: string | null;
+    /**
      * Plan Id
      */
     plan_id: string;
@@ -1434,6 +1438,10 @@ export type WorkoutSummary = {
      * Status
      */
     status: string;
+    /**
+     * Cap Warning
+     */
+    cap_warning?: string | null;
 };
 
 export type GetHealthData = {

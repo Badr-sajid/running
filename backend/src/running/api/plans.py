@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from running.api.problems import problems
 from running.api.services import S
 from running.application import ai_cost, plans, publication
+from running.application.cap_warning import plan_cap_warnings
 from running.application.run_detail import run_of_workout
 from running.domain.hr_zones import to_five
 from running.domain.intensity import approx_pace
@@ -110,6 +111,8 @@ class WorkoutSummary(BaseModel):
     distance_m: int
     duration_s: int
     status: str
+    # ⚠️ grown past the per-run cap after a missed Séance (story 4.10), one line
+    cap_warning: str | None = None
 
 
 class WeekOut(BaseModel):
@@ -266,7 +269,9 @@ def _goal(record) -> GoalOut:
     )
 
 
-def _summary(w: StoredWorkout) -> WorkoutSummary:
+def _summary(
+    w: StoredWorkout, warnings: dict[UUID, str] | None = None
+) -> WorkoutSummary:
     return WorkoutSummary(
         id=w.id,
         day=w.day,
@@ -277,6 +282,7 @@ def _summary(w: StoredWorkout) -> WorkoutSummary:
         distance_m=w.distance_m,
         duration_s=w.duration_s,
         status=w.status.value,
+        cap_warning=(warnings or {}).get(w.id),
     )
 
 
@@ -298,7 +304,9 @@ def _step(step: PlannedStep, threshold: int, p: Parameters) -> StepOut:
     )
 
 
-def _plan_out(detail: plans.PlanDetail) -> PlanOut:
+def _plan_out(
+    detail: plans.PlanDetail, warnings: dict[UUID, str] | None = None
+) -> PlanOut:
     plan: PlanRecord = detail.plan
     current = detail.today
     return PlanOut(
@@ -323,7 +331,7 @@ def _plan_out(detail: plans.PlanDetail) -> PlanOut:
                 duration_s=w.duration_s,
                 light=w.light,
                 current=w.monday <= current < w.monday + timedelta(days=7),
-                workouts=[_summary(x) for x in w.workouts],
+                workouts=[_summary(x, warnings) for x in w.workouts],
             )
             for w in detail.weeks
         ],
@@ -340,11 +348,14 @@ def _generation(plan: PlanRecord) -> Generation:
 
 
 def _detail(s: S, plan_id: UUID) -> PlanOut:
-    return _plan_out(
-        plans.plan_detail(
-            s.store, s.decision_facts, s.clock, s.current_athlete(), plan_id
-        )
+    athlete_id = s.current_athlete()
+    detail = plans.plan_detail(s.store, s.decision_facts, s.clock, athlete_id, plan_id)
+    warnings = (
+        plan_cap_warnings(s.store, s.decision_facts, s.clock, athlete_id)
+        if detail.plan.status is PlanStatus.ACTIVE
+        else {}
     )
+    return _plan_out(detail, warnings)
 
 
 # --- endpoints ---
@@ -439,6 +450,11 @@ def get_plan_state(s: S) -> PlanStateOut:
     athlete_id = s.current_athlete()
     state = plans.plan_state(s.store, athlete_id)
     active = plans.overview(s.store, s.clock, athlete_id) if state.active else None
+    warnings = (
+        plan_cap_warnings(s.store, s.decision_facts, s.clock, athlete_id)
+        if active
+        else {}
+    )
     if state.generating:
         card: Card = "generating"
     elif state.proposed:
@@ -475,8 +491,12 @@ def get_plan_state(s: S) -> PlanStateOut:
             plan_id=active.plan.id,
             target_day=active.goal.goal.target_day,
             days_to_goal=active.days_to_goal,
-            today=_summary(active.today_workout) if active.today_workout else None,
-            next=_summary(active.next_workout) if active.next_workout else None,
+            today=_summary(active.today_workout, warnings)
+            if active.today_workout
+            else None,
+            next=_summary(active.next_workout, warnings)
+            if active.next_workout
+            else None,
         )
         if active
         else None,
@@ -573,7 +593,10 @@ def get_workout(workout_id: UUID, s: S) -> WorkoutOut:
         for b in workout.blocks
     ]
     return WorkoutOut(
-        **_summary(workout).model_dump(),
+        **_summary(
+            workout,
+            plan_cap_warnings(s.store, s.decision_facts, s.clock, athlete_id),
+        ).model_dump(),
         plan_id=plan.id,
         sensations=SENSATIONS[workout.ref],
         justification=workout.justification,

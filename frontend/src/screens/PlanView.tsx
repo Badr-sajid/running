@@ -56,6 +56,12 @@ function Week({ week, open, onToggle }: { week: WeekOut; open: boolean; onToggle
                   {weekdayDayMonth(w.day)} · {KIND_NAMES[w.kind]}
                   {STATUS_NAMES[w.status] && <span className="tag"> · {STATUS_NAMES[w.status]}</span>}
                   <span className="list-row__sub">{w.name}</span>
+                  {w.cap_warning && (
+                    <span className="cap-warning">
+                      <span aria-hidden="true">⚠️ </span>
+                      {w.cap_warning}
+                    </span>
+                  )}
                 </span>
                 <span className="list-row__chevron" aria-hidden="true">
                   ›

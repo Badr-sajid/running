@@ -216,3 +216,19 @@ test('a missed Séance carries a neutral word, no reproach', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Voir la séance' }))
   expect(await screen.findByText('· manquée')).toBeDefined()
 })
+
+test('a Séance past its cap carries ⚠️ and the gap in one line', async () => {
+  serve('done')
+  const long: WorkoutSummary = { ...today, cap_warning: '16 km : +33 % sur ta plus longue course récente (13,2 km au plus).' }
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(
+      planState({
+        card: 'active',
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today: long, next: null },
+      }),
+    ),
+  )
+  render(<App />)
+  expect(await screen.findByText(/\+33 % sur ta plus longue course récente/)).toBeDefined()
+  expect(screen.queryByRole('button', { name: /Réduire|Appliquer/ })).toBeNull()
+})

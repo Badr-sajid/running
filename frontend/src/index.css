@@ -645,3 +645,11 @@ fieldset.field {
   font: var(--type-body);
   color: var(--color-ink-body);
 }
+
+/* ⚠️ a Séance past its cap (story 4.10): one line, a warning, no proposal */
+.cap-warning {
+  display: block;
+  margin: 0;
+  font: var(--type-body-sm);
+  color: var(--color-warning);
+}

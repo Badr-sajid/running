@@ -44,6 +44,7 @@ class Parameters:
     # guards (FR-5, AD-12, AR36)
     run_cap_pct: int = 110  # of the longest run of the window
     run_cap_window_days: int = 30
+    cap_horizon_days: int = 7  # ⚠️ on the Séances of the next 7 days (FR18)
     weekly_cap_pct: int = 110  # of the last week that was not light
     light_week_pct: int = 75  # a light week is at most this of the last normal one
     light_week_every: tuple[int, int] = (3, 4)  # a light week every 3 or 4 weeks

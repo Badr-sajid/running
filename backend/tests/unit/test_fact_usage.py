@@ -33,6 +33,7 @@ DECISION_USE_CASES = [
     "feelings.py",
     "compliance.py",
     "feedback.py",
+    "cap_warning.py",
 ]
 
 

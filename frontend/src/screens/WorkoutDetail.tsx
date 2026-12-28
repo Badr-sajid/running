@@ -64,6 +64,12 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
         {KIND_NAMES[w.kind]} · {fullDay(w.day)}
         {STATUS_NAMES[w.status] && <span className="tag"> · {STATUS_NAMES[w.status]}</span>}
       </p>
+      {w.cap_warning && (
+        <p className="cap-warning" role="note">
+          <span aria-hidden="true">⚠️ </span>
+          Plus longue que ton plafond : {w.cap_warning}
+        </p>
+      )}
       {w.run_id && <RunResult runId={w.run_id} />}
       <section className="section" aria-labelledby="purpose">
         <h2 id="purpose" className="section-label">

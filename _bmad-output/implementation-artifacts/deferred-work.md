@@ -93,4 +93,6 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - **[4.5] Tendance FC à allure comparable** : livrée avec la story 4.18. D'ici là, l'allure moyenne la remplace, comme le prévoit l'AC.
 - **[4.7] Effort du Feedback** : `low` (Opus 5.5), pour tenir la première tentative sous 30 s (NFR9). À mesurer sur le VPS avec de vrais appels, crédit Anthropic rechargé.
 - **[4.7] Température** : le Feedback ne reçoit que des faits `decision` ; la température (descriptive) reste hors prompt.
+- **[4.9] Bilan** : un Plan terminé ne demande pas encore son Bilan (AD-24) : il vient avec l'epic 5.
+- **[4.10] Plafond dépassé** : le ⚠️ est calculé à la lecture, sur l'état courant (il disparaît seul). La proposition `cap_breach` qui ramène au plafond arrive avec les propositions (epic 6) et `post_sync_reviews`.
 - **[4.4–4.6] Libellés** : verdicts « respecté / hors cible / non jugé » et libellés de la Matrice provisoires, à relire sur l'iPhone.

@@ -85,7 +85,13 @@ export default function PlanCard({ state, onChange }: { state: PlanStateOut; onC
               </h2>
               <p className="body">{today.purpose}</p>
               <Figures workout={today} />
-              <p className="meta">En attente de la course</p>
+              {today.cap_warning && (
+                <p className="cap-warning">
+                  <span aria-hidden="true">⚠️ </span>
+                  {today.cap_warning}
+                </p>
+              )}
+              <p className="meta">{today.status === 'done' ? 'Course reçue' : 'En attente de la course'}</p>
               <PrimaryButton onPress={() => push(`workout:${today.id}`)}>Voir la séance</PrimaryButton>
             </>
           ) : (
@@ -98,6 +104,12 @@ export default function PlanCard({ state, onChange }: { state: PlanStateOut; onC
                   <span className="list-row__label">
                     Prochaine séance : {a.next.name}
                     <span className="list-row__sub">{weekdayDayMonth(a.next.day)}</span>
+                    {a.next.cap_warning && (
+                      <span className="cap-warning">
+                        <span aria-hidden="true">⚠️ </span>
+                        {a.next.cap_warning}
+                      </span>
+                    )}
                   </span>
                   <span className="list-row__chevron" aria-hidden="true">
                     ›
