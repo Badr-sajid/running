@@ -39,6 +39,14 @@ class Jobs(Protocol):
         """Generate this Plan, on the interactive queue (FR-5)."""
         ...
 
+    def enqueue_feedback(self, athlete_id: UUID, icu_activity_id: str) -> int:
+        """The Feedback of this run, on the interactive queue (FR14)."""
+        ...
+
+    def enqueue_ai_edit(self, athlete_id: UUID, instruction: str) -> int:
+        """« Demander un changement à l'IA », on the interactive queue (FR22)."""
+        ...
+
     def request_publication(self, athlete_id: UUID) -> int:
         """Send the pending outbox rows; one publication queued at a time (AD-5)."""
         ...

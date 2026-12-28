@@ -7,13 +7,28 @@ from dataclasses import asdict
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import Connection, Engine, delete, insert, select, update
+from sqlalchemy import Connection, Engine, delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 
 from running.adapters.persistence import tables as t
 from running.application.ports.store import SyncStatus
+from running.domain.attachment import Attachment, AttachmentStatus, Reason
+from running.domain.backup import Chore, ChoreRun
+from running.domain.compliance import Code as ComplianceCode
+from running.domain.compliance import Compliance, StoredCompliance
+from running.domain.compliance import Status as ComplianceStatus
+from running.domain.compliance import from_json as compliance_steps
+from running.domain.compliance import to_json as compliance_json
+from running.domain.feedback import (
+    FailureCause,
+    Feedback,
+    FeedbackStatus,
+    FeedbackText,
+)
+from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.intensity import HrBand, IntensityRef, PaceBand
+from running.domain.overload import Dated, Episode, Measured
 from running.domain.pace_threshold import Origin, ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
 from running.domain.plan import (
@@ -27,6 +42,8 @@ from running.domain.plan import (
     WorkoutStatus,
 )
 from running.domain.plan_generation import Goal
+from running.domain.proposal import Proposal, ProposalKind, ProposalStatus
+from running.domain.recovery import Marks
 from running.domain.runner_profile import RunnerProfile, Unavailability
 from running.domain.session import (
     PlannedBlock,
@@ -62,6 +79,13 @@ class SqlTx:
             .limit(1)
         ).one_or_none()
         return (row.id, Parameters.from_json(row.values)) if row else None
+
+    def parameters_version(self, athlete_id: UUID) -> int:
+        p = t.parameter_set
+        found = self._c.execute(
+            select(func.max(p.c.version)).where(p.c.athlete_id == athlete_id)
+        ).scalar()
+        return found or 0
 
     def add_parameters(
         self, athlete_id: UUID, version: int, parameters: Parameters, at: datetime
@@ -350,6 +374,7 @@ class SqlTx:
                 max_sessions_per_week=g.max_sessions_per_week,
                 secondary=list(g.secondary),
                 created_at=goal.created_at,
+                race=g.race,
             )
         )
 
@@ -527,6 +552,401 @@ class SqlTx:
         )
 
     # llm_call
+    def attachments(self, athlete_id: UUID) -> list[Attachment]:
+        c, f = t.run_attachment, t.feeling
+        given = (
+            select(f.c.icu_activity_id)
+            .where(f.c.athlete_id == c.c.athlete_id)
+            .where(f.c.icu_activity_id == c.c.icu_activity_id)
+            .exists()
+        )
+        rows = self._c.execute(
+            select(c, given.label("locked"))
+            .where(c.c.athlete_id == athlete_id)
+            .order_by(c.c.started_at)
+        ).all()
+        return [
+            Attachment(
+                r.icu_activity_id,
+                r.started_at,
+                r.day,
+                r.distance_m,
+                r.workout_id,
+                AttachmentStatus(r.status),
+                Reason(r.reason) if r.reason else None,
+                r.locked,
+            )
+            for r in rows
+        ]
+
+    def save_attachments(
+        self, athlete_id: UUID, attachments: list[Attachment], at: datetime
+    ) -> None:
+        c = t.run_attachment
+        for a in attachments:  # one by one: the one-holder index sees each step
+            values = {
+                "started_at": a.started_at,
+                "day": a.day,
+                "distance_m": a.distance_m,
+                "workout_id": a.workout_id,
+                "status": a.status.value,
+                "reason": a.reason.value if a.reason else None,
+                "decided_at": at,
+            }
+            self._c.execute(
+                upsert(c)
+                .values(
+                    athlete_id=athlete_id, icu_activity_id=a.icu_activity_id, **values
+                )
+                .on_conflict_do_update(
+                    index_elements=[c.c.athlete_id, c.c.icu_activity_id], set_=values
+                )
+            )
+
+    def review(self, plan_id: UUID) -> dict | None:
+        r = t.plan_review
+        return self._c.execute(
+            select(r.c.body).where(r.c.plan_id == plan_id)
+        ).scalar_one_or_none()
+
+    def save_review(
+        self, athlete_id: UUID, plan_id: UUID, body: dict, at: datetime
+    ) -> None:
+        self._c.execute(
+            upsert(t.plan_review)
+            .values(plan_id=plan_id, athlete_id=athlete_id, body=body, computed_at=at)
+            .on_conflict_do_nothing(index_elements=[t.plan_review.c.plan_id])
+        )
+
+    def proposals(self, athlete_id: UUID, *, open_only: bool = True) -> list[Proposal]:
+        p = t.proposal
+        query = select(p).where(p.c.athlete_id == athlete_id)
+        if open_only:
+            query = query.where(p.c.status == ProposalStatus.OPEN.value)
+        rows = self._c.execute(query.order_by(p.c.created_at)).mappings()
+        return [_proposal(r) for r in rows]
+
+    def proposal(self, proposal_id: UUID) -> Proposal | None:
+        p = t.proposal
+        row = self._c.execute(select(p).where(p.c.id == proposal_id)).mappings().first()
+        return _proposal(row) if row else None
+
+    def save_proposal(self, athlete_id: UUID, proposal: Proposal) -> None:
+        values = {
+            "kind": proposal.kind.value,
+            "status": proposal.status.value,
+            "plan_id": proposal.plan_id,
+            "payload": proposal.payload,
+            "proposed_on": proposal.proposed_on,
+            "created_at": proposal.created_at,
+            "base_plan_version": proposal.base_plan_version,
+            "dismissed_at": proposal.dismissed_at,
+            "decided_at": proposal.decided_at,
+        }
+        self._c.execute(
+            upsert(t.proposal)
+            .values(id=proposal.id, athlete_id=athlete_id, **values)
+            .on_conflict_do_update(index_elements=[t.proposal.c.id], set_=values)
+        )
+
+    def record_chore(self, run: ChoreRun) -> None:
+        self._c.execute(
+            insert(t.chore_run).values(
+                chore=run.chore.value,
+                started_at=run.started_at,
+                finished_at=run.finished_at,
+                ok=run.ok,
+                cause=run.cause,
+            )
+        )
+
+    def last_chore(self, chore: Chore, *, ok: bool | None = None) -> ChoreRun | None:
+        c = t.chore_run
+        query = select(c).where(c.c.chore == chore.value)
+        if ok is not None:
+            query = query.where(c.c.ok == ok)
+        row = self._c.execute(
+            query.order_by(c.c.finished_at.desc(), c.c.id.desc()).limit(1)
+        ).first()
+        if row is None:
+            return None
+        return ChoreRun(chore, row.started_at, row.finished_at, row.ok, row.cause)
+
+    def note(self, athlete_id: UUID, icu_activity_id: str) -> str | None:
+        n = t.run_note
+        return self._c.execute(
+            select(n.c.text).where(
+                n.c.athlete_id == athlete_id, n.c.icu_activity_id == icu_activity_id
+            )
+        ).scalar_one_or_none()
+
+    def save_note(
+        self, athlete_id: UUID, icu_activity_id: str, text: str, at: datetime
+    ) -> None:
+        n = t.run_note
+        self._c.execute(
+            upsert(n)
+            .values(
+                athlete_id=athlete_id,
+                icu_activity_id=icu_activity_id,
+                text=text,
+                updated_at=at,
+            )
+            .on_conflict_do_update(
+                index_elements=[n.c.athlete_id, n.c.icu_activity_id],
+                set_={"text": text, "updated_at": at},
+            )
+        )
+
+    def feedback(self, athlete_id: UUID, icu_activity_id: str) -> Feedback | None:
+        f = t.feedback
+        r = self._c.execute(
+            select(f).where(
+                f.c.athlete_id == athlete_id, f.c.icu_activity_id == icu_activity_id
+            )
+        ).one_or_none()
+        if r is None:
+            return None
+        return Feedback(
+            r.icu_activity_id,
+            FeedbackStatus(r.status),
+            FeedbackText(r.strength, r.improvement, r.consequence)
+            if r.strength is not None
+            else None,
+            FailureCause(r.failure_cause) if r.failure_cause else None,
+            r.relaunch_count,
+            r.job_id,
+            r.updated_at,
+            r.parameter_set_id,
+        )
+
+    def save_feedback(self, athlete_id: UUID, feedback: Feedback) -> None:
+        f, text_ = t.feedback, feedback.text
+        values = {
+            "status": feedback.status.value,
+            "strength": text_.strength if text_ else None,
+            "improvement": text_.improvement if text_ else None,
+            "consequence": text_.consequence if text_ else None,
+            "failure_cause": feedback.failure_cause.value
+            if feedback.failure_cause
+            else None,
+            "relaunch_count": feedback.relaunch_count,
+            "job_id": feedback.job_id,
+            "parameter_set_id": feedback.parameter_set_id,
+            "updated_at": feedback.updated_at,
+        }
+        self._c.execute(
+            upsert(f)
+            .values(
+                athlete_id=athlete_id,
+                icu_activity_id=feedback.icu_activity_id,
+                **values,
+            )
+            .on_conflict_do_update(
+                index_elements=[f.c.athlete_id, f.c.icu_activity_id], set_=values
+            )
+        )
+
+    def compliances(self, athlete_id: UUID) -> list[StoredCompliance]:
+        c = t.compliance
+        rows = self._c.execute(select(c).where(c.c.athlete_id == athlete_id)).all()
+        return [
+            StoredCompliance(
+                r.icu_activity_id,
+                r.workout_id,
+                Compliance(
+                    ComplianceStatus(r.status),
+                    ComplianceCode(r.code) if r.code else None,
+                    compliance_steps(r.steps),
+                    r.score_pct,
+                    r.respected,
+                    r.raw_pace,
+                ),
+            )
+            for r in rows
+        ]
+
+    def save_compliance(
+        self,
+        athlete_id: UUID,
+        compliance: StoredCompliance,
+        parameter_set_id: UUID,
+        at: datetime,
+    ) -> None:
+        c, r = t.compliance, compliance.result
+        values = {
+            "workout_id": compliance.workout_id,
+            "status": r.status.value,
+            "code": r.code.value if r.code else None,
+            "score_pct": r.score_pct,
+            "respected": r.respected,
+            "raw_pace": r.raw_pace,
+            "steps": compliance_json(r.steps),
+            "parameter_set_id": parameter_set_id,
+            "computed_at": at,
+        }
+        self._c.execute(
+            upsert(c)
+            .values(
+                athlete_id=athlete_id,
+                icu_activity_id=compliance.icu_activity_id,
+                **values,
+            )
+            .on_conflict_do_update(
+                index_elements=[c.c.athlete_id, c.c.icu_activity_id], set_=values
+            )
+        )
+
+    def feeling(self, athlete_id: UUID, icu_activity_id: str) -> GivenFeeling | None:
+        f = t.feeling
+        row = self._c.execute(
+            select(f)
+            .where(f.c.athlete_id == athlete_id)
+            .where(f.c.icu_activity_id == icu_activity_id)
+        ).one_or_none()
+        if row is None:
+            return None
+        return GivenFeeling(row.icu_activity_id, Feeling(row.value), row.recorded_at)
+
+    def add_feeling(self, athlete_id: UUID, feeling: GivenFeeling) -> None:
+        self._c.execute(
+            upsert(t.feeling)
+            .values(
+                athlete_id=athlete_id,
+                icu_activity_id=feeling.icu_activity_id,
+                value=feeling.value.value,
+                recorded_at=feeling.recorded_at,
+            )
+            .on_conflict_do_nothing()
+        )
+
+    def feelings(self, athlete_id: UUID) -> list[tuple[str, Feeling]]:
+        f, c = t.feeling, t.run_attachment
+        rows = self._c.execute(
+            select(f.c.icu_activity_id, f.c.value)
+            .join(
+                c,
+                (c.c.athlete_id == f.c.athlete_id)
+                & (c.c.icu_activity_id == f.c.icu_activity_id),
+            )
+            .where(f.c.athlete_id == athlete_id)
+            .order_by(c.c.started_at)
+        ).all()
+        return [(r.icu_activity_id, Feeling(r.value)) for r in rows]
+
+    def calibration_episodes(self, athlete_id: UUID) -> list[Dated]:
+        c = t.calibration_episode
+        rows = self._c.execute(
+            select(c).where(c.c.athlete_id == athlete_id).order_by(c.c.starts_on)
+        ).mappings()
+        return [Dated(r["id"], r["starts_on"], r["ends_on"], r["kind"]) for r in rows]
+
+    def add_calibration_episode(
+        self, athlete_id: UUID, episode: Dated, at: datetime
+    ) -> None:
+        self._c.execute(
+            insert(t.calibration_episode).values(
+                id=episode.id,
+                athlete_id=athlete_id,
+                starts_on=episode.starts_on,
+                ends_on=episode.ends_on,
+                kind=episode.kind,
+                created_at=at,
+            )
+        )
+
+    def remove_calibration_episode(self, athlete_id: UUID, episode_id: UUID) -> bool:
+        c = t.calibration_episode
+        done = self._c.execute(
+            delete(c).where(c.c.athlete_id == athlete_id).where(c.c.id == episode_id)
+        )
+        return done.rowcount > 0
+
+    def overload_episodes(self, athlete_id: UUID) -> list[Episode]:
+        e = t.overload_episode
+        rows = self._c.execute(
+            select(e)
+            .where(e.c.athlete_id == athlete_id)
+            .order_by(e.c.triggered_on, e.c.created_at)
+        ).mappings()
+        return [
+            Episode(
+                id=r["id"],
+                triggered_on=r["triggered_on"],
+                ended_on=r["ended_on"],
+                hard_runs=tuple(r["hard_runs"]),
+                measured=tuple(Measured(**m) for m in r["measured"]),
+                proposal_id=r["proposal_id"],
+            )
+            for r in rows
+        ]
+
+    def save_overload_episode(
+        self,
+        athlete_id: UUID,
+        episode: Episode,
+        parameter_set_id: UUID,
+        at: datetime,
+    ) -> None:
+        values = {
+            "ended_on": episode.ended_on,
+            "proposal_id": episode.proposal_id,
+        }
+        self._c.execute(
+            upsert(t.overload_episode)
+            .values(
+                id=episode.id,
+                athlete_id=athlete_id,
+                triggered_on=episode.triggered_on,
+                hard_runs=list(episode.hard_runs),
+                measured=[asdict(m) for m in episode.measured],
+                parameter_set_id=parameter_set_id,
+                created_at=at,
+                **values,
+            )
+            .on_conflict_do_update(
+                index_elements=[t.overload_episode.c.id], set_=values
+            )
+        )
+
+    def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None:
+        self._c.execute(
+            update(t.workout)
+            .where(t.workout.c.id == workout_id)
+            .values(status=status.value)
+        )
+
+    def erase_trial_state(self, athlete_id: UUID) -> None:
+        plans = select(t.plan.c.id).where(t.plan.c.athlete_id == athlete_id)
+        workouts = select(t.workout.c.id).where(t.workout.c.plan_id.in_(plans))
+        for statement in (
+            delete(t.plan_review).where(t.plan_review.c.athlete_id == athlete_id),
+            delete(t.overload_episode).where(
+                t.overload_episode.c.athlete_id == athlete_id
+            ),
+            delete(t.proposal).where(t.proposal.c.athlete_id == athlete_id),
+            delete(t.run_note).where(t.run_note.c.athlete_id == athlete_id),
+            delete(t.feedback).where(t.feedback.c.athlete_id == athlete_id),
+            delete(t.compliance).where(t.compliance.c.athlete_id == athlete_id),
+            delete(t.feeling).where(t.feeling.c.athlete_id == athlete_id),
+            delete(t.run_attachment).where(t.run_attachment.c.athlete_id == athlete_id),
+            delete(t.publication_outbox).where(
+                t.publication_outbox.c.athlete_id == athlete_id
+            ),
+            delete(t.step).where(t.step.c.workout_id.in_(workouts)),
+            delete(t.workout).where(t.workout.c.plan_id.in_(plans)),
+            # replaces_id points inside the same rows: cleared first.
+            update(t.plan)
+            .where(t.plan.c.athlete_id == athlete_id)
+            .values(replaces_id=None, revises_id=None),
+            delete(t.plan).where(t.plan.c.athlete_id == athlete_id),
+            delete(t.goal).where(t.goal.c.athlete_id == athlete_id),
+            delete(t.pace_threshold).where(t.pace_threshold.c.athlete_id == athlete_id),
+            delete(t.unavailability).where(t.unavailability.c.athlete_id == athlete_id),
+            delete(t.runner_profile).where(t.runner_profile.c.athlete_id == athlete_id),
+        ):
+            self._c.execute(statement)
+
     def add_llm_call(self, athlete_id: UUID, call: LlmCallRecord) -> None:
         self._c.execute(
             insert(t.llm_call).values(athlete_id=athlete_id, **asdict(call))
@@ -563,12 +983,14 @@ def _goal(row) -> GoalRecord:
             row.target_on,
             row.max_sessions_per_week,
             tuple(row.secondary),
+            row.race,
         ),
         row.created_at,
     )
 
 
 def _plan_row(plan: PlanRecord) -> dict:
+    m = plan.recovery
     return {
         "id": plan.id,
         "goal_id": plan.goal_id,
@@ -589,6 +1011,13 @@ def _plan_row(plan: PlanRecord) -> dict:
         "error_code": plan.error_code,
         "error_message": plan.error_message,
         "replaces_id": plan.replaces_id,
+        "revises_id": plan.revises_id,
+        "revises_digest": plan.revises_digest,
+        "recovery_started_on": m.started_on if m else None,
+        "last_run_before_break_on": m.last_run_before if m else None,
+        "last_normal_week_start": m.last_normal_week_start if m else None,
+        "last_normal_week_volume_m": m.last_normal_week_volume_m if m else None,
+        "last_normal_week_longest_m": m.last_normal_week_longest_m if m else None,
         "created_at": plan.created_at,
         "proposed_at": plan.proposed_at,
         "activated_at": plan.activated_at,
@@ -617,6 +1046,17 @@ def _plan(row) -> PlanRecord:
         error_code=row.error_code,
         error_message=row.error_message,
         replaces_id=row.replaces_id,
+        revises_id=row.revises_id,
+        revises_digest=row.revises_digest,
+        recovery=Marks(
+            row.recovery_started_on,
+            row.last_run_before_break_on,
+            row.last_normal_week_start,
+            row.last_normal_week_volume_m,
+            row.last_normal_week_longest_m,
+        )
+        if row.recovery_started_on is not None
+        else None,
         proposed_at=row.proposed_at,
         activated_at=row.activated_at,
         ended_at=row.ended_at,
@@ -697,4 +1137,19 @@ def _workout(row, blocks: tuple[PlannedBlock, ...]) -> StoredWorkout:
         status=WorkoutStatus(row.status),
         blocks=blocks,
         snapshot=row.snapshot,
+    )
+
+
+def _proposal(row) -> Proposal:
+    return Proposal(
+        id=row["id"],
+        kind=ProposalKind(row["kind"]),
+        status=ProposalStatus(row["status"]),
+        plan_id=row["plan_id"],
+        payload=row["payload"],
+        proposed_on=row["proposed_on"],
+        created_at=row["created_at"],
+        base_plan_version=row["base_plan_version"],
+        dismissed_at=row["dismissed_at"],
+        decided_at=row["decided_at"],
     )

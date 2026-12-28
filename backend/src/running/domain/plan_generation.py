@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from running.domain import recovery
 from running.domain.guards import (
     SAFETY,
     DoneRun,
@@ -25,6 +26,7 @@ from running.domain.method import (
     bands,
     light_week_rhythm,
 )
+from running.domain.recovery import Marks
 from running.domain.session import (
     PURPOSES,
     InvalidSkeleton,
@@ -32,27 +34,50 @@ from running.domain.session import (
     SessionType,
     Settings,
     Volume,
+    VolumeUnit,
     build,
     planned_distance_m,
     planned_duration_s,
     time_by_ref,
 )
+from running.domain.taper import check_taper, taper_from
 
 MIN_PLAN_WEEKS = 4
 
 
 @dataclass(frozen=True)
 class Goal:
-    """The Objectif (FR-4). A target date only in v1 epic 3: no Épreuve, no taper."""
+    """The Objectif (FR-4): an Épreuve, run on its day, or a target date."""
 
     distance_m: int
     time_s: int
     target_day: date
     max_sessions_per_week: int
     secondary: tuple[str, ...] = ()
+    race: bool = False  # an Épreuve: the code sets its Séance on the day (FR5, FR9)
 
     def first_possible_day(self, today: date) -> date:
         return today + timedelta(weeks=MIN_PLAN_WEEKS)
+
+
+@dataclass(frozen=True)
+class PreviousPlan:
+    """What the next Plan starts from (story 5.6, FR3): the decision facts of the
+    last Bilan. CTL is context only: no rule reads it (NFR10)."""
+
+    first_day: date
+    last_day: date
+    provisional: bool  # the Plan still runs: a Bilan at today's date, not saved
+    goal_distance_m: int
+    goal_time_s: int
+    chrono_s: int | None
+    done_m: int
+    planned_m: int
+    sessions_done: int
+    sessions_planned: int
+    compliance_pct: int | None
+    feelings: tuple[tuple[str, int], ...]
+    ctl: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +92,16 @@ class GenerationInput:
     injuries_past: str = ""
     instructions: tuple[str, ...] = ()  # the Consignes of earlier refusals (FR-6)
     realistic_time_s: int | None = None  # when the chrono alert is active (AD-13)
+    previous: PreviousPlan | None = None  # None: a first Plan (story 5.6)
+    illness: str | None = None  # a « Malade » protocol in progress (story 6.5)
+    revision: bool = False  # « Revoir le plan »: the rest of the current Plan (7.3)
+    recovery: Marks | None = None  # Mode Reprise (story 7.6, AD-28)
+
+    @property
+    def short_revision(self) -> bool:
+        """Under 4 weeks before the Objectif: safety caps and a short taper only,
+        neither light week nor intensity band (story 7.3)."""
+        return self.revision and (self.goal.target_day - self.today).days < 28
 
     @property
     def first_day(self) -> date:
@@ -117,10 +152,29 @@ def build_candidate(skeleton: Skeleton, inp: GenerationInput) -> Candidate:
                 justification=s.justification,
             )
         )
+    if inp.goal.race:
+        sessions.append(race_session(inp.goal, inp.settings))
     sessions.sort(key=lambda s: s.day)
     candidate = Candidate(skeleton.rationale, tuple(sessions))
     return Candidate(
         candidate.rationale, candidate.sessions, tuple(verify(candidate, inp))
+    )
+
+
+def race_session(goal: Goal, settings: Settings) -> BuiltSession:
+    """The Épreuve: its distance at the race pace, on its day. Never from the LLM."""
+    volume = Volume(goal.distance_m, VolumeUnit.METRES)
+    blocks = build(SessionType.RACE, volume, IntensityRef.GOAL, settings)
+    return BuiltSession(
+        day=goal.target_day,
+        kind=SessionType.RACE,
+        ref=IntensityRef.GOAL,
+        volume=volume,
+        blocks=blocks,
+        distance_m=planned_distance_m(blocks, settings),
+        duration_s=planned_duration_s(blocks, settings),
+        purpose=PURPOSES[SessionType.RACE],
+        justification=None,
     )
 
 
@@ -140,23 +194,42 @@ def as_planned(sessions: Sequence[BuiltSession], settings: Settings):
 
 
 def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
-    """Every guard, the Méthode's band and the light-week rhythm (stories 3.2, 3.3)."""
+    """Every guard, the Méthode's band and the light-week rhythm (stories 3.2, 3.3).
+
+    The Épreuve escapes them all but one Séance a day (story 5.1)."""
     planned = as_planned(candidate.sessions, inp.settings)
+    others = [s for s in planned if s.kind is not SessionType.RACE]
     p = inp.settings.parameters
     goal = inp.settings.goal
-    out = check(list(inp.done), planned, inp.preferences, p)
+    race_day = inp.goal.target_day if inp.goal.race else None
+    out = check(list(inp.done), planned, inp.preferences, p, race_day)
+    if inp.recovery is not None:
+        out = [v for v in out if not recovery.unreferenced(v)]
+        out += recovery.check(inp.recovery, planned, p)
+    start = None
+    if race_day is not None:
+        start = taper_from(race_day, inp.goal.distance_m, p)
+        out += check_taper(list(inp.done), planned, race_day, inp.goal.distance_m, p)
+    if inp.short_revision:
+        return out + _after_target(candidate, inp)
     out += bands(
-        planned,
+        others,
         inp.method.method,
         inp.settings.threshold_s_per_km,
         p,
         goal_pace=goal.middle if goal else None,
+        taper_from=start,
     )
-    out += light_week_rhythm(list(inp.done), planned, p)
+    building = [s for s in others if start is None or s.day < start]
+    out += light_week_rhythm(list(inp.done), building, p)
+    return out + _after_target(candidate, inp)
+
+
+def _after_target(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
     if any(s.day > inp.goal.target_day for s in candidate.sessions):
-        out.append(
+        return [
             Violation(
                 Guard.RACE_DAY, "Séance après la date cible.", inp.goal.target_day
             )
-        )
-    return out
+        ]
+    return []

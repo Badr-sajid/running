@@ -5,9 +5,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from running.application.feedback import FeedbackError
+from running.application.feelings import FeelingError
+from running.application.notes import NoteError
 from running.application.plans import PlanError
 from running.application.ports.source import SourceFailure
 from running.application.publication import PublicationDisabled
+from running.application.review import ReviewError
 from running.application.runner_profile import (
     ProfileAlreadyValidated,
     ProfileNotValidated,
@@ -61,9 +65,11 @@ _PLAN_STATUS = {
     "GOAL_TOO_SOON": 422,
     "INSTRUCTION_EMPTY": 422,
     "INSTRUCTION_TOO_LONG": 422,
+    "EDIT_INVALID": 422,
     "GOAL_NOT_FOUND": 404,
     "PLAN_NOT_FOUND": 404,
     "WORKOUT_NOT_FOUND": 404,
+    "PROPOSAL_NOT_FOUND": 404,
 }
 
 
@@ -93,6 +99,27 @@ def add_problem_handlers(app: FastAPI) -> None:
             return problem(status, getattr(error, "code"), title)
 
         app.add_exception_handler(kind, refused)
+
+    @app.exception_handler(FeelingError)
+    def feeling_refused(_: Request, error: FeelingError) -> JSONResponse:
+        status = 404 if error.code == "RUN_NOT_FOUND" else 409
+        return problem(status, error.code, "Feeling refused", error.message)
+
+    @app.exception_handler(FeedbackError)
+    def feedback_refused(_: Request, error: FeedbackError) -> JSONResponse:
+        status = 404 if error.code == "RUN_NOT_FOUND" else 409
+        return problem(status, error.code, "Feedback refused", error.message)
+
+    @app.exception_handler(NoteError)
+    def note_refused(_: Request, error: NoteError) -> JSONResponse:
+        status = 404 if error.code == "RUN_NOT_FOUND" else 422
+        return problem(status, error.code, "Note refused", error.message)
+
+    @app.exception_handler(ReviewError)
+    def review_refused(_: Request, error: ReviewError) -> JSONResponse:
+        status = 404 if error.code == "PLAN_NOT_FOUND" else 409
+        data = {"pending": ",".join(error.pending)} if error.pending else None
+        return problem(status, error.code, "Review refused", str(error), data)
 
     @app.exception_handler(PlanError)
     def plan_refused(_: Request, error: PlanError) -> JSONResponse:

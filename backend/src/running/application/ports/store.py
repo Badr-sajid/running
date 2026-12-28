@@ -6,7 +6,13 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
+from running.domain.attachment import Attachment
+from running.domain.backup import Chore, ChoreRun
+from running.domain.compliance import StoredCompliance
+from running.domain.feedback import Feedback
+from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
+from running.domain.overload import Dated, Episode
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
 from running.domain.plan import (
@@ -17,7 +23,9 @@ from running.domain.plan import (
     Publication,
     PublicationStatus,
     StoredWorkout,
+    WorkoutStatus,
 )
+from running.domain.proposal import Proposal
 from running.domain.runner_profile import RunnerProfile
 
 
@@ -37,6 +45,10 @@ class Tx(Protocol):
     def add_parameters(
         self, athlete_id: UUID, version: int, parameters: Parameters, at: datetime
     ) -> UUID: ...
+
+    def parameters_version(self, athlete_id: UUID) -> int:
+        """The number of the current version, 0 before the first."""
+        ...
 
     def parameters(self, parameter_set_id: UUID) -> Parameters | None:
         """A given version, such as the one a Plan was generated with (AR16)."""
@@ -166,6 +178,113 @@ class Tx(Protocol):
     ) -> None: ...
 
     # llm_call (AD-7, NFR4)
+    # attachments (AD-22): written by attach_runs only
+    def attachments(self, athlete_id: UUID) -> list[Attachment]: ...
+
+    def save_attachments(
+        self, athlete_id: UUID, attachments: list[Attachment], at: datetime
+    ) -> None:
+        """Upsert, in the given order: a freed holder goes before its successor."""
+        ...
+
+    def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None: ...
+
+    # The Bilan of a Plan (story 5.4): written once, never changed
+    def review(self, plan_id: UUID) -> dict | None: ...
+
+    def save_review(
+        self, athlete_id: UUID, plan_id: UUID, body: dict, at: datetime
+    ) -> None: ...
+
+    # Proposals (AD-4): at most one open of each kind
+    def proposals(
+        self, athlete_id: UUID, *, open_only: bool = True
+    ) -> list[Proposal]: ...
+
+    def proposal(self, proposal_id: UUID) -> Proposal | None: ...
+
+    def save_proposal(self, athlete_id: UUID, proposal: Proposal) -> None:
+        """Upsert by id."""
+        ...
+
+    # Backup and lake maintenance (story 4.14): kept when the trial is erased
+    def record_chore(self, run: ChoreRun) -> None: ...
+
+    def last_chore(self, chore: Chore, *, ok: bool | None = None) -> ChoreRun | None:
+        """The latest run, or the latest with that outcome."""
+        ...
+
+    # « Mes notes » (story 4.19): never read by a prompt nor written to a log
+    def note(self, athlete_id: UUID, icu_activity_id: str) -> str | None: ...
+
+    def save_note(
+        self, athlete_id: UUID, icu_activity_id: str, text: str, at: datetime
+    ) -> None: ...
+
+    # Feedback (AD-7, AD-23): one per run, created with its Ressenti
+    def feedback(self, athlete_id: UUID, icu_activity_id: str) -> Feedback | None: ...
+
+    def save_feedback(self, athlete_id: UUID, feedback: Feedback) -> None:
+        """Upsert."""
+        ...
+
+    # Conformité (AD-22): one per run
+    def compliances(self, athlete_id: UUID) -> list[StoredCompliance]: ...
+
+    def save_compliance(
+        self,
+        athlete_id: UUID,
+        compliance: StoredCompliance,
+        parameter_set_id: UUID,
+        at: datetime,
+    ) -> None:
+        """Upsert: written again only when the run's Séance changed."""
+        ...
+
+    # Ressenti (AD-23): insert only; a run with one has a locked attachment
+    def feeling(
+        self, athlete_id: UUID, icu_activity_id: str
+    ) -> GivenFeeling | None: ...
+
+    def add_feeling(self, athlete_id: UUID, feeling: GivenFeeling) -> None:
+        """Insert, or nothing if this run already has one."""
+        ...
+
+    def feelings(self, athlete_id: UUID) -> list[tuple[str, Feeling]]:
+        """Every Ressenti, in the order of their runs (AD-29)."""
+        ...
+
+    # calibration_episode (AD-29): dated by Badr, never in the repository
+    def calibration_episodes(self, athlete_id: UUID) -> list[Dated]: ...
+
+    def add_calibration_episode(
+        self, athlete_id: UUID, episode: Dated, at: datetime
+    ) -> None: ...
+
+    def remove_calibration_episode(self, athlete_id: UUID, episode_id: UUID) -> bool:
+        """False if there was no such episode."""
+        ...
+
+    # overload_episode (AD-29)
+    def overload_episodes(self, athlete_id: UUID) -> list[Episode]:
+        """Oldest first."""
+        ...
+
+    def save_overload_episode(
+        self,
+        athlete_id: UUID,
+        episode: Episode,
+        parameter_set_id: UUID,
+        at: datetime,
+    ) -> None:
+        """Upsert by id."""
+        ...
+
+    def erase_trial_state(self, athlete_id: UUID) -> None:
+        """AR73: the Profil validation, thresholds, Objectifs, Plans, attachments
+        and publication requests go; the imported history and the costs stay."""
+        ...
+
     def add_llm_call(self, athlete_id: UUID, call: LlmCallRecord) -> None: ...
 
     def llm_calls_since(

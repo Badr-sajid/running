@@ -76,3 +76,200 @@ Construit et vérifié : domaine (allures ADR 0005, Séances, garde-fous, Métho
 - **[3.16] Une correction du seuil re-résout les Séances à partir de demain.** Celle du jour garde l'ancien seuil, ce qui répond au point laissé en 2.8.
 - ~~**[front] Test d'onboarding instable sous charge** (« the import starts on request… ») : environ 1 échec sur 10 lancements complets de vitest, jamais en isolé. Un `findByRole` attend au-delà de 1 s.~~ Corrigé le 2026-12-28 : la lecture renvoie l'import en cours une fois lancé, et l'attente de la barre va jusqu'à 3 s. 12 lancements complets sur 12 réussis ; à surveiller en CI.
 - **VoiceOver et texte à 200 %** à vérifier sur l'iPhone pour les nouveaux écrans : la sheet Consigne (focus sur le titre, arrière-plan inerte, retour au bouton), les semaines dépliables, « ≈ 5:40 /km » lu « environ 5 minutes 40 par kilomètre ».
+
+## Epic 4 : rattachement et Ressenti (2026-12-28)
+
+Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande de Badr. À reprendre si le rapport 1.6 change la donne (laps, GAP).
+
+- **[4.1] Conformité** : faite en 4.4 (`evaluate_compliances` après le rattachement et après une réponse « C'est ta séance ? »).
+- **[4.1] Séance manquée** : `advance_calendar` (AD-21) n'existe pas encore. Une Séance de la veille non réalisée reste `planned`, et le rattachement accepte `planned` ou `missed`.
+- **[4.1] Effacement de l'état d'essai** : il faut le lancer sur le VPS **avant** de déployer la 4.2 (docs/procedures/story-4-1-effacer-l-essai.md).
+- **[4.2/4.7] Feedback** : la ligne `feedback` naît dans la transaction du Ressenti ; la tâche part juste après le commit. Si elle se perd, l'écran la relance (pas de `job_id`) ou la passe en « erreur d'analyse » (tâche finie sans résultat). La sheet Ressenti se ferme après l'envoi : « Analyse en cours… » se lit sur l'écran de la Séance, pas encore dans la sheet.
+- **[4.2] Sheets pendant une saisie** : UX-DR9 veut qu'aucune sheet ne s'ouvre pendant une saisie. La sheet Ressenti s'ouvre dès que la liste arrive : à régler avec la file de sheets complète (propositions, epic 6).
+- **[4.2] Focus après le Ressenti** : il ira sur « Mon avis (IA) » quand la sheet ouvrira l'écran de la Course (avec la liste des Courses, story 4.12).
+- **[4.2] VoiceOver et texte à 200 %** : à vérifier sur l'iPhone (options en une colonne en grand texte).
+- **[4.4] Laps** : récupérés avec les streams (`GET /activity/{id}?intervals=true`, clé `laps`). Les Courses déjà importées n'en ont pas : seule une nouvelle synchro de la fenêtre les ramène. Une Course sans laps donne une analyse globale.
+- **[4.4/4.12] Écran d'une Course** : il s'ouvre depuis une Séance réalisée, depuis « Dernier feedback » à l'Accueil et depuis une Course libre du Plan actuel.
+- **[4.5/4.18] Tendances** : FC à allure comparable (footing, ±10 s/km, 3 Courses sur 8 semaines) et découplage (sortie longue de 40 min ou plus). Sans assez d'historique, l'allure moyenne les remplace. Seuils à revoir avec de vraies données.
+- **[4.7] Effort du Feedback** : `low` (Opus 5.5), pour tenir la première tentative sous 30 s (NFR9). À mesurer sur le VPS avec de vrais appels, crédit Anthropic rechargé.
+- **[4.7] Température** : le Feedback ne reçoit que des faits `decision` ; la température (descriptive) reste hors prompt.
+- **[4.9] Bilan** : un Plan terminé ne demande pas encore son Bilan (AD-24) : il vient avec l'epic 5.
+- **[4.10] Plafond dépassé** : le ⚠️ est calculé à la lecture, sur l'état courant (il disparaît seul). La proposition `cap_breach` qui ramène au plafond arrive avec les propositions (epic 6) et `post_sync_reviews`.
+- **[4.17] Graphe** : SVG maison, sans bibliothèque ; pas encore de crosshair au toucher ni de vue tableau. Rendu à regarder sur l'iPhone (taille du texte, mode sombre).
+- **[4.4–4.6] Libellés** : verdicts « respecté / hors cible / non jugé » et libellés de la Matrice provisoires, à relire sur l'iPhone.
+
+## Story 4.14 — sauvegardes
+
+- Les crons (sauvegarde 01:30, maintenance dimanche 02:30) suivent l'heure du serveur,
+  pas le fuseau du Profil ; le verrou du lac évite tout croisement avec la synchro de
+  03:00 locale, quel que soit l'ordre.
+- Dumps par propriétaire (`app_rw`, `lake_rw`) : pas de superutilisateur dans le worker.
+  Les rôles eux-mêmes ne sont pas sauvegardés : `db-init` les recrée avant restauration.
+- Essai de bout en bout fait dans l'image (dépôt restic local, bases supprimées puis
+  restaurées) ; la restauration réelle sur instance vierge reste à faire par Badr (AR43).
+
+## Story 5.1 — Épreuve
+
+- UX-DR51 : les maquettes de l'Épreuve ne sont pas dessinées ; l'écran suit les
+  composants existants (badge « 🏁 Épreuve », choix radio). À valider par Badr.
+- La Course rattachée à une Épreuve est retirée des références des garde-fous
+  (plafond, volume) par son jour et sa distance ; elle compte toujours pour l'arrêt.
+
+## Story 5.2 — affûtage
+
+- Lecture retenue de « baisse de 41 à 60 % » : volume **moyen** des semaines
+  d'affûtage (Épreuve exclue) comparé à la dernière semaine non allégée d'avant.
+  Fréquence : au plus une Séance de moins que cette semaine ; qualité : une Séance
+  rapide par semaine d'affûtage sauf celle de l'Épreuve. Seuils en paramètres.
+- Plages : ≤ 30 km → 2 semaines, au-delà → 3 (`taper_weeks_by_distance`).
+
+## Story 5.4 — Bilan
+
+- Calculé à la première ouverture une fois toutes les Ressentis données, puis figé
+  (`plan_review`, écrit une seule fois). Pas de calcul en tâche de fond.
+- « Records » : meilleur effort de chaque distance pendant le Plan qui bat tous ceux
+  d'avant (gold_best_effort). Chrono d'une date cible : meilleur effort sur la
+  distance de l'Objectif pendant le Plan, sinon « pas de chrono ».
+- `partial` : la réception était en échec au moment du calcul.
+
+## Story 5.5 — Historique
+
+- AR55 (Plans clos avant la livraison) : le Bilan se calcule à sa première ouverture,
+  comme pour tout Plan clos ; aucun lot de rattrapage. Un vieux Plan d'essai dont des
+  Courses n'ont pas de Ressenti demandera ces Ressentis d'abord.
+- L'état vide reprend le style des autres écrans : à valider par Badr (« validé »).
+
+## 5.6 — Plan qui se souvient
+- Si une Course arrive entre la demande et le job de génération, son Ressenti manque : le job génère sans citer de Bilan (cas rare, demandé à la génération suivante).
+- Un Bilan pas encore ouvert est recalculé à la génération sans être figé, pour que celui que tu ouvres garde sa CTL.
+
+## 6.1 — Déplacer une Séance
+- Seul le plafond de sortie (RUN_CAP) bloque ; le volume hebdomadaire avertit, les jours hors habitudes informent. Seules les violations ajoutées par le déplacement comptent (clé garde-fou + jour).
+- Une Séance déjà au-dessus du plafond garde sa violation en changeant de jour : elle bloque aussi le déplacement (l'écart est nommé). La réduction est la story 6.6.
+- Maquette « Déplacer » avec flèches de semaine à valider par Badr (UX-DR51).
+
+## 6.2 — Modifier une Séance à la main
+- « Baisse jamais refusée » est lue sur la distance : si la distance ne monte pas, un plafond franchi devient un avertissement. Le garde-fou d'intensité (3.3) ne tourne pas sur une modification à la main.
+- Les modifications de Badr sont comptées dans `snapshot.athlete_edits` (SM-C1), à part des futurs Ajustements.
+
+## 6.3 / 6.4 — Imprévu « Dernière minute » et propositions
+- Table `proposal` (migration f2b4d6e90d12, à déployer) : au plus une ouverte par `kind` (index unique partiel). Effacée avec l'essai.
+- « Dernière minute » vise la prochaine Séance à venir (aujourd'hui ou plus tard), jamais l'Épreuve. « Déplacer » choisit le premier jour libre dans les 7 jours qui garde les plafonds, de préférence un jour habituel.
+- Confirmation : l'effet est recalculé ; si son empreinte diffère, 409 PROPOSAL_STALE et le front relit la proposition à jour (pas de `replacement` dans le problème : la liste des actions en attente la recalcule).
+- Les réductions de plafond dans la proposition (FR19) viennent avec la story 6.6.
+- « Empêchement » est sur la Séance du jour et sur « Plan actuel » ; les autres Séances gardent l'annulation simple.
+
+## 6.5 — Malade
+- Protocole en paramètres (`sick_*`). Fièvre/sous le cou : J0–J4 annulées, reprise en footing Z2 à 50 % puis 75 %, espacée d'au moins 48 h, normale à J10. Au-dessus du cou : Séance du jour raccourcie d'un tiers en footing (ou annulée), puis seules les Séances non-endurance deviennent des footings jusqu'à J4.
+- L'Épreuve dans la fenêtre du protocole est proposée annulée (cause « sick »).
+- « Protocole en cours » = la dernière proposition Malade confirmée tant que sa fin n'est pas passée ; elle entre dans le prompt de génération.
+- Les signaux d'alarme sont un texte fixe à faire valider par Badr.
+
+## 6.6 — Plafond dépassé
+- Ouverte après chaque synchro (`cap_breach.review`) si une Séance des 7 prochains jours dépasse le plafond, hors Séances refusées (`snapshot.cap_refused`). Les réductions s'enchaînent dans l'ordre des dates : une Séance réduite devient la référence des suivantes.
+- Une Séance rapide est réduite en baissant sa partie rapide jusqu'à ce que la séance entière tienne sous le plafond.
+- Un Imprévu (dernière minute, malade) inclut les réductions qu'il provoque (FR19).
+- Maquette et texte « plafond dépassé » à valider par Badr (UX-DR45, UX-DR51). Le frontend réutilise la feuille de proposition générique.
+
+## Story 6.7 — Demander un changement à l'IA
+
+- Le libellé « 110 % de ta plus longue course des 30 jours » du refus GUARD_RUN_CAP est écrit en dur côté front ; à relire avec les textes UX (plafond paramétrable `run_cap_pct`).
+- La fermeture de la feuille pendant l'attente laisse le job finir : la proposition attend sur l'Accueil (dismissed_at posé à la création), sans notification.
+- Les empreintes (fingerprint) remplacent une colonne `revision` sur `workout` ; à reconsidérer si d'autres éditions concurrentes apparaissent.
+- Pas de mesure réelle du coût/latence de l'appel `llm_edit_model` (effort low) : à faire avec le crédit Anthropic.
+
+## Story 7.1 — Déclarer une blessure
+
+- « Légère » ne touche pas l'Épreuve dans les 7 jours (contrairement à « Malade » qui l'annule) : à trancher avec Badr.
+- Les critères de « Forte ou gênante » / « Légère » / « Autre » sont des textes provisoires à valider (UX, sans pathologie nommée).
+- L'Imprévu « Blessé » n'a pas de table `disruption` dédiée : il vit dans la `proposal` confirmée (payload reason=injury), comme « Malade ».
+- Migration `a3c5e7f92e14` (index plan_one_active étendu à suspended) à déployer.
+
+## Story 7.2 — Vivre avec un Plan en pause
+
+- « Plan annulé : la date est passée pendant la pause » se déduit de `ended_at > target_day` (date UTC) : pas de colonne de raison sur `plan`.
+- Le prompt reçoit désormais « Imprévu en cours (maladie ou blessure) » ; à relire lors de la prochaine mesure LLM.
+- Maquette de la carte « Plan en pause » à valider sur iPhone (UX-DR30).
+
+## Stories 7.3 et 7.4 — Revoir le plan, appliquer la révision
+
+- Une révision est un enregistrement `plan` avec `revises_id` (migration `b4d6f8a03f15`), pas une ligne `proposal` de kind `plan_revision` : elle réutilise toute la relecture d'un Plan proposé (Consigne, régénération, abandon = « Garder mon plan actuel »). Le kind `plan_revision` reste inutilisé.
+- Comme un Plan proposé, une révision proposée remplace un autre Plan proposé (et inversement) : un seul à la fois.
+- « Plus à jour » se détecte par l'empreinte des Séances à venir (`revises_digest`) : un Imprévu confirmé sans aucun changement de Séance ne rend pas la révision caduque.
+- Les Séances remplacées passent annulées avec la raison `revised`, masquées de la semaine et du Bilan ; l'acceptation reprend le seuil, les paramètres et la Méthode de la révision.
+- SM-C1 : `revision.applied()` compte les révisions acceptées ; pas encore exposé dans l'UI.
+- Maquette du bouton « Revoir le plan » à valider (UX-DR51).
+
+## Story 7.5 — Reprendre un Plan en pause
+
+- « Reprendre » est une révision du Plan en pause : les nouvelles Séances commencent demain (premier jour de toute génération), pas aujourd'hui.
+- La blessure « se clôt » parce que le Plan redevient actif : aucun état d'Imprévu stocké à part.
+
+## Story 7.6 — Repartir en douceur après un long arrêt
+
+- Table des facteurs de désentraînement provisoire : 14 jours → 95 % de la vitesse, 28 jours → 90 % (`recovery_factor_pct`). À valider (AD-11) avant usage réel.
+- Un arrêt sans aucune Course visible dans l'historique lu (365 jours) garde le refus « Aucune course depuis au moins 14 jours » : pas de dernière semaine normale pour borner la reprise.
+- La dernière semaine normale saute une semaine allégée, mais pas une semaine d'affûtage (l'historique ne dit pas laquelle l'était).
+- Le facteur appliqué au seuil corrigé pendant une reprise en attente se recalcule depuis les repères (± 1 jour près de la génération).
+- Correctif de 7.1 : la contrainte `plan_status` ne connaissait pas `suspended` (migration `d7a9c1e26b17`), vu par le nouveau test d'intégration.
+- Migrations à déployer : `c5e7a9b14a16` (repères) et `d7a9c1e26b17` (contrainte).
+
+## Story 7.7 — Être prévenu quand ma date est trop proche
+
+- `RECOVERY_TOO_LATE` ne vaut que pour un nouvel arrêt : une révision d'un Plan déjà en Mode Reprise (mêmes repères) reste possible sous 4 semaines.
+- Texte du message à valider avec Badr.
+
+## Story 7.8 — Sortir du Mode Reprise
+
+- La sortie efface les repères du Plan (`recovery=None`) : le repère « reprise » disparaît aussi des semaines passées.
+- La réestimation de sortie est d'origine `periodic` (pas d'origine dédiée dans la contrainte) ; écart minimal `threshold_change_min_s = 3` s/km, à valider.
+- `in_force` départage désormais deux versions confirmées au même instant par leur id uuid7.
+- Le module `new_paces` (proposition `pace_threshold`) servira à la story 8.5.
+
+## Story 7.9 — Recevoir un conseil quand le Plan ne me correspond plus
+
+- Le conseil vit dans `proposal` de kind `plan_revision` (payload reason, ended) : « Fermer » = refus, fin d'épisode = `ended` quand les signaux retombent.
+- **Maquette et textes du conseil à valider par Badr (UX-DR45, UX-DR51)** — c'est un critère de la story, non fait.
+- « Plan en attente de l'Épreuve » exclu via `_awaiting_race`, sans test dédié.
+- Une génération de révision qui échoue après coup n'est pas renvoyée vers le conseil : l'échec s'affiche sur la carte « Révision non créée ».
+
+## Story 8.1 — Connaître mes valeurs habituelles
+
+- **AR10 à vérifier par Badr sur le vrai compte** : la durée de sommeil arrive-t-elle par HealthFit dans le wellness (`sleepSecs`) ? Le Profil affiche « Non reçue : signal ignoré » si aucun jour n'en a ; l'outil de calibrage (8.3) donnera le nombre de jours reçus.
+- Ligne de base : jours mesurés dans les 60 jours qui précèdent les 7 derniers, 28 au moins ; variabilité = écart-type des jours ; moyenne récente = 7 derniers jours, 4 mesurés au moins. Écart exprimé en écarts-types, du côté défavorable. Seuil provisoire 1,0 (`overload_gap_spreads`), à calibrer en 8.3.
+- Une FC au repos ou un sommeil à 0 est traité comme absent.
+- Textes du « Suivi de la fatigue » (UX-DR12) à valider.
+
+## Story 8.2 — Observer mes signes de fatigue
+
+- `overload_episode` n'a pas de clé unique (athlète, date) comme l'écrit AD-29 : un épisode clos puis un nouveau le même jour, sur un fait nouveau, doit rester possible. L'index partiel « un seul ouvert » est là.
+- Fait nouveau = un 🥵 qui n'était pas dans l'épisode précédent, ou un signal plus dégradé (ou nouvellement dégradé) qu'alors.
+- L'évaluation après Ressenti tourne dans l'API juste après `record_feeling` (deux transactions) ; la synchro la refait de toute façon.
+- La réinitialisation d'essai (AR73) efface aussi les épisodes, puisqu'elle efface les Ressentis.
+- Textes du suivi (« Fatigue observée depuis le … », « 3 Courses 🥵 d'affilée · FC au repos … ») à valider.
+
+## Story 8.3 — Calibrer la détection sur mon passé
+
+- **À faire par Badr sur le VPS** (après déploiement des migrations jusqu'à `f9c1e3a48d19`, sur le vrai compte) : saisir ses périodes avec `tools/calibrate.py add`, lancer `run` avec plusieurs `--gap`, puis `keep --gap X` si le critère est atteint. Les périodes sont dans `app.calibration_episode`, donc dans la sauvegarde restic ; jamais dans le dépôt.
+- L'outil est dans `tools/` (copié dans l'image) et lit le lake en lecture seule, sans prendre le verrou `lake` d'AD-29 : un rejeu pendant un dbt build lirait l'état précédent, sans risque d'écriture.
+- Une alerte compte pour une période si elle la touche à 3 jours près (`overload_calibration_lead_days`). Critère FR16 : plus de la moitié des périodes détectées et aucune fausse alerte.
+- Seul le seuil en écarts-types (`--gap`) se règle par l'outil ; les autres valeurs (28 jours, 7 jours) restent celles de `parameter_set`.
+- `keep` marque `overload_calibrated` ; quitter l'observation seule est une étape à part (`observe --off`, story 8.4).
+
+## Story 8.4 — Alléger mon Plan quand la fatigue s'installe
+
+- Quitter l'observation seule : `tools/calibrate.py observe --off`, refusé tant qu'aucun calibrage n'est retenu (`overload_calibrated`). Pas d'écran : c'est un réglage de Badr.
+- La proposition couvre les 7 jours qui commencent le jour où elle est lue : laissée en attente, elle glisse d'un jour chaque jour et « Confirmer » renvoie « relis la proposition mise à jour » (FR19 : revérifiée, pas expirée).
+- L'épisode se ferme quand sa proposition est confirmée ou refusée, à l'évaluation suivante (le hook `on_refuse` ne reçoit pas la proposition). Une proposition ouverte devient caduque quand les signaux retombent.
+- « Moins de 7 jours » se compte depuis la date UTC de confirmation (`decided_at`), pas la date locale : un écart d'un jour possible autour de minuit.
+- Séance allégée : la date de l'allègement est dans le snapshot (`adjusted_on`) ; l'augmenter (distance, type ou intensité) est refusé jusqu'à J+7 avec la date. La raccourcir reste permis.
+- Textes du pourquoi (« Tes 3 dernières Courses étaient 🥵, et ta FC au repos est à … ») à valider (UX-DR51).
+
+## Story 8.5 — Recevoir des allures à jour
+
+- La revue tourne après chaque synchro, après la sortie du Mode Reprise. Repère = dernière estimation (quel que soit son sort) ou dernière date d'effet d'un seuil confirmé, correction manuelle comprise : seul un effort *postérieur* à ce repère peut déclencher.
+- « Améliore un meilleur effort des 16 dernières semaines » = bat le meilleur temps de la même distance (même base GAP/brute) dans les 16 semaines qui précèdent cet effort. Une première fois sur une distance ne compte pas.
+- Période de revue : 35 jours (`threshold_review_days`, dans la fourchette 4 à 6 semaines).
+- Une estimation sous l'écart minimal est gardée en `rejected` avec sa raison : elle fixe le repère, et l'historique (versions confirmées seules) ne la montre pas.
+- Pas de revue si un Plan actif, proposé ou en génération porte des repères de reprise (Mode Reprise en cours, ou reprise en attente). Un Plan en pause (blessure) n'arrête pas la revue.
+- Sans assez de distances, rien n'est noté : la revue se refait à chaque synchro jusqu'à ce que les efforts suffisent (calcul local, sans coût).

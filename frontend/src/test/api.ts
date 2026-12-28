@@ -4,7 +4,7 @@ import * as api from '../api'
 import type { HistoryImportOut, PlanStateOut, ProfileOut, PublicationOut, SyncStatusOut, ThresholdOut } from '../api'
 
 export const answered = (data: unknown) => ({ data, error: undefined }) as never
-export const refused = (code: string) => ({ data: undefined, error: { code } }) as never
+export const refused = (code: string, detail?: string) => ({ data: undefined, error: { code, detail } }) as never
 
 export const importStatus = (changes: Partial<HistoryImportOut> = {}): HistoryImportOut => ({
   status: 'running',
@@ -39,6 +39,14 @@ export const profile = (changes: Partial<ProfileOut> = {}): ProfileOut => ({
   threshold_min_s_per_km: 150,
   threshold_max_s_per_km: 600,
   trend_days: 28,
+  fatigue: {
+    observation_only: true,
+    signals: [
+      { name: 'resting_hr', days: 12, needed: 28, ready: false, mean: null, recent: null, gap: null },
+      { name: 'sleep', days: 0, needed: 28, ready: false, mean: null, recent: null, gap: null },
+    ],
+    episodes: [],
+  },
   ...changes,
 })
 
@@ -68,8 +76,9 @@ export const syncStatus = (changes: Partial<SyncStatusOut> = {}): SyncStatusOut 
   reception_ok: true,
   reception_code: null,
   last_sync_at: '2026-12-27T19:03:10Z',
-  last_run: { started_at: '2026-12-27T08:00:01', distance_m: 7000, moving_time_s: 2238 },
+  last_run: { started_at: '2026-12-27T08:00:01', distance_m: 7000, moving_time_s: 2238, figures_hidden: false },
   active_job_id: null,
+  backup: { state: 'ok', last_success_at: '2026-12-27T01:31:00Z', cause: null },
   ...changes,
 })
 
@@ -84,6 +93,9 @@ export function serve(onboarding: 'welcome' | 'import' | 'done', first_name: str
   vi.mocked(api.getJob).mockResolvedValue(answered({ job_id: 7, kind: 'sync', status: 'succeeded', steps_done: 2, steps_total: 2, step: null, error_code: null }))
   vi.mocked(api.getPlanState).mockResolvedValue(answered(planState()))
   vi.mocked(api.getPublication).mockResolvedValue(answered(publication()))
+  vi.mocked(api.getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [] }))
+  vi.mocked(api.getRuns).mockResolvedValue(answered({ last_feedback: null, runs: [] }))
+  vi.mocked(api.getNote).mockResolvedValue(answered({ text: '' }))
   vi.mocked(api.getAiCost).mockResolvedValue(answered({ month_eur: 0.43, budget_eur: 10, alert: false, calls: 2 }))
   vi.mocked(api.getGoalForm).mockResolvedValue(
     answered({ profile_validated: onboarding === 'done', first_possible_day: '2027-01-24', available_days: ['tue', 'thu', 'sun'], long_run_day: 'sun' }),
@@ -97,6 +109,7 @@ export const planState = (changes: Partial<PlanStateOut> = {}): PlanStateOut => 
   proposed_plan_id: null,
   active: null,
   stopped_plan_id: null,
+  stopped_finished: false,
   goal_id: null,
   ...changes,
 })

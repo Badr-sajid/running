@@ -31,6 +31,10 @@ class Source(Protocol):
         """The streams of a run, by type: time, distance, heartrate, altitude, GAP."""
         ...
 
+    def laps(self, activity_id: str) -> list[Raw]:
+        """The laps of a run (intervals.icu intervals), indexes into its streams."""
+        ...
+
     def wellness(self, oldest: date, newest: date) -> list[Raw]: ...
 
     def run_settings(self) -> Raw:

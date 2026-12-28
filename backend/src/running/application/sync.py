@@ -5,7 +5,17 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from running.application import (
+    cap_breach,
+    overload,
+    pace_review,
+    recovery_exit,
+    revision_advice,
+)
+from running.application.advance_calendar import advance_calendar
+from running.application.attachment import attach_runs
 from running.application.calendar_day import today
+from running.application.compliance import evaluate_compliances
 from running.application.history_import import (
     SOURCES,
     Reader,
@@ -23,7 +33,7 @@ from running.domain.parameters import Parameters
 log = logging.getLogger(__name__)
 
 KIND = "sync"
-STEPS = ("ingestion", "transformation")
+STEPS = ("ingestion", "transformation", "attachment")
 DAILY_HOUR = 3  # 03:00, local time of the athlete (AD-20)
 
 
@@ -88,6 +98,16 @@ def run_sync(
         progress(len(STEPS))  # nothing to receive before the import (onboarding)
         return
     _save_status(store, clock, athlete_id, SyncStatus(True, None, clock.now()))
+    progress(2)
+    # Detection and attachment, after the transformations (AD-6, AD-22).
+    attach_runs(store, reader.facts, clock, athlete_id)
+    evaluate_compliances(store, reader.facts, clock, athlete_id)
+    advance_calendar(store, clock, athlete_id)
+    cap_breach.review(store, reader.facts, clock, athlete_id)  # story 6.6
+    recovery_exit.review(store, reader.facts, clock, athlete_id)  # story 7.8
+    pace_review.review(store, reader.facts, clock, athlete_id)  # story 8.5
+    revision_advice.review(store, reader.facts, clock, athlete_id)  # story 7.9
+    overload.evaluate(store, reader.facts, clock, athlete_id)  # story 8.2
     progress(len(STEPS))
     # An import batch left unfinished goes back in the queue, below this sync (AD-2).
     resume_import(store, jobs, clock, athlete_id)

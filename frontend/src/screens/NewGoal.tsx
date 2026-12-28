@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { ApiError } from '../data/http'
 import { checkChrono, createGoal, generate, readGoalForm, type ChronoOut } from '../data/plans'
 import { useResource } from '../data/useResource'
+import { usePlanState } from '../plan/usePlanState'
 import { DAYS, type Day } from '../days'
 import { dayMonthYear, distanceName, raceTime } from '../format'
 import { GOAL_DISTANCES } from '../plan/names'
@@ -52,11 +53,14 @@ const range = (n: number, unit = '') =>
 export default function NewGoal({ onBack, backLabel }: Props) {
   const { push, replace } = useNavigation()
   const form = useResource('goal-form', readGoalForm)
+  const planState = usePlanState()
+  const consult = planState.data?.suspended?.consult
   const [distance, setDistance] = useState(10000)
   const [hours, setHours] = useState(0)
   const [mins, setMins] = useState(50)
   const [secs, setSecs] = useState(0)
   const [target, setTarget] = useState('')
+  const [race, setRace] = useState(true) // « C'est une épreuve » first (story 5.1)
   const [maxSessions, setMaxSessions] = useState(4)
   const [secondary, setSecondary] = useState('')
   const [days, setDays] = useState<Day[] | null>(null)
@@ -112,7 +116,7 @@ export default function NewGoal({ onBack, backLabel }: Props) {
             ? 'Choisis le jour de ta sortie longue parmi tes jours.'
             : undefined
 
-  const fields = JSON.stringify([distance, timeS, target, maxSessions, secondary, chosenDays, chosenLongRun])
+  const fields = JSON.stringify([race, distance, timeS, target, maxSessions, secondary, chosenDays, chosenLongRun])
 
   async function create() {
     setBusy(true)
@@ -124,6 +128,7 @@ export default function NewGoal({ onBack, backLabel }: Props) {
           distance_m: distance,
           time_s: timeS,
           target_day: target,
+          race,
           max_sessions_per_week: maxSessions,
           secondary: secondary
             .split('\n')
@@ -159,6 +164,28 @@ export default function NewGoal({ onBack, backLabel }: Props) {
         <BackLink to={backLabel} onBack={onBack} />
         <ScreenTitle>Nouvel Objectif</ScreenTitle>
       </div>
+      {consult && (
+        <p className="banner banner--warning" role="note">
+          {consult}
+        </p>
+      )}
+
+      <fieldset className="field">
+        <legend className="field__label">Type d’Objectif</legend>
+        <label className="choice">
+          <input type="radio" name="goal-kind" checked={race} onChange={() => setRace(true)} />
+          C’est une épreuve
+        </label>
+        <label className="choice">
+          <input type="radio" name="goal-kind" checked={!race} onChange={() => setRace(false)} />
+          Date cible
+        </label>
+        <p className="field__help">
+          {race
+            ? 'Ton Plan finit par la Séance « Épreuve », le jour J.'
+            : 'Ton Plan finit au plus tard ce jour-là, sans Séance spéciale.'}
+        </p>
+      </fieldset>
 
       <Select
         label="Distance"
@@ -181,7 +208,7 @@ export default function NewGoal({ onBack, backLabel }: Props) {
 
       <div className="field">
         <label className="field__label" htmlFor="target-day">
-          Date cible
+          {race ? 'Date de l’épreuve' : 'Date cible'}
         </label>
         <input
           id="target-day"

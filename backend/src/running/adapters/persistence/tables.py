@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Integer,
     MetaData,
@@ -140,6 +141,7 @@ goal = Table(
     Column("max_sessions_per_week", Integer, nullable=False),
     Column("secondary", ARRAY(Text), nullable=False),
     Column("created_at", TS, nullable=False),
+    Column("race", Boolean, nullable=False, server_default="false"),
 )
 
 plan = Table(
@@ -165,6 +167,13 @@ plan = Table(
     Column("error_code", Text),
     Column("error_message", Text),
     Column("replaces_id", Uuid, ForeignKey("plan.id")),
+    Column("revises_id", Uuid, ForeignKey("plan.id")),
+    Column("revises_digest", Text),
+    Column("recovery_started_on", Date),
+    Column("last_run_before_break_on", Date),
+    Column("last_normal_week_start", Date),
+    Column("last_normal_week_volume_m", Integer),
+    Column("last_normal_week_longest_m", Integer),
     Column("created_at", TS, nullable=False),
     Column("proposed_at", TS),
     Column("activated_at", TS),
@@ -236,5 +245,147 @@ llm_call = Table(
     Column("duration_s", Float, nullable=False),
     Column("outcome", Text, nullable=False),
     Column("job_id", BigInteger),
+    Column("created_at", TS, nullable=False),
+)
+
+run_attachment = Table(
+    "run_attachment",
+    metadata,
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("started_at", DateTime(timezone=False), nullable=False),
+    Column("day", Date, nullable=False),
+    Column("distance_m", Integer, nullable=False),
+    Column("workout_id", Uuid, ForeignKey("workout.id")),
+    Column("status", Text, nullable=False),
+    Column("reason", Text),
+    Column("decided_at", TS, nullable=False),
+)
+
+feeling = Table(
+    "feeling",
+    metadata,
+    Column("athlete_id", Uuid, primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("value", Text, nullable=False),
+    Column("recorded_at", TS, nullable=False),
+    ForeignKeyConstraint(
+        ["athlete_id", "icu_activity_id"],
+        ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
+    ),
+)
+
+compliance = Table(
+    "compliance",
+    metadata,
+    Column("athlete_id", Uuid, primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("workout_id", Uuid, ForeignKey("workout.id")),
+    Column("status", Text, nullable=False),
+    Column("code", Text),
+    Column("score_pct", Integer),
+    Column("respected", Boolean),
+    Column("raw_pace", Boolean, nullable=False),
+    Column("steps", JSONB, nullable=False),
+    Column("parameter_set_id", Uuid, ForeignKey("parameter_set.id"), nullable=False),
+    Column("computed_at", TS, nullable=False),
+    ForeignKeyConstraint(
+        ["athlete_id", "icu_activity_id"],
+        ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
+    ),
+)
+
+feedback = Table(
+    "feedback",
+    metadata,
+    Column("athlete_id", Uuid, primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("status", Text, nullable=False),
+    Column("strength", Text),
+    Column("improvement", Text),
+    Column("consequence", Text),
+    Column("failure_cause", Text),
+    Column("relaunch_count", Integer, nullable=False),
+    Column("job_id", BigInteger),
+    Column("parameter_set_id", Uuid, ForeignKey("parameter_set.id")),
+    Column("updated_at", TS, nullable=False),
+    ForeignKeyConstraint(
+        ["athlete_id", "icu_activity_id"],
+        ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
+    ),
+)
+
+run_note = Table(
+    "run_note",
+    metadata,
+    Column("athlete_id", Uuid, primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("text", Text, nullable=False),
+    Column("updated_at", TS, nullable=False),
+    ForeignKeyConstraint(
+        ["athlete_id", "icu_activity_id"],
+        ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
+    ),
+)
+
+
+chore_run = Table(
+    "chore_run",
+    metadata,
+    Column("id", BigInteger, Identity(), primary_key=True),
+    Column("chore", Text, nullable=False),
+    Column("started_at", TS, nullable=False),
+    Column("finished_at", TS, nullable=False),
+    Column("ok", Boolean, nullable=False),
+    Column("cause", Text),
+)
+
+proposal = Table(
+    "proposal",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), nullable=False),
+    Column("plan_id", Uuid, ForeignKey("plan.id")),
+    Column("kind", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("payload", JSONB, nullable=False),
+    Column("proposed_on", Date, nullable=False),
+    Column("created_at", TS, nullable=False),
+    Column("base_plan_version", Integer),
+    Column("dismissed_at", TS),
+    Column("decided_at", TS),
+)
+
+plan_review = Table(
+    "plan_review",
+    metadata,
+    Column("plan_id", Uuid, ForeignKey("plan.id"), primary_key=True),
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), nullable=False),
+    Column("body", JSONB, nullable=False),
+    Column("computed_at", TS, nullable=False),
+)
+
+overload_episode = Table(
+    "overload_episode",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), nullable=False),
+    Column("triggered_on", Date, nullable=False),
+    Column("ended_on", Date),
+    Column("hard_runs", JSONB, nullable=False),
+    Column("measured", JSONB, nullable=False),
+    Column("proposal_id", Uuid, ForeignKey("proposal.id")),
+    Column("parameter_set_id", Uuid, ForeignKey("parameter_set.id"), nullable=False),
+    Column("created_at", TS, nullable=False),
+)
+
+calibration_episode = Table(
+    "calibration_episode",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), nullable=False),
+    Column("starts_on", Date, nullable=False),
+    Column("ends_on", Date, nullable=False),
+    Column("kind", Text, nullable=False),
     Column("created_at", TS, nullable=False),
 )

@@ -68,6 +68,18 @@ class IntervalsSource:
                 raise
         return {s["type"]: s["data"] for s in listed if s.get("data")}
 
+    def laps(self, activity_id: str) -> list[Raw]:
+        try:
+            raw = self._client.request(
+                "GET", f"/activity/{activity_id}", params={"intervals": "true"}
+            ).json()
+        except IntervalsUnavailable as error:
+            if error.status == 404:
+                return []
+            with _failures():
+                raise
+        return list(raw.get("icu_intervals") or [])
+
     def wellness(self, oldest: date, newest: date) -> list[Raw]:
         return self._get(
             self._client.athlete("/wellness"),

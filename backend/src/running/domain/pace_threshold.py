@@ -151,6 +151,9 @@ def in_force(
         and v.effective_from is not None
         and v.effective_from <= day
     ]
+    # Same day, same instant: the later version wins (uuid7 ids are time-ordered).
     return max(
-        candidates, key=lambda v: (v.effective_from, v.confirmed_at), default=None
+        candidates,
+        key=lambda v: (v.effective_from, v.confirmed_at, str(v.id)),
+        default=None,
     )

@@ -13,10 +13,15 @@ from running.application.ports.facts import (
     ReceivedRun,
     RestDay,
     RunDay,
+    RunSummary,
 )
 from running.application.ports.jobs import JobState
 from running.application.ports.source import Raw, SourceFailure
 from running.application.ports.store import SyncStatus
+from running.domain.attachment import Attachment
+from running.domain.compliance import RunLap, StoredCompliance
+from running.domain.feedback import Feedback, FeedbackStatus
+from running.domain.feeling import GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
@@ -28,6 +33,7 @@ from running.domain.plan import (
     PublicationStatus,
     StoredWorkout,
 )
+from running.domain.run_chart import RunSeries
 from running.domain.runner_profile import RunnerProfile
 
 ATHLETE = UUID("01940000-0000-7000-8000-000000000001")
@@ -57,6 +63,16 @@ class Memory:
     outbox: list[dict] = field(default_factory=list)
     publication: dict[UUID, PublicationStatus] = field(default_factory=dict)
     llm_calls: list[tuple[UUID, LlmCallRecord]] = field(default_factory=list)
+    attachments: dict[tuple[UUID, str], Attachment] = field(default_factory=dict)
+    feelings: dict[tuple[UUID, str], GivenFeeling] = field(default_factory=dict)
+    compliances: dict[tuple[UUID, str], StoredCompliance] = field(default_factory=dict)
+    feedbacks: dict[tuple[UUID, str], Feedback] = field(default_factory=dict)
+    notes: dict[tuple[UUID, str], str] = field(default_factory=dict)
+    chores: list = field(default_factory=list)
+    reviews: dict = field(default_factory=dict)
+    proposals: dict = field(default_factory=dict)  # id -> (athlete, Proposal)
+    episodes: dict = field(default_factory=dict)  # id -> (athlete, Episode)
+    calibration: dict = field(default_factory=dict)  # id -> (athlete, Dated)
 
 
 class FakeTx:
@@ -66,6 +82,9 @@ class FakeTx:
     def current_parameters(self, athlete_id):
         found = [p for p in self.m.parameters if p[1] == athlete_id]
         return (found[-1][0], found[-1][3]) if found else None
+
+    def parameters_version(self, athlete_id):
+        return max((p[2] for p in self.m.parameters if p[1] == athlete_id), default=0)
 
     def add_parameters(self, athlete_id, version, parameters, at):
         new_id = uuid.uuid7()
@@ -190,6 +209,170 @@ class FakeTx:
     def workout(self, workout_id):
         return self.m.workouts.get(workout_id)
 
+    def attachments(self, athlete_id):
+        return sorted(
+            (
+                replace(a, locked=(who, rid) in self.m.feelings)
+                for (who, rid), a in self.m.attachments.items()
+                if who == athlete_id
+            ),
+            key=lambda a: a.started_at,
+        )
+
+    def proposals(self, athlete_id, *, open_only=True):
+        mine = [
+            p
+            for who, p in self.m.proposals.values()
+            if who == athlete_id and (not open_only or p.status.value == "open")
+        ]
+        return sorted(mine, key=lambda p: p.created_at)
+
+    def proposal(self, proposal_id):
+        found = self.m.proposals.get(proposal_id)
+        return found[1] if found else None
+
+    def save_proposal(self, athlete_id, proposal):
+        self.m.proposals[proposal.id] = (athlete_id, proposal)
+        open_kinds = [
+            p.kind
+            for who, p in self.m.proposals.values()
+            if who == athlete_id and p.status.value == "open"
+        ]
+        assert len(open_kinds) == len(set(open_kinds)), "one open proposal per kind"
+
+    def review(self, plan_id):
+        return self.m.reviews.get(plan_id)
+
+    def save_review(self, athlete_id, plan_id, body, at):
+        self.m.reviews.setdefault(plan_id, body)
+
+    def record_chore(self, run):
+        self.m.chores.append(run)
+
+    def last_chore(self, chore, *, ok=None):
+        found = [r for r in self.m.chores if r.chore is chore and ok in (None, r.ok)]
+        return max(found, key=lambda r: r.finished_at, default=None)
+
+    def note(self, athlete_id, icu_activity_id):
+        return self.m.notes.get((athlete_id, icu_activity_id))
+
+    def save_note(self, athlete_id, icu_activity_id, text, at):
+        assert (athlete_id, icu_activity_id) in self.m.attachments
+        assert len(text) <= 2000
+        self.m.notes[(athlete_id, icu_activity_id)] = text
+
+    def feedback(self, athlete_id, icu_activity_id):
+        return self.m.feedbacks.get((athlete_id, icu_activity_id))
+
+    def save_feedback(self, athlete_id, feedback):
+        key = (athlete_id, feedback.icu_activity_id)
+        assert key in self.m.attachments, "a Feedback needs its attachment row"
+        assert (feedback.status is FeedbackStatus.READY) == (feedback.text is not None)
+        assert 0 <= feedback.relaunch_count <= 2
+        self.m.feedbacks[key] = feedback
+
+    def compliances(self, athlete_id):
+        return [c for (who, _), c in self.m.compliances.items() if who == athlete_id]
+
+    def save_compliance(self, athlete_id, compliance, parameter_set_id, at):
+        key = (athlete_id, compliance.icu_activity_id)
+        assert key in self.m.attachments, "a Conformité needs its attachment row"
+        self.m.compliances[key] = compliance
+
+    def feeling(self, athlete_id, icu_activity_id):
+        return self.m.feelings.get((athlete_id, icu_activity_id))
+
+    def add_feeling(self, athlete_id, feeling):
+        key = (athlete_id, feeling.icu_activity_id)
+        assert key in self.m.attachments, "a Ressenti needs its attachment row"
+        self.m.feelings.setdefault(key, feeling)
+
+    def feelings(self, athlete_id):
+        runs = sorted(
+            (a.started_at, rid)
+            for (who, rid), a in self.m.attachments.items()
+            if who == athlete_id and (who, rid) in self.m.feelings
+        )
+        return [(rid, self.m.feelings[(athlete_id, rid)].value) for _, rid in runs]
+
+    def calibration_episodes(self, athlete_id):
+        return sorted(
+            (e for who, e in self.m.calibration.values() if who == athlete_id),
+            key=lambda e: e.starts_on,
+        )
+
+    def add_calibration_episode(self, athlete_id, episode, at):
+        self.m.calibration[episode.id] = (athlete_id, episode)
+
+    def remove_calibration_episode(self, athlete_id, episode_id):
+        found = self.m.calibration.get(episode_id)
+        if found is None or found[0] != athlete_id:
+            return False
+        del self.m.calibration[episode_id]
+        return True
+
+    def overload_episodes(self, athlete_id):
+        return sorted(
+            (e for who, e in self.m.episodes.values() if who == athlete_id),
+            key=lambda e: e.triggered_on,
+        )
+
+    def save_overload_episode(self, athlete_id, episode, parameter_set_id, at):
+        self.m.episodes[episode.id] = (athlete_id, episode)
+        opened = [
+            e for who, e in self.m.episodes.values() if who == athlete_id and e.open
+        ]
+        assert len(opened) <= 1, "one open overload episode"
+
+    def save_attachments(self, athlete_id, attachments, at):
+        for a in attachments:
+            self.m.attachments[(athlete_id, a.icu_activity_id)] = a
+            holders = [
+                x.icu_activity_id
+                for (who, _), x in self.m.attachments.items()
+                if who == athlete_id
+                and x.workout_id is not None
+                and x.workout_id == a.workout_id
+                and x.status.value in ("proposed", "confirmed")
+            ]
+            assert len(holders) <= 1, f"two runs hold one Séance: {holders}"
+
+    def erase_trial_state(self, athlete_id):
+        plans = {i for i, (who, _) in self.m.plans.items() if who == athlete_id}
+        self.m.reviews = {k: v for k, v in self.m.reviews.items() if k not in plans}
+        self.m.proposals = {
+            k: v for k, v in self.m.proposals.items() if v[0] != athlete_id
+        }
+        self.m.episodes = {
+            k: v for k, v in self.m.episodes.items() if v[0] != athlete_id
+        }
+        self.m.attachments = {
+            k: v for k, v in self.m.attachments.items() if k[0] != athlete_id
+        }
+        self.m.feelings = {
+            k: v for k, v in self.m.feelings.items() if k[0] != athlete_id
+        }
+        self.m.compliances = {
+            k: v for k, v in self.m.compliances.items() if k[0] != athlete_id
+        }
+        self.m.feedbacks = {
+            k: v for k, v in self.m.feedbacks.items() if k[0] != athlete_id
+        }
+        self.m.notes = {k: v for k, v in self.m.notes.items() if k[0] != athlete_id}
+        self.m.outbox = [o for o in self.m.outbox if o.get("athlete_id") != athlete_id]
+        self.m.workouts = {
+            i: w for i, w in self.m.workouts.items() if w.plan_id not in plans
+        }
+        self.m.plans = {i: v for i, v in self.m.plans.items() if i not in plans}
+        self.m.goals = {i: v for i, v in self.m.goals.items() if v[0] != athlete_id}
+        self.m.thresholds.pop(athlete_id, None)
+        self.m.profiles.pop(athlete_id, None)
+
+    def set_workout_status(self, workout_id, status):
+        self.m.workouts[workout_id] = replace(
+            self.m.workouts[workout_id], status=status
+        )
+
     def enqueue_publication(self, athlete_id, workout_id, operation, at):
         self.m.outbox.append(
             {
@@ -255,6 +438,9 @@ class FakeJobs:
         self.running_batch: int | None = None
         self.running_sync: int | None = None
         self.generations: list[UUID] = []
+        self.feedbacks: list[str] = []
+        self.ai_edits: list[str] = []
+        self.job_status: dict[int, str] = {}  # feedback jobs: queued until a test says
         self.publications = 0
 
     def request_sync(self, athlete_id: UUID) -> int:
@@ -273,6 +459,16 @@ class FakeJobs:
     def active_batch(self, athlete_id: UUID) -> int | None:
         return self.running_batch
 
+    def enqueue_ai_edit(self, athlete_id: UUID, instruction: str) -> int:
+        self.ai_edits.append(instruction)
+        return 800 + len(self.ai_edits)
+
+    def enqueue_feedback(self, athlete_id: UUID, icu_activity_id: str) -> int:
+        self.feedbacks.append(icu_activity_id)
+        job_id = 700 + len(self.feedbacks)
+        self.job_status[job_id] = "queued"
+        return job_id
+
     def enqueue_generation(self, athlete_id: UUID, plan_id: UUID) -> int:
         self.generations.append(plan_id)
         return 500 + len(self.generations)
@@ -282,6 +478,16 @@ class FakeJobs:
         return 900
 
     def state(self, job_id: int) -> JobState | None:
+        if job_id in self.job_status:
+            return JobState(
+                job_id,
+                "feedback",
+                self.job_status[job_id],
+                0,
+                0,
+                None,
+                None,  # type: ignore[arg-type]
+            )
         if job_id != self.running_sync:
             return None
         return JobState(job_id, "sync", "running", 1, 2, "transformation", None)
@@ -326,6 +532,10 @@ class FakeSource:
         self.calls.append(f"streams {activity_id}")
         return {"time": [0, 1], "distance": [0.0, 4.0]}
 
+    def laps(self, activity_id: str) -> list[Raw]:
+        self.calls.append(f"laps {activity_id}")
+        return []
+
     def wellness(self, oldest: date, newest: date) -> list[Raw]:
         return []
 
@@ -362,6 +572,11 @@ class FakeFacts:
         self.known: dict[str, date] = {}  # activity id → day
         self.cover_since: date | None = None
         self.run_days: list[RunDay] = []
+        self.received: list[ReceivedRun] = []
+        self.summaries: dict[str, RunSummary] = {}
+        self.run_laps: dict[str, list[RunLap]] = {}
+        self.temperatures: dict[str, float] = {}
+        self.run_series: dict[str, RunSeries] = {}
 
     def best_efforts(self, since: date) -> list[BestEffort]:
         return [e for e in self.efforts if e.day >= since]
@@ -384,8 +599,32 @@ class FakeFacts:
     def runs(self, since: date) -> list[RunDay]:
         return sorted((r for r in self.run_days if r.day >= since), key=lambda r: r.day)
 
+    def received_runs(self, since: datetime) -> list[ReceivedRun]:
+        return sorted(
+            (r for r in self.received if r.started_at >= since),
+            key=lambda r: r.started_at,
+        )
+
     def load_days(self, since: date) -> list[LoadDay]:
         return [d for d in self.load if d.day >= since]
+
+    def run(self, icu_activity_id: str) -> RunSummary | None:
+        return self.summaries.get(icu_activity_id)
+
+    def run_summaries(self, since: date) -> list[RunSummary]:
+        return sorted(
+            (r for r in self.summaries.values() if r.started_at.date() >= since),
+            key=lambda r: r.started_at,
+        )
+
+    def series(self, icu_activity_id: str) -> RunSeries | None:
+        return self.run_series.get(icu_activity_id)
+
+    def laps(self, icu_activity_id: str) -> list[RunLap]:
+        return list(self.run_laps.get(icu_activity_id, []))
+
+    def temperature_c(self, icu_activity_id: str) -> float | None:
+        return self.temperatures.get(icu_activity_id)
 
 
 def batch_statuses(store: FakeStore) -> list[BatchStatus]:

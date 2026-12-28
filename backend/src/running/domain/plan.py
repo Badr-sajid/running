@@ -13,6 +13,7 @@ from uuid import UUID
 
 from running.domain.intensity import IntensityRef, PaceBand
 from running.domain.plan_generation import Goal
+from running.domain.recovery import Marks
 from running.domain.session import PlannedBlock, SessionType, Volume
 
 
@@ -23,6 +24,7 @@ class PlanStatus(StrEnum):
     REPLACED = "replaced"
     ABANDONED = "abandoned"
     ACTIVE = "active"
+    SUSPENDED = "suspended"  # « Plan en pause » (story 7.1)
     CANCELLED = "cancelled"
     FINISHED = "finished"
 
@@ -62,6 +64,11 @@ class PlanRecord:
     error_code: str | None = None
     error_message: str | None = None
     replaces_id: UUID | None = None
+    # A revision of the current Plan (stories 7.3, 7.4): its Séances replace the
+    # coming ones of `revises_id`; the digest is the Plan it was generated against.
+    revises_id: UUID | None = None
+    revises_digest: str | None = None
+    recovery: Marks | None = None  # Mode Reprise, frozen at generation (AD-28)
     proposed_at: datetime | None = None
     activated_at: datetime | None = None
     ended_at: datetime | None = None
@@ -115,3 +122,15 @@ class PublicationStatus:
     code: str | None
     last_published_at: datetime | None
     last_published_workout: UUID | None
+
+
+# Why a Séance was cancelled, as the screens say it (story 4.11).
+CANCEL_REASONS = {
+    "athlete": "Annulée par toi.",
+    "plan_stopped": "Plan arrêté.",
+    "disruption": "Annulée : empêchement.",
+    "sick": "Annulée : malade.",
+    "injury": "Annulée : blessure.",
+    "suspended": "Plan en pause.",
+    "revised": "Remplacée par la révision.",
+}

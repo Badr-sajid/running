@@ -78,65 +78,65 @@ development_status:
   3-18-juger-la-crédibilité-du-plan: backlog
   epic-3-retrospective: optional
 
-  epic-4: backlog
-  4-1-retrouver-ma-course-sur-la-bonne-séance: backlog
-  4-2-donner-mon-ressenti-avant-les-chiffres: backlog
-  4-3-confirmer-un-rattachement-incertain: backlog
-  4-4-voir-si-j-ai-respecté-chaque-bloc: backlog
-  4-5-lire-mes-données-essentielles: backlog
-  4-6-lire-mon-état-du-jour: backlog
-  4-7-lire-l-avis-de-l-ia: backlog
-  4-8-relancer-ou-arrêter-une-analyse: backlog
-  4-9-voir-mon-plan-avancer-avec-le-temps: backlog
-  4-10-être-averti-d-une-séance-devenue-trop-longue: backlog
-  4-11-annuler-une-séance: backlog
-  4-12-retrouver-mes-courses-et-ma-semaine: backlog
-  4-13-juger-les-avis-sur-mes-courses-passées: backlog
-  4-14-ne-jamais-perdre-mes-données: backlog
-  4-15-vérifier-que-tout-est-prêt-pour-le-lancement: backlog
-  4-16-lancer-mon-premier-plan: backlog
-  4-17-visualiser-ma-course: backlog
-  4-18-suivre-mes-tendances-de-fond: backlog
-  4-19-garder-une-note-sur-ma-course: backlog
+  epic-4: in-progress
+  4-1-retrouver-ma-course-sur-la-bonne-séance: review
+  4-2-donner-mon-ressenti-avant-les-chiffres: review
+  4-3-confirmer-un-rattachement-incertain: review
+  4-4-voir-si-j-ai-respecté-chaque-bloc: review
+  4-5-lire-mes-données-essentielles: review
+  4-6-lire-mon-état-du-jour: review
+  4-7-lire-l-avis-de-l-ia: review
+  4-8-relancer-ou-arrêter-une-analyse: review
+  4-9-voir-mon-plan-avancer-avec-le-temps: review
+  4-10-être-averti-d-une-séance-devenue-trop-longue: review
+  4-11-annuler-une-séance: review
+  4-12-retrouver-mes-courses-et-ma-semaine: review
+  4-13-juger-les-avis-sur-mes-courses-passées: review
+  4-14-ne-jamais-perdre-mes-données: review
+  4-15-vérifier-que-tout-est-prêt-pour-le-lancement: review
+  4-16-lancer-mon-premier-plan: review
+  4-17-visualiser-ma-course: review
+  4-18-suivre-mes-tendances-de-fond: review
+  4-19-garder-une-note-sur-ma-course: review
   epic-4-retrospective: optional
 
-  epic-5: backlog
-  5-1-viser-une-épreuve: backlog
-  5-2-arriver-frais-le-jour-j: backlog
-  5-3-courir-mon-épreuve: backlog
-  5-4-lire-le-bilan-de-mon-plan: backlog
-  5-5-revoir-mes-anciens-plans: backlog
-  5-6-enchaîner-sur-un-plan-qui-se-souvient: backlog
-  5-7-comparer-l-application-à-mon-ancienne-méthode: backlog
-  5-8-faire-le-point-après-mon-premier-plan: backlog
+  epic-5: in-progress
+  5-1-viser-une-épreuve: review
+  5-2-arriver-frais-le-jour-j: review
+  5-3-courir-mon-épreuve: review
+  5-4-lire-le-bilan-de-mon-plan: review
+  5-5-revoir-mes-anciens-plans: review
+  5-6-enchaîner-sur-un-plan-qui-se-souvient: review
+  5-7-comparer-l-application-à-mon-ancienne-méthode: review
+  5-8-faire-le-point-après-mon-premier-plan: review
   epic-5-retrospective: optional
 
-  epic-6: backlog
-  6-1-déplacer-une-séance: backlog
-  6-2-modifier-une-séance-à-la-main: backlog
-  6-3-gérer-un-empêchement-de-dernière-minute: backlog
-  6-4-décider-plus-tard-d-une-proposition: backlog
-  6-5-adapter-mon-plan-quand-je-suis-malade: backlog
-  6-6-raccourcir-une-sortie-devenue-trop-longue: backlog
-  6-7-demander-un-changement-à-l-ia: backlog
+  epic-6: done
+  6-1-déplacer-une-séance: review
+  6-2-modifier-une-séance-à-la-main: review
+  6-3-gérer-un-empêchement-de-dernière-minute: review
+  6-4-décider-plus-tard-d-une-proposition: review
+  6-5-adapter-mon-plan-quand-je-suis-malade: review
+  6-6-raccourcir-une-sortie-devenue-trop-longue: review
+  6-7-demander-un-changement-à-l-ia: review
   epic-6-retrospective: optional
 
-  epic-7: backlog
-  7-1-déclarer-une-blessure: backlog
-  7-2-vivre-avec-un-plan-en-pause: backlog
-  7-3-demander-et-relire-une-nouvelle-version-de-mon-plan: backlog
-  7-4-appliquer-une-révision-de-mon-plan: backlog
-  7-5-reprendre-un-plan-en-pause: backlog
-  7-6-repartir-en-douceur-après-un-long-arrêt: backlog
-  7-7-être-prévenu-quand-ma-date-est-trop-proche: backlog
-  7-8-sortir-du-mode-reprise: backlog
-  7-9-recevoir-un-conseil-quand-le-plan-ne-me-correspond-plus: backlog
+  epic-7: done
+  7-1-déclarer-une-blessure: review
+  7-2-vivre-avec-un-plan-en-pause: review
+  7-3-demander-et-relire-une-nouvelle-version-de-mon-plan: review
+  7-4-appliquer-une-révision-de-mon-plan: review
+  7-5-reprendre-un-plan-en-pause: review
+  7-6-repartir-en-douceur-après-un-long-arrêt: review
+  7-7-être-prévenu-quand-ma-date-est-trop-proche: review
+  7-8-sortir-du-mode-reprise: review
+  7-9-recevoir-un-conseil-quand-le-plan-ne-me-correspond-plus: review
   epic-7-retrospective: optional
 
-  epic-8: backlog
-  8-1-connaître-mes-valeurs-habituelles: backlog
-  8-2-observer-mes-signes-de-fatigue: backlog
-  8-3-calibrer-la-détection-sur-mon-passé: backlog
-  8-4-alléger-mon-plan-quand-la-fatigue-s-installe: backlog
-  8-5-recevoir-des-allures-à-jour: backlog
+  epic-8: done
+  8-1-connaître-mes-valeurs-habituelles: review
+  8-2-observer-mes-signes-de-fatigue: review
+  8-3-calibrer-la-détection-sur-mon-passé: review
+  8-4-alléger-mon-plan-quand-la-fatigue-s-installe: review
+  8-5-recevoir-des-allures-à-jour: review
   epic-8-retrospective: optional

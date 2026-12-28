@@ -13,10 +13,22 @@ from running.api.problems import (
     problem,
     problems,
 )
+from running.api.proposals import router as proposals_router
+from running.api.runs import router as runs_router
 from running.api.services import S, Services
-from running.application import history_import, me, runner_profile, sync, threshold
+from running.application import (
+    backup,
+    feelings,
+    history_import,
+    me,
+    runner_profile,
+    sync,
+    threshold,
+)
 from running.domain.athlete import Athlete
+from running.domain.backup import BackupState
 from running.domain.pace_threshold import ThresholdVersion
+from running.domain.parameters import Parameters
 from running.domain.runner_profile import DAYS, RunnerProfile, Unavailability
 from running.domain.trends import Trend
 
@@ -63,8 +75,17 @@ class JobOut(BaseModel):
 
 class LastRun(BaseModel):
     started_at: datetime
-    distance_m: int
-    moving_time_s: int
+    # None while the run waits for its Ressenti (AD-23).
+    distance_m: int | None
+    moving_time_s: int | None
+    figures_hidden: bool
+
+
+class BackupOut(BaseModel):
+    state: BackupState
+    last_success_at: datetime | None
+    # NOT_CONFIGURED, DUMP_FAILED, UPLOAD_FAILED, PRUNE_FAILED or STALE
+    cause: str | None
 
 
 class SyncStatusOut(BaseModel):
@@ -74,6 +95,7 @@ class SyncStatusOut(BaseModel):
     last_sync_at: datetime | None
     last_run: LastRun | None
     active_job_id: int | None
+    backup: BackupOut
 
 
 class UnavailabilityIO(BaseModel):
@@ -129,6 +151,35 @@ class ProposalOut(BaseModel):
     reason: str
 
 
+class SignalOut(BaseModel):
+    name: Literal["resting_hr", "sleep"]
+    days: int = Field(description="Measured days in the Ligne de base.")
+    needed: int
+    ready: bool = Field(description="False: the signal is ignored (AD-29).")
+    mean: float | None
+    recent: float | None = Field(description="Mean of the last 7 days.")
+    gap: float | None = Field(description="In spreads; > 0 is the worse side.")
+
+
+class MeasuredOut(BaseModel):
+    name: Literal["resting_hr", "sleep"]
+    gap: float = Field(description="In spreads, on the worse side.")
+    recent: float
+    mean: float
+
+
+class EpisodeOut(BaseModel):
+    triggered_on: date
+    ended_on: date | None
+    measured: list[MeasuredOut]
+
+
+class FatigueOut(BaseModel):
+    observation_only: bool
+    signals: list[SignalOut]
+    episodes: list[EpisodeOut] = Field(description="Newest first (story 8.2).")
+
+
 class ProfileOut(BaseModel):
     validated: bool
     profile: ProfileFields | None
@@ -142,6 +193,7 @@ class ProfileOut(BaseModel):
     threshold_min_s_per_km: int
     threshold_max_s_per_km: int
     trend_days: int
+    fatigue: FatigueOut
 
 
 class ThresholdChange(BaseModel):
@@ -248,6 +300,37 @@ def _profile_out(s: Services) -> ProfileOut:
         threshold_min_s_per_km=thresholds.min_s_per_km,
         threshold_max_s_per_km=thresholds.max_s_per_km,
         trend_days=view.trend_days,
+        fatigue=FatigueOut(
+            observation_only=view.observation_only,
+            signals=[
+                SignalOut(
+                    name=sig.name,  # type: ignore[arg-type]
+                    days=sig.days,
+                    needed=sig.needed,
+                    ready=sig.ready,
+                    mean=sig.mean,
+                    recent=sig.recent,
+                    gap=None if sig.gap is None else round(sig.gap, 1),
+                )
+                for sig in view.signals
+            ],
+            episodes=[
+                EpisodeOut(
+                    triggered_on=e.triggered_on,
+                    ended_on=e.ended_on,
+                    measured=[
+                        MeasuredOut(
+                            name=m.name,  # type: ignore[arg-type]
+                            gap=round(m.gap, 1),
+                            recent=m.recent,
+                            mean=m.mean,
+                        )
+                        for m in e.measured
+                    ],
+                )
+                for e in view.episodes
+            ],
+        ),
     )
 
 
@@ -335,7 +418,7 @@ def create_app(services: Services) -> FastAPI:
         athlete_id = s.current_athlete()
         with s.store.transaction() as tx:
             saved = tx.sync_status(athlete_id)
-        latest = s.decision_facts.latest_run()
+        latest = feelings.latest_run(s.store, s.decision_facts, athlete_id)
         return SyncStatusOut(
             reception_ok=saved.reception_ok if saved else None,
             reception_code=saved.reception_code if saved else None,
@@ -345,11 +428,15 @@ def create_app(services: Services) -> FastAPI:
                     started_at=latest.started_at,
                     distance_m=latest.distance_m,
                     moving_time_s=latest.moving_time_s,
+                    figures_hidden=latest.figures_hidden,
                 )
                 if latest
                 else None
             ),
             active_job_id=s.jobs().active_sync(athlete_id),
+            backup=BackupOut(
+                **backup.backup_status(s.store, s.clock, Parameters()).__dict__
+            ),
         )
 
     @app.get("/runner-profile")
@@ -390,4 +477,6 @@ def create_app(services: Services) -> FastAPI:
         return _threshold_out(s)
 
     app.include_router(plans_router)
+    app.include_router(runs_router)
+    app.include_router(proposals_router)
     return app

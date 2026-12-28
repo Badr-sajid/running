@@ -20,6 +20,8 @@ from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
 from running.application.ports.llm import Llm
 from running.application.ports.store import Store, Tx
+from running.application.review import ReviewError, previous_review
+from running.domain.attachment import AttachmentStatus
 from running.domain.guards import (
     GUARD_NAMES,
     SAFETY,
@@ -38,7 +40,13 @@ from running.domain.intensity import (
     goal_pace,
 )
 from running.domain.method import choose
-from running.domain.pace_threshold import Effort, ThresholdVersion, in_force
+from running.domain.pace_threshold import (
+    Effort,
+    Origin,
+    ThresholdStatus,
+    ThresholdVersion,
+    in_force,
+)
 from running.domain.parameters import Parameters
 from running.domain.plan import (
     GoalRecord,
@@ -53,11 +61,22 @@ from running.domain.plan_generation import (
     BuiltSession,
     GenerationInput,
     Goal,
+    PreviousPlan,
     as_planned,
+)
+from running.domain.proposal import ProposalStatus
+from running.domain.recovery import (
+    Marks,
+    factor_pct,
+    marks_for,
+    recent_break,
+    recovery_end_on,
+    slowed,
 )
 from running.domain.runner_profile import DAYS, RunnerProfile
 from running.domain.runner_profile import check as check_profile
 from running.domain.session import (
+    SessionType,
     Settings,
     build,
     planned_distance_m,
@@ -65,6 +84,7 @@ from running.domain.session import (
     title,
 )
 from running.domain.stop import check_stop
+from running.domain.taper import taper_from
 from running.domain.vdot import ChronoCheck, check_chrono
 
 STEPS = ("profile", "method", "guards")  # « Profil lu », « Méthode choisie »… (UX-DR16)
@@ -94,6 +114,7 @@ class GoalInput:
     target_day: date
     max_sessions_per_week: int
     secondary: tuple[str, ...] = ()
+    race: bool = False  # an Épreuve; the screen proposes it first (story 5.1)
     # Taken from the Profil and written back to it when changed here (story 3.5).
     available_days: frozenset[str] | None = None
     long_run_day: str | None = None
@@ -128,6 +149,7 @@ def create_goal(
             inp.target_day,
             inp.max_sessions_per_week,
             tuple(s.strip() for s in inp.secondary if s.strip()),
+            inp.race,
         )
         first = goal.first_possible_day(day)
         if goal.target_day < first:
@@ -186,11 +208,32 @@ def chrono_check(
 # --- Generation (stories 3.7, 3.8, 3.10) ---
 
 
-def _done(facts: DecisionFacts, day: date) -> tuple[DoneRun, ...]:
+def _done(
+    facts: DecisionFacts, day: date, races: frozenset[tuple[date, int]] = frozenset()
+) -> tuple[DoneRun, ...]:
+    """The Courses run, for the guards: an Épreuve run is never a reference for the
+    Séances after it (story 5.1). The stop check keeps it: it is a run."""
     since = day - timedelta(days=HISTORY_DAYS)
     return tuple(
-        DoneRun(r.day, r.distance_m) for r in facts.runs(since) if r.day <= day
+        DoneRun(r.day, r.distance_m)
+        for r in facts.runs(since)
+        if r.day <= day and (r.day, r.distance_m) not in races
     )
+
+
+def _races_run(tx: Tx, athlete_id: UUID) -> frozenset[tuple[date, int]]:
+    """The Courses attached to an Épreuve."""
+    out = set()
+    for a in tx.attachments(athlete_id):
+        if a.workout_id is None or a.status not in (
+            AttachmentStatus.PROPOSED,
+            AttachmentStatus.CONFIRMED,
+        ):
+            continue
+        workout = tx.workout(a.workout_id)
+        if workout is not None and workout.kind is SessionType.RACE:
+            out.add((a.day, a.distance_m))
+    return frozenset(out)
 
 
 def _preferences(profile: RunnerProfile, goal: Goal) -> Preferences:
@@ -211,8 +254,11 @@ def request_generation(
     goal_id: UUID,
     instructions: tuple[str, ...] = (),
     replaces_id: UUID | None = None,
+    revises_id: UUID | None = None,
+    revises_digest: str | None = None,
 ) -> PlanRecord:
-    """« Créer mon plan » or « Régénérer »: checks first, no LLM call on a refusal."""
+    """« Créer mon plan » or « Régénérer »: checks first, no LLM call on a refusal.
+    With `revises_id`: a revision of the current Plan (story 7.3)."""
     with store.transaction() as tx:
         _validated_profile(tx, athlete_id)
         goal = tx.goal(goal_id)
@@ -226,7 +272,7 @@ def request_generation(
         threshold = in_force(tx.thresholds(athlete_id), day)
     if threshold is None:
         raise PlanError("NO_THRESHOLD", "Confirme d'abord ton Seuil d'allure.")
-    if goal.goal.target_day < goal.goal.first_possible_day(day):
+    if revises_id is None and goal.goal.target_day < goal.goal.first_possible_day(day):
         first = goal.goal.first_possible_day(day)
         raise PlanError(
             "GOAL_TOO_SOON",
@@ -234,11 +280,44 @@ def request_generation(
             f"{first:%d/%m/%Y}.",
             first_possible_day=first,
         )
-    stop = check_stop((r.day for r in _done(facts, day)), day, p)
-    if not stop.allowed:
-        raise PlanError(
-            "STOP_TOO_RECENT", stop.message or "", available_on=stop.available_on
+    done = _done(facts, day)
+    brk = recent_break((r.day for r in done), day, p)
+    marks: Marks | None = None
+    recovery_threshold: ThresholdVersion | None = None
+    kept = None
+    if revises_id is not None:
+        with store.transaction() as tx:
+            revised = tx.plan(revises_id)
+        kept = revised.recovery if revised is not None else None
+    if kept is not None and (
+        brk is None or brk.last_run_before == kept.last_run_before
+    ):
+        marks = kept  # a revision keeps the mode and its marks (AD-28)
+    elif brk is not None:
+        # Mode Reprise instead of the refusal of epic 3 (story 7.6, FR24).
+        too_late(brk.days(day), goal.goal.target_day, day)
+        marks = marks_for(brk, done, day + timedelta(days=1), p)
+        pct = factor_pct(brk.days(day), p)
+        recovery_threshold = ThresholdVersion(
+            uuid.uuid7(),
+            slowed(threshold.s_per_km, pct),
+            Origin.RECOVERY,
+            ThresholdStatus.ESTIMATED,
+            f"Reprise après {brk.days(day)} jours sans courir : allures à {pct} % "
+            "de ta vitesse d'avant.",
+            day,
+            None,
+            None,
         )
+    else:
+        stop = check_stop((r.day for r in done), day, p)
+        if not stop.allowed:
+            raise PlanError(
+                "STOP_TOO_RECENT", stop.message or "", available_on=stop.available_on
+            )
+    # The next Plan starts from the last Bilan: a missing Ressenti waits (5.6).
+    if revises_id is None:
+        previous_review(store, facts, clock, athlete_id)
     zones = to_five(facts.hr_zone_bounds(), p.hr_zone_count)
     try:
         check_hr_zones(zones)
@@ -267,7 +346,12 @@ def request_generation(
         realistic_time_s=chrono.realistic_s if chrono.alert else None,
         instructions=instructions,
         replaces_id=replaces_id,
+        revises_id=revises_id,
+        revises_digest=revises_digest,
+        recovery=marks,
     )
+    if recovery_threshold is not None:
+        plan = replace(plan, pace_threshold_id=recovery_threshold.id)
     with store.transaction() as tx:
         if tx.plans(athlete_id, GENERATING, for_update=True):
             # Another request won the race: return its Plan.
@@ -276,6 +360,10 @@ def request_generation(
             previous = tx.plan(replaces_id)
             if previous is not None:
                 plan = replace(plan, version=previous.version + 1)
+        if recovery_threshold is not None:
+            tx.add_threshold(
+                athlete_id, recovery_threshold, parameter_set_id, clock.now()
+            )
         tx.add_plan(athlete_id, plan)
     job_id = jobs.enqueue_generation(athlete_id, plan.id)
     with store.transaction() as tx:
@@ -312,6 +400,8 @@ def refuse(
         plan.goal_id,
         (*plan.instructions, text),
         plan.id,
+        plan.revises_id,
+        plan.revises_digest,
     )
 
 
@@ -341,6 +431,8 @@ def regenerate(
         plan.goal_id,
         plan.instructions,
         replaces,
+        plan.revises_id,
+        plan.revises_digest,
     )
 
 
@@ -452,6 +544,39 @@ def run_generation(
         raise
 
 
+def _previous(
+    store: Store, facts: DecisionFacts, clock: Clock, athlete_id: UUID
+) -> PreviousPlan | None:
+    try:
+        bilan = previous_review(store, facts, clock, athlete_id)
+    except ReviewError:
+        # A Course arrived between the request and the job: its Ressenti is
+        # asked on the next generation; this one cites no Bilan.
+        return None
+    if bilan is None:
+        return None
+    ctl = (
+        (bilan.ctl_start, bilan.ctl_end)
+        if bilan.ctl_start is not None and bilan.ctl_end is not None
+        else None
+    )
+    return PreviousPlan(
+        first_day=bilan.first_day,
+        last_day=bilan.last_day,
+        provisional=bilan.ended == "active",
+        goal_distance_m=bilan.goal_distance_m,
+        goal_time_s=bilan.goal_time_s,
+        chrono_s=bilan.chrono_s,
+        done_m=bilan.done_m,
+        planned_m=bilan.planned_m,
+        sessions_done=bilan.sessions_done,
+        sessions_planned=bilan.sessions_planned,
+        compliance_pct=bilan.compliance_pct,
+        feelings=tuple(sorted(bilan.feelings.items())),
+        ctl=ctl,
+    )
+
+
 def _run_generation(
     store: Store,
     facts: DecisionFacts,
@@ -472,7 +597,14 @@ def _run_generation(
         assert goal is not None and profile is not None
         settings = _settings(tx, athlete_id, plan)
         day = today(tx, clock, athlete_id)
-    done = _done(facts, day)
+        races = _races_run(tx, athlete_id)
+        from running.application.disruption import illness  # disruption uses plans
+
+        sick = illness(tx, clock, athlete_id, settings.parameters)
+    done = _done(facts, day, races)
+    if plan.recovery is not None:
+        # The runs before the break never open the run cap (AD-28).
+        done = tuple(r for r in done if r.day >= plan.recovery.started_on)
     plan = _progress(store, clock, athlete_id, plan, "profile", job_id)
     method = choose(list(done), day, settings.parameters)
     plan = replace(plan, method=method.method.value, method_reason=method.reason)
@@ -488,6 +620,12 @@ def _run_generation(
         injuries_past=profile.injuries_past,
         instructions=plan.instructions,
         realistic_time_s=plan.realistic_time_s,
+        previous=None
+        if plan.revises_id
+        else _previous(store, facts, clock, athlete_id),
+        illness=sick,
+        revision=plan.revises_id is not None,
+        recovery=plan.recovery,
     )
 
     def log(call: CallLog) -> None:
@@ -553,6 +691,7 @@ def _run_generation(
             athlete_id, frozenset({PlanStatus.PROPOSED}), for_update=True
         ):
             tx.save_plan(replace(old, status=PlanStatus.REPLACED, ended_at=clock.now()))
+            settle_recovery(tx, athlete_id, old, ThresholdStatus.REJECTED, clock)
         tx.save_plan(proposed)
         tx.save_workouts(
             plan.id, [_workout(plan.id, s, settings) for s in candidate.sessions]
@@ -598,10 +737,10 @@ def staleness(
         )
     p = tx.parameters(plan.parameter_set_id)
     assert p is not None
-    done = _done(facts, day)
-    stop = check_stop((r.day for r in done), day, p)
-    if not stop.allowed:
+    stop = check_stop((r.day for r in _done(facts, day)), day, p)
+    if not stop.allowed and plan.recovery is None:
         return Staleness("STOP", stop.message or "")
+    done = _done(facts, day, _races_run(tx, athlete_id))
     settings = _settings(tx, athlete_id, plan)
     sessions = [
         BuiltSession(
@@ -642,6 +781,8 @@ class WeekView:
     duration_s: int
     light: bool  # the « allégée » marker (UX-DR18)
     workouts: list[StoredWorkout]
+    taper: bool = False  # the « affûtage » marker (story 5.2)
+    recovery: bool = False  # the « reprise » marker (story 7.6)
 
 
 @dataclass(frozen=True)
@@ -654,11 +795,23 @@ class PlanDetail:
     parameters: Parameters
     stale: Staleness | None
     today: date
+    # A revision (story 7.3): the Séances changed by the athlete it does not keep.
+    not_kept: tuple[str, ...] = ()
+    resuming: bool = False  # a revision of a Plan in pause: « Reprendre » (7.5)
 
 
 def _weeks(
-    workouts: list[StoredWorkout], done: tuple[DoneRun, ...], p: Parameters
+    workouts: list[StoredWorkout],
+    done: tuple[DoneRun, ...],
+    p: Parameters,
+    goal: Goal | None = None,
+    recovery_end: date | None = None,
 ) -> list[WeekView]:
+    start = (
+        taper_from(goal.target_day, goal.distance_m, p)
+        if goal is not None and goal.race
+        else None
+    )
     planned = [w for w in workouts if w.status is not WorkoutStatus.CANCELLED]
     volumes = weekly_volumes(
         done,
@@ -666,15 +819,18 @@ def _weeks(
     )
     light = light_weeks(volumes, p)
     by: dict[date, list[StoredWorkout]] = {}
-    for w in planned:
-        by.setdefault(monday(w.day), []).append(w)
+    for w in workouts:  # a cancelled Séance is listed with its word, not counted
+        if w.snapshot.get("cancel_reason") != "revised":  # replaced: gone (FR18)
+            by.setdefault(monday(w.day), []).append(w)
     return [
         WeekView(
             week,
-            sum(w.distance_m for w in items),
-            sum(w.duration_s for w in items),
-            week in light,
+            sum(w.distance_m for w in items if w.status is not WorkoutStatus.CANCELLED),
+            sum(w.duration_s for w in items if w.status is not WorkoutStatus.CANCELLED),
+            week in light and (start is None or week < start),
             items,
+            start is not None and week >= start,
+            recovery_end is not None and week < recovery_end,
         )
         for week, items in sorted(by.items())
     ]
@@ -699,12 +855,39 @@ def plan_detail(
             if plan.status is PlanStatus.PROPOSED
             else None
         )
+        not_kept: tuple[str, ...] = ()
+        resuming = False
+        if plan.revises_id is not None:
+            from running.application import revision  # revision uses plans
+
+            if plan.status is PlanStatus.PROPOSED:
+                stale = stale or revision.staleness(tx, plan)
+            not_kept = tuple(revision.not_kept(tx, plan))
+            revised = tx.plan(plan.revises_id)
+            resuming = revised is not None and revised.status is PlanStatus.SUSPENDED
         threshold = _threshold(tx, athlete_id, plan.pace_threshold_id)
         p = tx.parameters(plan.parameter_set_id)
         assert p is not None
         day = today(tx, clock, athlete_id)
-    weeks = _weeks(workouts, _done(facts, day), p)
-    return PlanDetail(plan, goal, workouts, weeks, threshold.s_per_km, p, stale, day)
+    weeks = _weeks(
+        workouts,
+        _done(facts, day),
+        p,
+        goal.goal,
+        recovery_end_on(plan.recovery, p) if plan.recovery else None,
+    )
+    return PlanDetail(
+        plan,
+        goal,
+        workouts,
+        weeks,
+        threshold.s_per_km,
+        p,
+        stale,
+        day,
+        not_kept,
+        resuming,
+    )
 
 
 @dataclass(frozen=True)
@@ -717,6 +900,10 @@ class Overview:
     today_workout: StoredWorkout | None
     next_workout: StoredWorkout | None
     days_to_goal: int
+    week_done: int = 0  # Séances réalisées this week (UX-DR29)
+    week_total: int = 0  # Séances of this week, cancelled ones left out
+    # The Épreuve is past and its run not here yet: « J'attends ta dernière course »
+    awaiting_race: bool = False
 
 
 def overview(store: Store, clock: Clock, athlete_id: UUID) -> Overview | None:
@@ -738,7 +925,27 @@ def overview(store: Store, clock: Clock, athlete_id: UUID) -> Overview | None:
         next((w for w in workouts if w.day == day), None),
         next((w for w in workouts if w.day > day), None),
         (goal.goal.target_day - day).days,
+        *_week_progress(workouts, day),
+        _awaiting_race(workouts, day),
     )
+
+
+def _awaiting_race(workouts: list[StoredWorkout], day: date) -> bool:
+    """Every day of the Plan is past but its Épreuve still waits for its run."""
+    return any(
+        w.kind is SessionType.RACE and w.status is WorkoutStatus.PLANNED and w.day < day
+        for w in workouts
+    ) and all(w.day < day for w in workouts)
+
+
+def _week_progress(workouts: list[StoredWorkout], day: date) -> tuple[int, int]:
+    """This week's Séances; before the Plan starts, its first week's."""
+    week = monday(day)
+    if not any(monday(w.day) == week for w in workouts):
+        coming = [w.day for w in workouts if w.day > day]
+        week = monday(min(coming)) if coming else week
+    mine = [w for w in workouts if monday(w.day) == week]
+    return sum(w.status is WorkoutStatus.DONE for w in mine), len(mine)
 
 
 def workout_detail(
@@ -770,27 +977,71 @@ class PlanState:
     active: PlanRecord | None
     stopped: PlanRecord | None  # the last Plan stopped, when none is active
     goal: GoalRecord | None  # the latest Objectif
+    suspended: PlanRecord | None = None  # « Plan en pause » (story 7.2)
+    revision: PlanRecord | None = None  # of the current Plan (story 7.3)
+    # Cancelled by the date of its Objectif while in pause (story 7.2, FR7).
+    stopped_expired: bool = False
+
+
+@dataclass(frozen=True)
+class SuspensionView:
+    reason: str
+    since: date
+    serious: bool
+    target_day: date
+
+
+def suspension(store: Store, athlete_id: UUID, plan_id: UUID) -> SuspensionView:
+    """« Plan en pause » and why (story 7.2)."""
+    from running.application import disruption  # disruption uses plans
+
+    with store.transaction() as tx:
+        why = disruption.suspension(tx, athlete_id, plan_id)
+        plan = tx.plan(plan_id)
+        assert why is not None and plan is not None
+        goal = tx.goal(plan.goal_id)
+        assert goal is not None
+    return SuspensionView(why.reason, why.since, why.serious, goal.goal.target_day)
 
 
 def plan_state(store: Store, athlete_id: UUID) -> PlanState:
+    def first(*statuses: PlanStatus) -> PlanRecord | None:
+        return next((p for p in mains if p.status in statuses), None)
+
     with store.transaction() as tx:
         newest = tx.plans(athlete_id, frozenset(PlanStatus))
         goal = tx.latest_goal(athlete_id)
+        # A revision belongs to the current Plan: shown with it (story 7.3).
+        mains = [p for p in newest if p.revises_id is None]
+        latest = mains[0] if mains else None
+        active = first(PlanStatus.ACTIVE)
+        suspended = first(PlanStatus.SUSPENDED)
+        stopped = first(PlanStatus.CANCELLED, PlanStatus.FINISHED)
+        expired = False
+        if stopped is not None and stopped.ended_at is not None:
+            own = tx.goal(stopped.goal_id)
+            expired = (
+                stopped.status is PlanStatus.CANCELLED
+                and own is not None
+                and stopped.ended_at.date() > own.goal.target_day
+            )
+        current = active or suspended
+        revision = None
+        if current is not None:
+            from running.application import revision as revisions
 
-    def first(*statuses: PlanStatus) -> PlanRecord | None:
-        return next((p for p in newest if p.status in statuses), None)
-
-    latest = newest[0] if newest else None
-    active = first(PlanStatus.ACTIVE)
-    stopped = first(PlanStatus.CANCELLED, PlanStatus.FINISHED)
+            revision = revisions.pending(tx, athlete_id, current.id)
     return PlanState(
+        revision=revision,
+        suspended=suspended,
+        stopped_expired=expired and current is None,
         generating=first(PlanStatus.GENERATING),
         failed=latest
         if latest is not None and latest.status is PlanStatus.FAILED
         else None,
         proposed=first(PlanStatus.PROPOSED),
         active=active,
-        stopped=stopped if active is None else None,
+        stopped=stopped if current is None else None,
         goal=goal,
     )
 
@@ -802,17 +1053,72 @@ def abandon(store: Store, clock: Clock, athlete_id: UUID, plan_id: UUID) -> None
         if plan is None or plan.status is not PlanStatus.PROPOSED:
             raise PlanError("PLAN_NOT_PROPOSED", "Ce Plan n'est plus proposé.")
         tx.save_plan(replace(plan, status=PlanStatus.ABANDONED, ended_at=clock.now()))
+        settle_recovery(tx, athlete_id, plan, ThresholdStatus.REJECTED, clock)
+
+
+RECOVERY_WEEKS = 4
+
+
+def too_late(break_days: int, target_day: date, day: date) -> None:
+    """Under 4 weeks before the Objectif after a break of 14 days or more: no
+    generation, the length of the break and the date instead (story 7.7, FR24)."""
+    if (target_day - day).days >= RECOVERY_WEEKS * 7:
+        return
+    raise PlanError(
+        "RECOVERY_TOO_LATE",
+        f"{break_days} jours sans courir, et ton Objectif est le "
+        f"{target_day:%d/%m/%Y} : moins de {RECOVERY_WEEKS} semaines pour reprendre, "
+        "ce n'est plus raisonnable. Choisis un nouvel objectif, ou arrête le plan.",
+        break_days=break_days,
+        target_day=target_day,
+    )
+
+
+def settle_recovery(
+    tx: Tx,
+    athlete_id: UUID,
+    plan: PlanRecord,
+    status: ThresholdStatus,
+    clock: Clock,
+) -> None:
+    """The reduced threshold of a Mode Reprise is confirmed with its Plan, and
+    becomes the one in force; refused, it is rejected and the former stays (AD-28)."""
+    pinned = next(
+        (v for v in tx.thresholds(athlete_id) if v.id == plan.pace_threshold_id), None
+    )
+    if (
+        pinned is None
+        or pinned.origin is not Origin.RECOVERY
+        or pinned.status is not ThresholdStatus.ESTIMATED
+    ):
+        return
+    if status is ThresholdStatus.CONFIRMED:
+        day = today(tx, clock, athlete_id)
+        tx.set_threshold_status(pinned.id, status, day, clock.now())
+    else:
+        tx.set_threshold_status(pinned.id, status)
 
 
 # --- Accept, replace, stop (stories 3.11, 3.12, 3.15) ---
+
+# At most one: active, or suspended by « Blessé » (story 7.1).
+CURRENT = frozenset({PlanStatus.ACTIVE, PlanStatus.SUSPENDED})
 
 
 def _cancel_from(
     tx: Tx, athlete_id: UUID, plan: PlanRecord, first_day: date, at: datetime
 ) -> None:
-    """Séances from `first_day` on are cancelled and removed from intervals.icu."""
+    """Séances from `first_day` on are cancelled and removed from intervals.icu.
+    The proposals on this Plan are moot (AD-21)."""
+    for p in tx.proposals(athlete_id):
+        if p.plan_id == plan.id:
+            tx.save_proposal(athlete_id, replace(p, status=ProposalStatus.OBSOLETE))
     cancelled = [
-        replace(w, status=WorkoutStatus.CANCELLED)
+        replace(
+            w,
+            status=WorkoutStatus.CANCELLED,
+            snapshot={**w.snapshot, "cancel_reason": "plan_stopped"},
+        )
         for w in tx.workouts(plan.id)
         if w.status is WorkoutStatus.PLANNED and w.day >= first_day
     ]
@@ -837,26 +1143,82 @@ def accept(
         if plan is None or plan.status is not PlanStatus.PROPOSED:
             raise PlanError("PLAN_NOT_PROPOSED", "Ce Plan n'est plus proposé.")
         workouts = tx.workouts(plan.id)
+        _recovery_still_possible(tx, clock, athlete_id, plan)
         stale = staleness(tx, facts, clock, athlete_id, plan, workouts)
-        if stale is not None:
+        if plan.revises_id is not None:
+            from running.application import revision  # revision uses plans
+
+            stale = stale or revision.staleness(tx, plan)
+            if stale is not None:
+                raise PlanError("PLAN_STALE", stale.message, reason=stale.code)
+            plan = revision.apply(tx, clock, athlete_id, plan, clock.now())
+        elif stale is not None:
             raise PlanError("PLAN_STALE", stale.message, reason=stale.code)
-        active = tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
-        if active and not replace_active:
-            raise PlanError(
-                "ACTIVE_PLAN_CONFIRM",
-                "Ton Plan actuel sera annulé et ses Séances à venir retirées.",
-            )
-        now = clock.now()
-        day = today(tx, clock, athlete_id)
-        for old in active:
-            _cancel_from(tx, athlete_id, old, day + timedelta(days=1), now)
-            tx.save_plan(replace(old, status=PlanStatus.CANCELLED, ended_at=now))
-        plan = replace(plan, status=PlanStatus.ACTIVE, activated_at=now)
-        tx.save_plan(plan)
-        for w in workouts:
-            if w.status is WorkoutStatus.PLANNED:
-                tx.enqueue_publication(athlete_id, w.id, "upsert", now)
+        else:
+            plan = _activate(tx, athlete_id, clock, plan, workouts, replace_active)
     jobs.request_publication(athlete_id)
+    return plan
+
+
+def _recovery_still_possible(
+    tx: Tx, clock: Clock, athlete_id: UUID, plan: PlanRecord
+) -> None:
+    """A reprise proposed, then too late: refused with the same explanation (7.7)."""
+    m = plan.recovery
+    if m is None:
+        return
+    revised = tx.plan(plan.revises_id) if plan.revises_id else None
+    if revised is not None and revised.recovery == m:
+        return  # the mode was accepted already: a revision keeps it
+    goal = tx.goal(plan.goal_id)
+    assert goal is not None
+    day = today(tx, clock, athlete_id)
+    too_late((m.started_on - m.last_run_before).days, goal.goal.target_day, day)
+
+
+def _activate(
+    tx: Tx,
+    athlete_id: UUID,
+    clock: Clock,
+    plan: PlanRecord,
+    workouts: list[StoredWorkout],
+    replace_active: bool,
+) -> PlanRecord:
+    """A new Plan: the current one is cancelled, or finished if it waited for its
+    Épreuve (stories 3.12, 5.3)."""
+    active = tx.plans(athlete_id, CURRENT, for_update=True)
+    day = today(tx, clock, athlete_id)
+    if active and not replace_active:
+        raise PlanError(
+            "ACTIVE_PLAN_CONFIRM",
+            "Ton Plan actuel sera terminé : il attend seulement la course de "
+            "ton Épreuve."
+            if _awaiting_race(tx.workouts(active[0].id), day)
+            else "Ton Plan actuel sera annulé et ses Séances à venir retirées.",
+        )
+    now = clock.now()
+    for old in active:
+        old_workouts = tx.workouts(old.id)
+        if _awaiting_race(old_workouts, day):
+            # Its Épreuve is past: the old Plan went to its end (story 5.3).
+            tx.save_workouts(
+                old.id,
+                [
+                    replace(w, status=WorkoutStatus.MISSED)
+                    for w in old_workouts
+                    if w.kind is SessionType.RACE and w.status is WorkoutStatus.PLANNED
+                ],
+            )
+            tx.save_plan(replace(old, status=PlanStatus.FINISHED, ended_at=now))
+            continue
+        _cancel_from(tx, athlete_id, old, day + timedelta(days=1), now)
+        tx.save_plan(replace(old, status=PlanStatus.CANCELLED, ended_at=now))
+    plan = replace(plan, status=PlanStatus.ACTIVE, activated_at=now)
+    settle_recovery(tx, athlete_id, plan, ThresholdStatus.CONFIRMED, clock)
+    tx.save_plan(plan)
+    for w in workouts:
+        if w.status is WorkoutStatus.PLANNED:
+            tx.enqueue_publication(athlete_id, w.id, "upsert", now)
     return plan
 
 
@@ -868,7 +1230,7 @@ def stop_plan(
     jobs.request_sync(athlete_id)
     with store.transaction() as tx:
         plan = tx.plan(plan_id, for_update=True)
-        if plan is None or plan.status is not PlanStatus.ACTIVE:
+        if plan is None or plan.status not in CURRENT:
             raise PlanError("PLAN_NOT_ACTIVE", "Ce Plan n'est pas actif.")
         now = clock.now()
         _cancel_from(tx, athlete_id, plan, today(tx, clock, athlete_id), now)
@@ -894,7 +1256,8 @@ def reresolve(
     for plan in tx.plans(
         athlete_id, frozenset({PlanStatus.PROPOSED, PlanStatus.ACTIVE}), for_update=True
     ):
-        settings = _settings(tx, athlete_id, plan, threshold.id)
+        pin = _recovery_pin(tx, athlete_id, plan, threshold, day, now)
+        settings = _settings(tx, athlete_id, plan, pin.id)
         first_day = day + timedelta(days=1)
         changed = []
         for w in tx.workouts(plan.id):
@@ -913,15 +1276,103 @@ def reresolve(
                     duration_s=planned_duration_s(blocks, settings),
                     snapshot={
                         **w.snapshot,
-                        "threshold_s_per_km": threshold.s_per_km,
+                        "threshold_s_per_km": pin.s_per_km,
                     },
                 )
             )
         tx.save_workouts(plan.id, changed)
         if plan.status is PlanStatus.PROPOSED:
-            tx.save_plan(replace(plan, pace_threshold_id=threshold.id))
+            tx.save_plan(replace(plan, pace_threshold_id=pin.id))
         else:
             for w in changed:
                 tx.enqueue_publication(athlete_id, w.id, "upsert", now)
             publish = publish or bool(changed)
     return publish
+
+
+def _recovery_pin(
+    tx: Tx,
+    athlete_id: UUID,
+    plan: PlanRecord,
+    threshold: ThresholdVersion,
+    day: date,
+    now: datetime,
+) -> ThresholdVersion:
+    """A threshold corrected while a Mode Reprise waits: the proposal takes the value
+    entered times the factor, in a new `recovery` version (AD-27, AD-28)."""
+    if plan.status is not PlanStatus.PROPOSED or plan.recovery is None:
+        return threshold
+    m = plan.recovery
+    p = tx.parameters(plan.parameter_set_id)
+    assert p is not None
+    pct = factor_pct((m.started_on - m.last_run_before).days, p)
+    pin = ThresholdVersion(
+        uuid.uuid7(),
+        slowed(threshold.s_per_km, pct),
+        Origin.RECOVERY,
+        ThresholdStatus.ESTIMATED,
+        f"Reprise : ton seuil corrigé, à {pct} % de sa vitesse.",
+        day,
+        None,
+        None,
+    )
+    tx.add_threshold(athlete_id, pin, plan.parameter_set_id, now)
+    return pin
+
+
+# --- Cancel one Séance (story 4.11) ---
+
+
+def cancellable(tx: Tx, clock: Clock, athlete_id: UUID, workout: StoredWorkout) -> bool:
+    """A Séance to come, of the active Plan, that no run holds (FR17)."""
+    plan = tx.plan(workout.plan_id)
+    if plan is None or plan.status is not PlanStatus.ACTIVE:
+        return False
+    if workout.status is not WorkoutStatus.PLANNED:
+        return False
+    if workout.kind is SessionType.RACE:  # only with its Plan (story 5.1)
+        return False
+    if workout.day < today(tx, clock, athlete_id):
+        return False
+    return not any(
+        a.workout_id == workout.id
+        and a.status in (AttachmentStatus.PROPOSED, AttachmentStatus.CONFIRMED)
+        for a in tx.attachments(athlete_id)
+    )
+
+
+def cancel_workout(
+    store: Store, jobs: Jobs, clock: Clock, athlete_id: UUID, workout_id: UUID
+) -> StoredWorkout:
+    """« Annuler la séance »: cancelled with its reason, removed from intervals.icu.
+    A run that arrived for it in the meantime wins: the cancellation is refused."""
+    with store.transaction() as tx:
+        workout = tx.workout(workout_id)
+        if workout is None:
+            raise PlanError("WORKOUT_NOT_FOUND", "Séance introuvable.")
+        # Under the Plan lock (AD-4): the attachment cannot cross it.
+        tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
+        if workout.status is WorkoutStatus.CANCELLED:
+            return workout  # a double tap
+        if not cancellable(tx, clock, athlete_id, workout):
+            raise PlanError(
+                "WORKOUT_NOT_CANCELLABLE",
+                "Cette Séance ne peut plus être annulée : une Course lui est "
+                "peut-être déjà rattachée.",
+            )
+        cancelled = replace(
+            workout,
+            status=WorkoutStatus.CANCELLED,
+            snapshot={**workout.snapshot, "cancel_reason": "athlete"},
+        )
+        tx.save_workouts(workout.plan_id, [cancelled])
+        tx.enqueue_publication(athlete_id, workout.id, "delete", clock.now())
+    jobs.request_publication(athlete_id)
+    return cancelled
+
+
+def can_cancel(
+    store: Store, clock: Clock, athlete_id: UUID, workout: StoredWorkout
+) -> bool:
+    with store.transaction() as tx:
+        return cancellable(tx, clock, athlete_id, workout)

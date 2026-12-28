@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getSyncStatus, postPaceThresholdCorrection, postSync, putRunnerProfileDetails } from '../api'
+import { getRunnerProfile, getSyncStatus, postPaceThresholdCorrection, postSync, putRunnerProfileDetails } from '../api'
 import App from '../App'
 import { answered, serve, syncStatus, threshold, validated } from '../test/api'
 
@@ -27,6 +27,41 @@ test('Profil coureur shows records, trends in words, the dated threshold and the
   expect(screen.getByText('42 · 38 il y a 4 semaines')).toBeDefined()
   expect(screen.getByText('mardi, jeudi, dimanche')).toBeDefined()
   expect(screen.getByText('10 janv. – 17 janv. 2027 (Ski)')).toBeDefined()
+})
+
+test('the fatigue follow-up counts the days of its Ligne de base, and says when sleep is missing', async () => {
+  await atRunnerProfile()
+  const section = within(await screen.findByRole('region', { name: 'Suivi de la fatigue' }))
+  expect(section.getByText('12 jours sur 28')).toBeDefined()
+  expect(section.getByText('Non reçue : signal ignoré')).toBeDefined()
+  expect(section.getByText(/Observation seule/)).toBeDefined()
+})
+
+test('an observed fatigue shows in the follow-up with its measured gap, the Plan untouched', async () => {
+  serve('done')
+  vi.mocked(getRunnerProfile).mockResolvedValue(
+    answered(
+      {
+        ...validated(),
+        fatigue: {
+          observation_only: true,
+          signals: [],
+          episodes: [
+            {
+              triggered_on: '2026-12-20',
+              ended_on: null,
+              measured: [{ name: 'resting_hr', gap: 2, recent: 56, mean: 52 }],
+            },
+          ],
+        },
+      },
+    ),
+  )
+  await openTab('Plan')
+  fireEvent.click(screen.getByRole('button', { name: 'Profil coureur' }))
+  const section = within(await screen.findByRole('region', { name: 'Suivi de la fatigue' }))
+  expect(section.getByText('Fatigue observée depuis le 20 déc.')).toBeDefined()
+  expect(section.getByText('3 Courses 🥵 d’affilée · FC au repos 56 bpm sur 7 jours, habituel 52 bpm')).toBeDefined()
 })
 
 test('details are edited without validating the whole profile again', async () => {
@@ -98,6 +133,21 @@ test('a sync in error shows its cause in words and a dot on the Synchro tab', as
   expect(await screen.findByRole('button', { name: 'Synchro, erreur de synchro' })).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Synchro, erreur de synchro' }))
   expect(await screen.findByText(/Réception des Courses arrêtée : quota intervals.icu atteint/)).toBeDefined()
+})
+
+test('a failed backup shows ⚠️ and its cause on Synchro', async () => {
+  serve('done')
+  vi.mocked(getSyncStatus).mockResolvedValue(
+    answered(
+      syncStatus({ backup: { state: 'failed', last_success_at: '2026-12-26T01:31:00Z', cause: 'UPLOAD_FAILED' } }),
+    ),
+  )
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Salut Badr' })
+  fireEvent.click(screen.getByRole('button', { name: /^Synchro/ }))
+
+  expect(await screen.findByText(/Sauvegarde en échec : envoi vers le stockage impossible/)).toBeDefined()
+  expect(screen.getByText(/Dernière sauvegarde réussie/)).toBeDefined()
 })
 
 test('opening the app looks for new Courses once', async () => {

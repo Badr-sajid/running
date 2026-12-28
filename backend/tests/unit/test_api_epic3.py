@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 from support.fake_athletes import ATHLETE_ID, FakeAthletes, FixedClock, fake_services
 from support.fakes import FakeFacts, FakeJobs, FakeStore
-from support.llm import FakeLlm, good_plan, history, too_long_run
+from support.llm import FakeLlm, good_plan, history, race_plan, too_long_run
 
 from running.api.app import create_app
 from running.application.plans import run_generation
@@ -137,18 +137,15 @@ def test_three_guard_failures_show_plan_impossible() -> None:
     assert failed["failed"]["message"].startswith("Hausse d'une sortie")
 
 
-def test_a_stop_refuses_the_generation_with_its_date() -> None:
+def test_after_a_stop_the_generation_starts_in_mode_reprise() -> None:
     api = Api()
     goal = api.http.post("/goals", json=GOAL).json()["goal"]["id"]
     api.facts.run_days = [
         RunDay(TODAY - timedelta(days=40), 8000),
         RunDay(TODAY - timedelta(days=3), 8000),
     ]
-    refused = api.http.post(f"/goals/{goal}/plans")
-    assert refused.status_code == 409
-    assert refused.json()["code"] == "STOP_TOO_RECENT"
-    assert refused.json()["data"] == {"available_on": "2027-01-07"}
-    assert api.jobs.generations == []
+    started = api.http.post(f"/goals/{goal}/plans")
+    assert started.status_code == 202, started.json()  # story 7.6: no refusal
 
 
 def test_refuse_accept_and_stop_through_the_api() -> None:
@@ -218,3 +215,19 @@ def test_the_ai_cost_of_the_month() -> None:
     api.generated()
     cost = api.http.get("/ai-cost").json()
     assert cost["calls"] == 1 and cost["budget_eur"] == 10 and cost["alert"] is False
+
+
+def test_an_epreuve_gets_its_race_seance_from_the_app() -> None:
+    """Story 5.1: the goal says it is an Épreuve; the Plan ends with its Séance."""
+    api = Api()
+    created = api.http.post("/goals", json=GOAL | {"race": True}).json()["goal"]
+    assert created["race"] is True
+    started = api.http.post(f"/goals/{created['id']}/plans").json()["plan_id"]
+    api.work(started, race_plan(MONDAY, TARGET))
+    detail = api.http.get(f"/plans/{started}").json()
+    workouts = [w for week in detail["weeks"] for w in week["workouts"]]
+    last = workouts[-1]
+    assert (last["kind"], last["day"]) == ("race", TARGET.isoformat())
+    marked = [(w["taper"], w["light"]) for w in detail["weeks"]]
+    assert marked[-2:] == [(True, False), (True, False)]  # story 5.2
+    assert not any(t for t, _ in marked[:-2])

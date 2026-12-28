@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAiCostData, GetAiCostResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetRunnerProfileData, GetRunnerProfileResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
+import type { GetAiCostData, GetAiCostResponses, GetEditOptionsData, GetEditOptionsErrors, GetEditOptionsResponses, GetFeedbackData, GetFeedbackErrors, GetFeedbackResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetInjuryData, GetInjuryResponses, GetJobData, GetJobErrors, GetJobResponses, GetLastMinuteData, GetLastMinuteResponses, GetMeData, GetMeResponses, GetMoveOptionsData, GetMoveOptionsErrors, GetMoveOptionsResponses, GetNoteData, GetNoteErrors, GetNoteResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPendingActionsData, GetPendingActionsResponses, GetPlanData, GetPlanErrors, GetPlanHistoryData, GetPlanHistoryResponses, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetReviewData, GetReviewErrors, GetReviewResponses, GetRunData, GetRunErrors, GetRunnerProfileData, GetRunnerProfileResponses, GetRunResponses, GetRunsData, GetRunsResponses, GetSickData, GetSickResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostAdvisedRevisionData, PostAdvisedRevisionErrors, PostAdvisedRevisionResponses, PostAiEditData, PostAiEditErrors, PostAiEditResponses, PostAttachmentAnswerData, PostAttachmentAnswerErrors, PostAttachmentAnswerResponses, PostBackToPlanData, PostBackToPlanErrors, PostBackToPlanResponses, PostCancellationData, PostCancellationErrors, PostCancellationResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostConfirmationData, PostConfirmationErrors, PostConfirmationResponses, PostEditData, PostEditErrors, PostEditPreviewData, PostEditPreviewErrors, PostEditPreviewResponses, PostEditResponses, PostFeedbackRelaunchData, PostFeedbackRelaunchErrors, PostFeedbackRelaunchResponses, PostFeedbackStopData, PostFeedbackStopErrors, PostFeedbackStopResponses, PostFeelingData, PostFeelingErrors, PostFeelingResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostInjuryData, PostInjuryErrors, PostInjuryResponses, PostLastMinuteData, PostLastMinuteErrors, PostLastMinuteResponses, PostLaterData, PostLaterErrors, PostLaterResponses, PostMoveData, PostMoveErrors, PostMoveResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostProposalRefusalData, PostProposalRefusalErrors, PostProposalRefusalResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostRevisionData, PostRevisionErrors, PostRevisionResponses, PostSickData, PostSickErrors, PostSickResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutNoteData, PutNoteErrors, PutNoteResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -208,6 +208,7 @@ export const postAbandon = <ThrowOnError extends boolean = false>(options: Optio
  * Post Acceptance
  *
  * « Valider le plan » (FR-7): ACTIVE_PLAN_CONFIRM until the athlete confirms.
+ * A revision answers with the Plan it changed (story 7.4).
  */
 export const postAcceptance = <ThrowOnError extends boolean = false>(options: Options<PostAcceptanceData, ThrowOnError>): RequestResult<PostAcceptanceResponses, PostAcceptanceErrors, ThrowOnError> => (options.client ?? client).post<PostAcceptanceResponses, PostAcceptanceErrors, ThrowOnError>({
     url: '/plans/{plan_id}/acceptance',
@@ -217,6 +218,21 @@ export const postAcceptance = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+/**
+ * Post Revision
+ *
+ * « Revoir le plan » (FR18): the current Plan goes on meanwhile; one already
+ * waiting is opened again, without the LLM.
+ */
+export const postRevision = <ThrowOnError extends boolean = false>(options?: Options<PostRevisionData, ThrowOnError>): RequestResult<PostRevisionResponses, PostRevisionErrors, ThrowOnError> => (options?.client ?? client).post<PostRevisionResponses, PostRevisionErrors, ThrowOnError>({ url: '/revisions', ...options });
+
+/**
+ * Post Back To Plan
+ *
+ * « Revenir au plan » after a failed revision: nothing changed.
+ */
+export const postBackToPlan = <ThrowOnError extends boolean = false>(options: Options<PostBackToPlanData, ThrowOnError>): RequestResult<PostBackToPlanResponses, PostBackToPlanErrors, ThrowOnError> => (options.client ?? client).post<PostBackToPlanResponses, PostBackToPlanErrors, ThrowOnError>({ url: '/revisions/{plan_id}/back', ...options });
 
 /**
  * Post Stop
@@ -231,6 +247,67 @@ export const postStop = <ThrowOnError extends boolean = false>(options: Options<
  * A Séance before it is run: purpose, sensations, Blocs (FR-21).
  */
 export const getWorkout = <ThrowOnError extends boolean = false>(options: Options<GetWorkoutData, ThrowOnError>): RequestResult<GetWorkoutResponses, GetWorkoutErrors, ThrowOnError> => (options.client ?? client).get<GetWorkoutResponses, GetWorkoutErrors, ThrowOnError>({ url: '/workouts/{workout_id}', ...options });
+
+/**
+ * Post Cancellation
+ *
+ * « Annuler la séance »: 409 WORKOUT_NOT_CANCELLABLE once a run holds it.
+ */
+export const postCancellation = <ThrowOnError extends boolean = false>(options: Options<PostCancellationData, ThrowOnError>): RequestResult<PostCancellationResponses, PostCancellationErrors, ThrowOnError> => (options.client ?? client).post<PostCancellationResponses, PostCancellationErrors, ThrowOnError>({ url: '/workouts/{workout_id}/cancellation', ...options });
+
+/**
+ * Get Move Options
+ *
+ * The days of one week, each judged by the server (UX-DR23, UX-DR24).
+ */
+export const getMoveOptions = <ThrowOnError extends boolean = false>(options: Options<GetMoveOptionsData, ThrowOnError>): RequestResult<GetMoveOptionsResponses, GetMoveOptionsErrors, ThrowOnError> => (options.client ?? client).get<GetMoveOptionsResponses, GetMoveOptionsErrors, ThrowOnError>({ url: '/workouts/{workout_id}/move-options', ...options });
+
+/**
+ * Post Move
+ *
+ * « Enregistrer »: 409 MOVE_REFUSED when a safety cap is crossed.
+ */
+export const postMove = <ThrowOnError extends boolean = false>(options: Options<PostMoveData, ThrowOnError>): RequestResult<PostMoveResponses, PostMoveErrors, ThrowOnError> => (options.client ?? client).post<PostMoveResponses, PostMoveErrors, ThrowOnError>({
+    url: '/workouts/{workout_id}/move',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Edit Options
+ */
+export const getEditOptions = <ThrowOnError extends boolean = false>(options: Options<GetEditOptionsData, ThrowOnError>): RequestResult<GetEditOptionsResponses, GetEditOptionsErrors, ThrowOnError> => (options.client ?? client).get<GetEditOptionsResponses, GetEditOptionsErrors, ThrowOnError>({ url: '/workouts/{workout_id}/edit-options', ...options });
+
+/**
+ * Post Edit Preview
+ *
+ * Judged live as the athlete types: nothing is saved.
+ */
+export const postEditPreview = <ThrowOnError extends boolean = false>(options: Options<PostEditPreviewData, ThrowOnError>): RequestResult<PostEditPreviewResponses, PostEditPreviewErrors, ThrowOnError> => (options.client ?? client).post<PostEditPreviewResponses, PostEditPreviewErrors, ThrowOnError>({
+    url: '/workouts/{workout_id}/edit-preview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Edit
+ *
+ * « Enregistrer »: 409 EDIT_REFUSED when a safety cap is crossed.
+ */
+export const postEdit = <ThrowOnError extends boolean = false>(options: Options<PostEditData, ThrowOnError>): RequestResult<PostEditResponses, PostEditErrors, ThrowOnError> => (options.client ?? client).post<PostEditResponses, PostEditErrors, ThrowOnError>({
+    url: '/workouts/{workout_id}/edit',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Get Ai Cost
@@ -252,3 +329,210 @@ export const getPublication = <ThrowOnError extends boolean = false>(options?: O
  * « Resynchroniser »: no Séance twice; refused while publication is off.
  */
 export const postResync = <ThrowOnError extends boolean = false>(options?: Options<PostResyncData, ThrowOnError>): RequestResult<PostResyncResponses, PostResyncErrors, ThrowOnError> => (options?.client ?? client).post<PostResyncResponses, PostResyncErrors, ThrowOnError>({ url: '/publication/resync', ...options });
+
+/**
+ * Get Review
+ *
+ * 409 FEELING_REQUIRED (data.pending: the runs) until every Ressenti is given.
+ */
+export const getReview = <ThrowOnError extends boolean = false>(options: Options<GetReviewData, ThrowOnError>): RequestResult<GetReviewResponses, GetReviewErrors, ThrowOnError> => (options.client ?? client).get<GetReviewResponses, GetReviewErrors, ThrowOnError>({ url: '/plans/{plan_id}/review', ...options });
+
+/**
+ * Get Plan History
+ *
+ * Plan › Historique (story 5.5, FR8): newest first; each opens its Bilan.
+ */
+export const getPlanHistory = <ThrowOnError extends boolean = false>(options?: Options<GetPlanHistoryData, ThrowOnError>): RequestResult<GetPlanHistoryResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPlanHistoryResponses, unknown, ThrowOnError>({ url: '/plan-history', ...options });
+
+/**
+ * Get Pending Actions
+ */
+export const getPendingActions = <ThrowOnError extends boolean = false>(options?: Options<GetPendingActionsData, ThrowOnError>): RequestResult<GetPendingActionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPendingActionsResponses, unknown, ThrowOnError>({ url: '/pending-actions', ...options });
+
+/**
+ * Post Attachment Answer
+ *
+ * « C'est ta séance de … ? » : one tap, then the Ressenti of this run (FR11).
+ */
+export const postAttachmentAnswer = <ThrowOnError extends boolean = false>(options: Options<PostAttachmentAnswerData, ThrowOnError>): RequestResult<PostAttachmentAnswerResponses, PostAttachmentAnswerErrors, ThrowOnError> => (options.client ?? client).post<PostAttachmentAnswerResponses, PostAttachmentAnswerErrors, ThrowOnError>({
+    url: '/attachments/{icu_activity_id}/answer',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Feeling
+ *
+ * One tap, kept for good: sent again, the same Ressenti comes back (FR12).
+ */
+export const postFeeling = <ThrowOnError extends boolean = false>(options: Options<PostFeelingData, ThrowOnError>): RequestResult<PostFeelingResponses, PostFeelingErrors, ThrowOnError> => (options.client ?? client).post<PostFeelingResponses, PostFeelingErrors, ThrowOnError>({
+    url: '/feelings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Run
+ *
+ * 409 FEELING_REQUIRED until the Ressenti is given (AD-23).
+ */
+export const getRun = <ThrowOnError extends boolean = false>(options: Options<GetRunData, ThrowOnError>): RequestResult<GetRunResponses, GetRunErrors, ThrowOnError> => (options.client ?? client).get<GetRunResponses, GetRunErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}', ...options });
+
+/**
+ * Get Feedback
+ */
+export const getFeedback = <ThrowOnError extends boolean = false>(options: Options<GetFeedbackData, ThrowOnError>): RequestResult<GetFeedbackResponses, GetFeedbackErrors, ThrowOnError> => (options.client ?? client).get<GetFeedbackResponses, GetFeedbackErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}/feedback', ...options });
+
+/**
+ * Post Feedback Relaunch
+ *
+ * « Relancer »: twice at most, with an active Plan (FR14).
+ */
+export const postFeedbackRelaunch = <ThrowOnError extends boolean = false>(options: Options<PostFeedbackRelaunchData, ThrowOnError>): RequestResult<PostFeedbackRelaunchResponses, PostFeedbackRelaunchErrors, ThrowOnError> => (options.client ?? client).post<PostFeedbackRelaunchResponses, PostFeedbackRelaunchErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}/feedback/relaunch', ...options });
+
+/**
+ * Post Feedback Stop
+ *
+ * « Arrêter l'analyse »: avis indisponible.
+ */
+export const postFeedbackStop = <ThrowOnError extends boolean = false>(options: Options<PostFeedbackStopData, ThrowOnError>): RequestResult<PostFeedbackStopResponses, PostFeedbackStopErrors, ThrowOnError> => (options.client ?? client).post<PostFeedbackStopResponses, PostFeedbackStopErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}/feedback/stop', ...options });
+
+/**
+ * Get Runs
+ */
+export const getRuns = <ThrowOnError extends boolean = false>(options?: Options<GetRunsData, ThrowOnError>): RequestResult<GetRunsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetRunsResponses, unknown, ThrowOnError>({ url: '/runs', ...options });
+
+/**
+ * Get Note
+ */
+export const getNote = <ThrowOnError extends boolean = false>(options: Options<GetNoteData, ThrowOnError>): RequestResult<GetNoteResponses, GetNoteErrors, ThrowOnError> => (options.client ?? client).get<GetNoteResponses, GetNoteErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}/note', ...options });
+
+/**
+ * Put Note
+ */
+export const putNote = <ThrowOnError extends boolean = false>(options: Options<PutNoteData, ThrowOnError>): RequestResult<PutNoteResponses, PutNoteErrors, ThrowOnError> => (options.client ?? client).put<PutNoteResponses, PutNoteErrors, ThrowOnError>({
+    url: '/runs/{icu_activity_id}/note',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Last Minute
+ *
+ * « Empêchement › Dernière minute »: the Séance the question names (FR17).
+ */
+export const getLastMinute = <ThrowOnError extends boolean = false>(options?: Options<GetLastMinuteData, ThrowOnError>): RequestResult<GetLastMinuteResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetLastMinuteResponses, unknown, ThrowOnError>({ url: '/last-minute', ...options });
+
+/**
+ * Post Last Minute
+ *
+ * « Annuler » or « Déplacer »: a proposal with its why, nothing changed yet.
+ */
+export const postLastMinute = <ThrowOnError extends boolean = false>(options: Options<PostLastMinuteData, ThrowOnError>): RequestResult<PostLastMinuteResponses, PostLastMinuteErrors, ThrowOnError> => (options.client ?? client).post<PostLastMinuteResponses, PostLastMinuteErrors, ThrowOnError>({
+    url: '/last-minute',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Sick
+ *
+ * « Malade »: the alarm signs, and today's Séance if there is one.
+ */
+export const getSick = <ThrowOnError extends boolean = false>(options?: Options<GetSickData, ThrowOnError>): RequestResult<GetSickResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetSickResponses, unknown, ThrowOnError>({ url: '/sick', ...options });
+
+/**
+ * Post Sick
+ *
+ * A protocol proposed with its end date; a new one replaces the open one.
+ */
+export const postSick = <ThrowOnError extends boolean = false>(options: Options<PostSickData, ThrowOnError>): RequestResult<PostSickResponses, PostSickErrors, ThrowOnError> => (options.client ?? client).post<PostSickResponses, PostSickErrors, ThrowOnError>({
+    url: '/sick',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Injury
+ *
+ * « Blessé »: how strong is the pain? Never a diagnosis.
+ */
+export const getInjury = <ThrowOnError extends boolean = false>(options?: Options<GetInjuryData, ThrowOnError>): RequestResult<GetInjuryResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetInjuryResponses, unknown, ThrowOnError>({ url: '/injury', ...options });
+
+/**
+ * Post Injury
+ *
+ * Light: a 7-day protocol; serious or « Autre › Mettre en pause »: the Plan
+ * waits, its Séances leave the watch. Nothing before « Confirmer ».
+ */
+export const postInjury = <ThrowOnError extends boolean = false>(options: Options<PostInjuryData, ThrowOnError>): RequestResult<PostInjuryResponses, PostInjuryErrors, ThrowOnError> => (options.client ?? client).post<PostInjuryResponses, PostInjuryErrors, ThrowOnError>({
+    url: '/injury',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Ai Edit
+ *
+ * « Je regarde ta semaine… »: the answer comes as a proposal (FR22).
+ */
+export const postAiEdit = <ThrowOnError extends boolean = false>(options: Options<PostAiEditData, ThrowOnError>): RequestResult<PostAiEditResponses, PostAiEditErrors, ThrowOnError> => (options.client ?? client).post<PostAiEditResponses, PostAiEditErrors, ThrowOnError>({
+    url: '/ai-edits',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Confirmation
+ *
+ * 409 PROPOSAL_STALE: the effect changed, read it again; PROPOSAL_EXPIRED.
+ */
+export const postConfirmation = <ThrowOnError extends boolean = false>(options: Options<PostConfirmationData, ThrowOnError>): RequestResult<PostConfirmationResponses, PostConfirmationErrors, ThrowOnError> => (options.client ?? client).post<PostConfirmationResponses, PostConfirmationErrors, ThrowOnError>({
+    url: '/proposals/{proposal_id}/confirmation',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Proposal Refusal
+ */
+export const postProposalRefusal = <ThrowOnError extends boolean = false>(options: Options<PostProposalRefusalData, ThrowOnError>): RequestResult<PostProposalRefusalResponses, PostProposalRefusalErrors, ThrowOnError> => (options.client ?? client).post<PostProposalRefusalResponses, PostProposalRefusalErrors, ThrowOnError>({ url: '/proposals/{proposal_id}/refusal', ...options });
+
+/**
+ * Post Advised Revision
+ *
+ * « Revoir le plan » from the advice (story 7.9): a revision starts; refused
+ * (409, RECOVERY_TOO_LATE among others), the advice stays open.
+ */
+export const postAdvisedRevision = <ThrowOnError extends boolean = false>(options: Options<PostAdvisedRevisionData, ThrowOnError>): RequestResult<PostAdvisedRevisionResponses, PostAdvisedRevisionErrors, ThrowOnError> => (options.client ?? client).post<PostAdvisedRevisionResponses, PostAdvisedRevisionErrors, ThrowOnError>({ url: '/proposals/{proposal_id}/revision', ...options });
+
+/**
+ * Post Later
+ *
+ * « Décider plus tard »: kept open, no longer opened by itself (FR20).
+ */
+export const postLater = <ThrowOnError extends boolean = false>(options: Options<PostLaterData, ThrowOnError>): RequestResult<PostLaterResponses, PostLaterErrors, ThrowOnError> => (options.client ?? client).post<PostLaterResponses, PostLaterErrors, ThrowOnError>({ url: '/proposals/{proposal_id}/later', ...options });

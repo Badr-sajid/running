@@ -149,10 +149,13 @@ def fetch_period(
     for activity in activities:
         day = date.fromisoformat(str(activity.get("start_date_local", ""))[:10])
         if activity.get("type") in RUN_TYPES and day >= streams_since:
+            run_id = str(activity["id"])
+            # The laps travel with the streams they index into (silver_lap).
             streams.append(
                 {
-                    "icu_activity_id": str(activity["id"]),
-                    **source.streams(str(activity["id"])),
+                    "icu_activity_id": run_id,
+                    **source.streams(run_id),
+                    "laps": source.laps(run_id),
                 }
             )
     return activities, streams, source.wellness(oldest, newest)

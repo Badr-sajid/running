@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../data/http'
-import { readPlan, regeneratePlan } from '../data/plans'
+import { backToPlan, readPlan, regeneratePlan } from '../data/plans'
 import { useResource } from '../data/useResource'
 import { STEPS, STEP_NAMES } from '../plan/names'
 import { useNavigation } from '../shell/navigation'
@@ -41,20 +41,43 @@ export default function Generating({ planId, onBack, backLabel }: Props) {
     }
   }
 
+  async function back() {
+    setError(null)
+    try {
+      await backToPlan(planId)
+      onBack()
+    } catch {
+      setError('Rien n’a été enregistré : réessaie dans un instant.')
+    }
+  }
+
+  const revising = Boolean(data?.revises_id)
   const done = data?.step ? STEPS.indexOf(data.step as (typeof STEPS)[number]) + 1 : 0
   const guard = data?.error_code?.startsWith('GUARD_')
   return (
     <>
       <div className="screen-header">
         <BackLink to={backLabel} onBack={onBack} />
-        <ScreenTitle>{data?.status === 'failed' ? (guard ? 'Plan impossible' : 'Plan non créé') : 'Création du plan'}</ScreenTitle>
+        <ScreenTitle>
+          {data?.status === 'failed'
+            ? revising
+              ? 'Révision non créée'
+              : guard
+                ? 'Plan impossible'
+                : 'Plan non créé'
+            : revising
+              ? 'Révision du plan'
+              : 'Création du plan'}
+        </ScreenTitle>
       </div>
       {data?.status === 'failed' ? (
         <>
           <p className="body">{data.error_message}</p>
-          <p className="meta">Rien n’a été publié.</p>
+          <p className="meta">{revising ? 'Ton Plan actuel n’a pas changé.' : 'Rien n’a été publié.'}</p>
           {error && <p className="field__error">{error}</p>}
-          {guard ? (
+          {revising ? (
+            <PrimaryButton onPress={back}>Revenir au plan</PrimaryButton>
+          ) : guard ? (
             <PrimaryButton onPress={() => replace('goal')}>Modifier l’objectif</PrimaryButton>
           ) : (
             <PrimaryButton onPress={retry}>Réessayer</PrimaryButton>

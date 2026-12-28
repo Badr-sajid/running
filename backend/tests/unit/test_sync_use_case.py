@@ -44,7 +44,7 @@ def test_a_sync_takes_the_new_runs_and_marks_the_deleted_ones() -> None:
     assert [a["id"] for a in appended["activities"]] == ["i3", "i1"]
     assert appended["absent_activity_ids"] == ["i2"]
     assert store.memory.sync[ATHLETE].reception_ok is True
-    assert store.memory.progress[7] == ("sync", 2, 2, None, None)
+    assert store.memory.progress[7] == ("sync", 3, 3, None, None)
 
 
 def test_a_failed_sync_keeps_its_progress_and_says_why() -> None:
@@ -56,7 +56,7 @@ def test_a_failed_sync_keeps_its_progress_and_says_why() -> None:
 
     status = store.memory.sync[ATHLETE]
     assert (status.reception_ok, status.reception_code) == (False, "INTERVALS_QUOTA")
-    assert store.memory.progress[8] == ("sync", 0, 2, "ingestion", "INTERVALS_QUOTA")
+    assert store.memory.progress[8] == ("sync", 0, 3, "ingestion", "INTERVALS_QUOTA")
     assert reader.transformer.builds == builds
 
 
@@ -100,5 +100,5 @@ def test_before_the_import_a_sync_reports_nothing() -> None:
     run_sync(store, reader, jobs, clock, ATHLETE, 9)
 
     assert store.memory.sync == {}
-    assert store.memory.progress[9] == ("sync", 2, 2, None, None)
+    assert store.memory.progress[9] == ("sync", 3, 3, None, None)
     assert reader.bronze.appends == [] and reader.transformer.builds == 0

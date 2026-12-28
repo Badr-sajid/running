@@ -9,22 +9,37 @@ from pydantic import BaseModel, Field
 
 from running.api.problems import problems
 from running.api.services import S
-from running.application import ai_cost, plans, publication
+from running.application import (
+    ai_cost,
+    disruption,
+    edit_workout,
+    plans,
+    publication,
+    review,
+    revision,
+)
+from running.application.cap_warning import plan_cap_warnings
+from running.application.run_detail import run_of_workout
+from running.application.run_list import RunItem, free_runs_by_week
 from running.domain.hr_zones import to_five
-from running.domain.intensity import approx_pace
+from running.domain.intensity import IntensityRef, approx_pace
 from running.domain.parameters import Parameters
-from running.domain.plan import PlanRecord, StoredWorkout
+from running.domain.plan import CANCEL_REASONS, PlanRecord, PlanStatus, StoredWorkout
 from running.domain.session import (
     SENSATIONS,
     PlannedRepeat,
     PlannedStep,
     SessionType,
+    Volume,
+    VolumeUnit,
 )
 from running.domain.vdot import LIMITS
 
 router = APIRouter()
 Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-Card = Literal["none", "generating", "failed", "proposed", "active", "stopped"]
+Card = Literal[
+    "none", "generating", "failed", "proposed", "active", "suspended", "stopped"
+]
 
 
 # --- models ---
@@ -43,6 +58,7 @@ class GoalIn(BaseModel):
     target_day: date
     max_sessions_per_week: int = Field(ge=1, le=7)
     secondary: list[str] = Field(default=[], max_length=5)
+    race: bool = False  # « C'est une épreuve » (story 5.1)
     # Shown from the Profil; sent back only when changed here (story 3.5).
     available_days: list[Day] | None = None
     long_run_day: Day | None = None
@@ -55,6 +71,7 @@ class GoalOut(BaseModel):
     target_day: date
     max_sessions_per_week: int
     secondary: list[str]
+    race: bool
 
 
 class GoalCreated(BaseModel):
@@ -109,6 +126,17 @@ class WorkoutSummary(BaseModel):
     distance_m: int
     duration_s: int
     status: str
+    # ⚠️ grown past the per-run cap after a missed Séance (story 4.10), one line
+    cap_warning: str | None = None
+
+
+class FreeRunOut(BaseModel):
+    """A Course libre at its date: shown, never counted (story 4.12)."""
+
+    icu_activity_id: str
+    day: date
+    feeling_pending: bool  # « Ressenti à donner », no figure
+    distance_m: int | None
 
 
 class WeekOut(BaseModel):
@@ -116,8 +144,11 @@ class WeekOut(BaseModel):
     distance_m: int
     duration_s: int
     light: bool
+    taper: bool = False  # « affûtage » (story 5.2): not « allégée »
+    recovery: bool = False  # « reprise » (story 7.6, AD-28)
     current: bool
     workouts: list[WorkoutSummary]
+    free_runs: list[FreeRunOut] = []
 
 
 class PaceOut(BaseModel):
@@ -151,6 +182,18 @@ class PlanOut(BaseModel):
     stale: StaleOut | None
     created_at: datetime
     activated_at: datetime | None
+    # A revision of the current Plan (stories 7.3, 7.4).
+    revises_id: UUID | None = None
+    not_kept: list[str] = []  # the Séances changed by hand it does not keep
+    resuming: bool = False  # « Reprendre » a Plan in pause (story 7.5)
+
+
+class RevisionOut(BaseModel):
+    """« Revoir le plan »: generating, to read, or failed with its cause."""
+
+    plan_id: UUID
+    status: Literal["generating", "proposed", "failed"]
+    error_message: str | None
 
 
 class PlanRef(BaseModel):
@@ -173,6 +216,20 @@ class ActiveOut(BaseModel):
     days_to_goal: int
     today: WorkoutSummary | None
     next: WorkoutSummary | None
+    week_done: int  # progress of the week: réalisées over planned (UX-DR29)
+    week_total: int
+    awaiting_race: bool = False  # « J'attends ta dernière course » (story 5.3)
+
+
+class SuspendedOut(BaseModel):
+    """« Plan en pause » (story 7.2): no Séance du jour, its reason instead."""
+
+    plan_id: UUID
+    reason: str
+    since: date
+    # A serious injury in progress: Nouvel Objectif reminds to consult.
+    consult: str | None
+    target_day: date
 
 
 class PlanStateOut(BaseModel):
@@ -184,7 +241,13 @@ class PlanStateOut(BaseModel):
     proposed_plan_id: UUID | None
     active: ActiveOut | None
     stopped_plan_id: UUID | None
+    # The stopped Plan went to its end (story 4.9), rather than being stopped.
+    stopped_finished: bool
     goal_id: UUID | None
+    suspended: SuspendedOut | None = None
+    revision: RevisionOut | None = None
+    # Cancelled by the date of its Objectif while in pause (story 7.2).
+    stopped_expired: bool = False
 
 
 class StepOut(BaseModel):
@@ -212,6 +275,10 @@ class WorkoutOut(WorkoutSummary):
     blocks: list[BlockOut]
     is_today: bool
     is_past: bool
+    can_cancel: bool  # « Annuler la séance »: to come, no run yet (story 4.11)
+    can_edit: bool  # « Modifier » › « Déplacer »: not the Épreuve (story 6.1)
+    cancel_reason: str | None
+    run_id: str | None  # the run that made it réalisée: its screen (story 4.4)
 
 
 class AiCostOut(BaseModel):
@@ -259,10 +326,13 @@ def _goal(record) -> GoalOut:
         target_day=g.target_day,
         max_sessions_per_week=g.max_sessions_per_week,
         secondary=list(g.secondary),
+        race=g.race,
     )
 
 
-def _summary(w: StoredWorkout) -> WorkoutSummary:
+def _summary(
+    w: StoredWorkout, warnings: dict[UUID, str] | None = None
+) -> WorkoutSummary:
     return WorkoutSummary(
         id=w.id,
         day=w.day,
@@ -273,6 +343,7 @@ def _summary(w: StoredWorkout) -> WorkoutSummary:
         distance_m=w.distance_m,
         duration_s=w.duration_s,
         status=w.status.value,
+        cap_warning=(warnings or {}).get(w.id),
     )
 
 
@@ -294,7 +365,11 @@ def _step(step: PlannedStep, threshold: int, p: Parameters) -> StepOut:
     )
 
 
-def _plan_out(detail: plans.PlanDetail) -> PlanOut:
+def _plan_out(
+    detail: plans.PlanDetail,
+    warnings: dict[UUID, str] | None = None,
+    free: dict[date, list[RunItem]] | None = None,
+) -> PlanOut:
     plan: PlanRecord = detail.plan
     current = detail.today
     return PlanOut(
@@ -318,8 +393,19 @@ def _plan_out(detail: plans.PlanDetail) -> PlanOut:
                 distance_m=w.distance_m,
                 duration_s=w.duration_s,
                 light=w.light,
+                taper=w.taper,
+                recovery=w.recovery,
                 current=w.monday <= current < w.monday + timedelta(days=7),
-                workouts=[_summary(x) for x in w.workouts],
+                workouts=[_summary(x, warnings) for x in w.workouts],
+                free_runs=[
+                    FreeRunOut(
+                        icu_activity_id=r.icu_activity_id,
+                        day=r.day,
+                        feeling_pending=r.feeling_pending,
+                        distance_m=r.distance_m,
+                    )
+                    for r in (free or {}).get(w.monday, [])
+                ],
             )
             for w in detail.weeks
         ],
@@ -328,6 +414,9 @@ def _plan_out(detail: plans.PlanDetail) -> PlanOut:
         else None,
         created_at=plan.created_at,
         activated_at=plan.activated_at,
+        revises_id=plan.revises_id,
+        not_kept=list(detail.not_kept),
+        resuming=detail.resuming,
     )
 
 
@@ -336,11 +425,25 @@ def _generation(plan: PlanRecord) -> Generation:
 
 
 def _detail(s: S, plan_id: UUID) -> PlanOut:
-    return _plan_out(
-        plans.plan_detail(
-            s.store, s.decision_facts, s.clock, s.current_athlete(), plan_id
-        )
+    athlete_id = s.current_athlete()
+    detail = plans.plan_detail(s.store, s.decision_facts, s.clock, athlete_id, plan_id)
+    active = detail.plan.status is PlanStatus.ACTIVE
+    warnings = (
+        plan_cap_warnings(s.store, s.decision_facts, s.clock, athlete_id)
+        if active
+        else {}
     )
+    free = (
+        free_runs_by_week(
+            s.store,
+            athlete_id,
+            detail.weeks[0].monday,
+            detail.weeks[-1].monday + timedelta(days=6),
+        )
+        if active and detail.weeks
+        else {}
+    )
+    return _plan_out(detail, warnings, free)
 
 
 # --- endpoints ---
@@ -376,6 +479,7 @@ def post_goal(body: GoalIn, s: S) -> GoalCreated:
             target_day=body.target_day,
             max_sessions_per_week=body.max_sessions_per_week,
             secondary=tuple(body.secondary),
+            race=body.race,
             available_days=frozenset(body.available_days)
             if body.available_days
             else None,
@@ -435,6 +539,11 @@ def get_plan_state(s: S) -> PlanStateOut:
     athlete_id = s.current_athlete()
     state = plans.plan_state(s.store, athlete_id)
     active = plans.overview(s.store, s.clock, athlete_id) if state.active else None
+    warnings = (
+        plan_cap_warnings(s.store, s.decision_facts, s.clock, athlete_id)
+        if active
+        else {}
+    )
     if state.generating:
         card: Card = "generating"
     elif state.proposed:
@@ -443,6 +552,8 @@ def get_plan_state(s: S) -> PlanStateOut:
         card = "failed"
     elif active:
         card = "active"
+    elif state.suspended:
+        card = "suspended"
     elif state.stopped:
         card = "stopped"
     else:
@@ -471,13 +582,44 @@ def get_plan_state(s: S) -> PlanStateOut:
             plan_id=active.plan.id,
             target_day=active.goal.goal.target_day,
             days_to_goal=active.days_to_goal,
-            today=_summary(active.today_workout) if active.today_workout else None,
-            next=_summary(active.next_workout) if active.next_workout else None,
+            today=_summary(active.today_workout, warnings)
+            if active.today_workout
+            else None,
+            next=_summary(active.next_workout, warnings)
+            if active.next_workout
+            else None,
+            week_done=active.week_done,
+            week_total=active.week_total,
+            awaiting_race=active.awaiting_race,
         )
         if active
         else None,
         stopped_plan_id=state.stopped.id if state.stopped else None,
+        stopped_finished=state.stopped is not None
+        and state.stopped.status is PlanStatus.FINISHED,
         goal_id=state.goal.id if state.goal else None,
+        suspended=_suspended(s, athlete_id, state.suspended)
+        if state.suspended
+        else None,
+        stopped_expired=state.stopped_expired,
+        revision=RevisionOut(
+            plan_id=state.revision.id,
+            status=state.revision.status.value,  # type: ignore[arg-type]
+            error_message=state.revision.error_message,
+        )
+        if state.revision
+        else None,
+    )
+
+
+def _suspended(s: S, athlete_id: UUID, plan: PlanRecord) -> SuspendedOut:
+    why = plans.suspension(s.store, athlete_id, plan.id)
+    return SuspendedOut(
+        plan_id=plan.id,
+        reason=why.reason,
+        since=why.since,
+        consult=disruption.CONSULT if why.serious else None,
+        target_day=why.target_day,
     )
 
 
@@ -534,8 +676,9 @@ def post_abandon(plan_id: UUID, s: S) -> Response:
 
 @router.post("/plans/{plan_id}/acceptance", responses=problems(409))
 def post_acceptance(plan_id: UUID, body: Acceptance, s: S) -> PlanOut:
-    """« Valider le plan » (FR-7): ACTIVE_PLAN_CONFIRM until the athlete confirms."""
-    plans.accept(
+    """« Valider le plan » (FR-7): ACTIVE_PLAN_CONFIRM until the athlete confirms.
+    A revision answers with the Plan it changed (story 7.4)."""
+    accepted = plans.accept(
         s.store,
         s.decision_facts,
         s.jobs(),
@@ -544,7 +687,31 @@ def post_acceptance(plan_id: UUID, body: Acceptance, s: S) -> PlanOut:
         plan_id,
         body.replace_active,
     )
-    return _detail(s, plan_id)
+    return _detail(s, accepted.id)
+
+
+@router.post(
+    "/revisions", status_code=status.HTTP_202_ACCEPTED, responses=problems(409, 422)
+)
+def post_revision(s: S) -> Generation:
+    """« Revoir le plan » (FR18): the current Plan goes on meanwhile; one already
+    waiting is opened again, without the LLM."""
+    return _generation(
+        revision.request(
+            s.store, s.decision_facts, s.jobs(), s.clock, s.current_athlete()
+        )
+    )
+
+
+@router.post(
+    "/revisions/{plan_id}/back",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problems(404),
+)
+def post_back_to_plan(plan_id: UUID, s: S) -> Response:
+    """« Revenir au plan » after a failed revision: nothing changed."""
+    revision.back_to_plan(s.store, s.current_athlete(), plan_id, s.clock.now())
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/plans/{plan_id}/stop", responses=problems(409))
@@ -567,14 +734,207 @@ def get_workout(workout_id: UUID, s: S) -> WorkoutOut:
         for b in workout.blocks
     ]
     return WorkoutOut(
-        **_summary(workout).model_dump(),
+        **_summary(
+            workout,
+            plan_cap_warnings(s.store, s.decision_facts, s.clock, athlete_id),
+        ).model_dump(),
         plan_id=plan.id,
         sensations=SENSATIONS[workout.ref],
         justification=workout.justification,
         blocks=blocks,
         is_today=workout.day == today,
         is_past=workout.day < today,
+        run_id=run_of_workout(s.store, athlete_id, workout.id),
+        can_cancel=plans.can_cancel(s.store, s.clock, athlete_id, workout),
+        can_edit=edit_workout.editable(s.store, s.clock, athlete_id, workout),
+        cancel_reason=CANCEL_REASONS.get(str(workout.snapshot.get("cancel_reason", "")))
+        if workout.status.value == "cancelled"
+        else None,
     )
+
+
+@router.post("/workouts/{workout_id}/cancellation", responses=problems(404, 409))
+def post_cancellation(workout_id: UUID, s: S) -> WorkoutOut:
+    """« Annuler la séance »: 409 WORKOUT_NOT_CANCELLABLE once a run holds it."""
+    plans.cancel_workout(s.store, s.jobs(), s.clock, s.current_athlete(), workout_id)
+    return get_workout(workout_id, s)
+
+
+# --- Move a Séance (story 6.1) ---
+
+
+class JudgedOut(BaseModel):
+    blocking: list[str]  # a safety cap named with the gap: « Enregistrer » off
+    warnings: list[str]  # a weekly volume crossed: saved anyway
+    infos: list[str]  # off the athlete's habits: the Profil does not change
+
+
+class DayOptionOut(BaseModel):
+    day: date
+    state: Literal["current", "possible", "disabled"]
+    reason: str | None
+    judged: JudgedOut
+
+
+class MoveOptionsOut(BaseModel):
+    week: date
+    previous_week: date | None
+    next_week: date | None
+    days: list[DayOptionOut]
+
+
+class MoveIn(BaseModel):
+    day: date
+
+
+class EditedOut(BaseModel):
+    workout: WorkoutOut
+    judged: JudgedOut
+
+
+def _judged(j: edit_workout.Judged) -> JudgedOut:
+    return JudgedOut(
+        blocking=list(j.blocking), warnings=list(j.warnings), infos=list(j.infos)
+    )
+
+
+@router.get("/workouts/{workout_id}/move-options", responses=problems(404, 409))
+def get_move_options(
+    workout_id: UUID, s: S, week: date | None = None
+) -> MoveOptionsOut:
+    """The days of one week, each judged by the server (UX-DR23, UX-DR24)."""
+    o = edit_workout.move_options(
+        s.store, s.decision_facts, s.clock, s.current_athlete(), workout_id, week
+    )
+    return MoveOptionsOut(
+        week=o.week,
+        previous_week=o.previous_week,
+        next_week=o.next_week,
+        days=[
+            DayOptionOut(
+                day=d.day, state=d.state, reason=d.reason, judged=_judged(d.judged)
+            )
+            for d in o.days
+        ],
+    )
+
+
+@router.post("/workouts/{workout_id}/move", responses=problems(404, 409))
+def post_move(workout_id: UUID, body: MoveIn, s: S) -> EditedOut:
+    """« Enregistrer »: 409 MOVE_REFUSED when a safety cap is crossed."""
+    _, judged = edit_workout.move_workout(
+        s.store,
+        s.decision_facts,
+        s.jobs(),
+        s.clock,
+        s.current_athlete(),
+        workout_id,
+        body.day,
+    )
+    return EditedOut(workout=get_workout(workout_id, s), judged=_judged(judged))
+
+
+# --- Modifier à la main (story 6.2) ---
+
+
+class RefOptionOut(BaseModel):
+    ref: str
+    target: StepOut  # the target this intensity gives: never a free value
+
+
+class KindOptionOut(BaseModel):
+    kind: SessionType
+    refs: list[RefOptionOut]
+
+
+class EditOptionsOut(BaseModel):
+    kind: SessionType
+    ref: str
+    volume_amount: int
+    volume_unit: Literal["m", "s"]
+    kinds: list[KindOptionOut]
+
+
+class EditIn(BaseModel):
+    kind: SessionType
+    ref: str
+    volume_amount: int = Field(gt=0)
+    volume_unit: Literal["m", "s"]
+
+    def edit(self) -> edit_workout.Edit:
+        try:
+            ref = IntensityRef(self.ref)
+        except ValueError as unknown:
+            raise plans.PlanError(
+                "EDIT_INVALID", "Choisis une intensité de la liste."
+            ) from unknown
+        return edit_workout.Edit(
+            self.kind, ref, Volume(self.volume_amount, VolumeUnit(self.volume_unit))
+        )
+
+
+class EditPreviewOut(BaseModel):
+    name: str
+    distance_m: int
+    duration_s: int
+    judged: JudgedOut
+
+
+@router.get("/workouts/{workout_id}/edit-options", responses=problems(404, 409))
+def get_edit_options(workout_id: UUID, s: S) -> EditOptionsOut:
+    o = edit_workout.edit_options(s.store, s.clock, s.current_athlete(), workout_id)
+    return EditOptionsOut(
+        kind=o.current.kind,
+        ref=o.current.ref.value,
+        volume_amount=o.current.volume.amount,
+        volume_unit=o.current.volume.unit.value,
+        kinds=[
+            KindOptionOut(
+                kind=kind,
+                refs=[
+                    RefOptionOut(
+                        ref=ref.value, target=_step(step, o.threshold_s_per_km, o.p)
+                    )
+                    for ref, step in refs.items()
+                ],
+            )
+            for kind, refs in o.targets.items()
+        ],
+    )
+
+
+@router.post("/workouts/{workout_id}/edit-preview", responses=problems(404, 409, 422))
+def post_edit_preview(workout_id: UUID, body: EditIn, s: S) -> EditPreviewOut:
+    """Judged live as the athlete types: nothing is saved."""
+    edited, judged = edit_workout.preview_edit(
+        s.store,
+        s.decision_facts,
+        s.clock,
+        s.current_athlete(),
+        workout_id,
+        body.edit(),
+    )
+    return EditPreviewOut(
+        name=str(edited.snapshot.get("name", "")),
+        distance_m=edited.distance_m,
+        duration_s=edited.duration_s,
+        judged=_judged(judged),
+    )
+
+
+@router.post("/workouts/{workout_id}/edit", responses=problems(404, 409, 422))
+def post_edit(workout_id: UUID, body: EditIn, s: S) -> EditedOut:
+    """« Enregistrer »: 409 EDIT_REFUSED when a safety cap is crossed."""
+    _, judged = edit_workout.save_edit(
+        s.store,
+        s.decision_facts,
+        s.jobs(),
+        s.clock,
+        s.current_athlete(),
+        workout_id,
+        body.edit(),
+    )
+    return EditedOut(workout=get_workout(workout_id, s), judged=_judged(judged))
 
 
 @router.get("/ai-cost")
@@ -619,3 +979,126 @@ def post_resync(s: S) -> JobAccepted:
     return JobAccepted(
         job_id=publication.resync(s.store, s.jobs(), s.clock, s.current_athlete())
     )
+
+
+# --- The Bilan (story 5.4) ---
+
+
+class CancelledOut(BaseModel):
+    name: str
+    day: date
+    reason: str
+
+
+class RecordOut(BaseModel):
+    distance_m: int
+    time_s: int
+    day: date
+
+
+class FreeRunLine(BaseModel):
+    icu_activity_id: str
+    day: date
+    distance_m: int
+    feeling: Literal["easy", "normal", "hard"]
+
+
+class ReviewOut(BaseModel):
+    """Frozen once, without AI (FR8, AR28, UX-DR28)."""
+
+    plan_id: UUID
+    ended: Literal["finished", "cancelled"]
+    first_day: date
+    last_day: date
+    goal_distance_m: int
+    goal_time_s: int
+    race: bool
+    chrono_s: int | None  # None: « pas de chrono »
+    planned_m: int
+    done_m: int
+    sessions_planned: int
+    sessions_done: int
+    sessions_missed: int
+    cancelled: list[CancelledOut]
+    compliance_pct: int | None
+    evaluated: int
+    not_evaluable: int
+    ctl_start: float | None = Field(description="Indicative only (AD-26).")
+    ctl_end: float | None = Field(description="Indicative only (AD-26).")
+    records: list[RecordOut]
+    feelings: dict[str, int]
+    free_runs: list[FreeRunLine]
+    partial: bool  # intervals.icu did not answer: the runs received only
+
+
+@router.get("/plans/{plan_id}/review", responses=problems(404, 409))
+def get_review(plan_id: UUID, s: S) -> ReviewOut:
+    """409 FEELING_REQUIRED (data.pending: the runs) until every Ressenti is given."""
+    r = review.plan_review(
+        s.store,
+        s.decision_facts,
+        s.descriptive_facts,
+        s.clock,
+        s.current_athlete(),
+        plan_id,
+    )
+    return ReviewOut(
+        plan_id=UUID(r.plan_id),
+        ended=r.ended,  # type: ignore[arg-type]
+        first_day=r.first_day,
+        last_day=r.last_day,
+        goal_distance_m=r.goal_distance_m,
+        goal_time_s=r.goal_time_s,
+        race=r.race,
+        chrono_s=r.chrono_s,
+        planned_m=r.planned_m,
+        done_m=r.done_m,
+        sessions_planned=r.sessions_planned,
+        sessions_done=r.sessions_done,
+        sessions_missed=r.sessions_missed,
+        cancelled=[CancelledOut(**c.__dict__) for c in r.cancelled],
+        compliance_pct=r.compliance_pct,
+        evaluated=r.evaluated,
+        not_evaluable=r.not_evaluable,
+        ctl_start=r.ctl_start,
+        ctl_end=r.ctl_end,
+        records=[RecordOut(**e.__dict__) for e in r.records],
+        feelings=r.feelings,
+        free_runs=[
+            FreeRunLine(
+                icu_activity_id=f.icu_activity_id,
+                day=f.day,
+                distance_m=f.distance_m,
+                feeling=f.feeling.value,  # type: ignore[arg-type]
+            )
+            for f in r.free_runs
+        ],
+        partial=r.partial,
+    )
+
+
+class PastPlanOut(BaseModel):
+    plan_id: UUID
+    ended: Literal["finished", "cancelled"]
+    first_day: date
+    last_day: date
+    weeks: int
+    goal_distance_m: int
+    race: bool
+
+
+@router.get("/plan-history")
+def get_plan_history(s: S) -> list[PastPlanOut]:
+    """Plan › Historique (story 5.5, FR8): newest first; each opens its Bilan."""
+    return [
+        PastPlanOut(
+            plan_id=p.plan_id,
+            ended=p.ended,  # type: ignore[arg-type]
+            first_day=p.first_day,
+            last_day=p.last_day,
+            weeks=(p.last_day - p.first_day).days // 7 + 1,
+            goal_distance_m=p.goal_distance_m,
+            race=p.race,
+        )
+        for p in review.history(s.store, s.clock, s.current_athlete())
+    ]

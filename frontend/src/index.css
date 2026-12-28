@@ -499,6 +499,16 @@ input {
   padding-left: var(--space-4);
 }
 
+.race-badge {
+  align-self: flex-start;
+  width: fit-content;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  border: 1px solid var(--color-ink-secondary);
+  font: var(--type-label);
+}
+
 .tag {
   color: var(--color-ink-secondary);
   font: var(--type-label);
@@ -553,4 +563,223 @@ fieldset.field {
   border: 0;
   padding: 0;
   margin: 0;
+}
+
+/* Ressenti (UX-DR32): three large taps; one column in large text */
+.feeling-options {
+  display: grid;
+  /* 6rem grows with the iOS text size: at 200 % the options stack in one column */
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--space-2);
+}
+
+.feeling-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 5.5rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+  color: inherit;
+  font: inherit;
+}
+
+.feeling-option__emoji {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* The run of a Séance (stories 4.4 to 4.6): a verdict is a word, the icon helps */
+.verdict {
+  font-weight: 600;
+}
+
+.verdict--respected {
+  color: var(--color-success);
+}
+
+.verdict--off_target {
+  color: var(--color-warning);
+}
+
+.verdict--not_judged {
+  color: var(--color-ink-secondary);
+  font-weight: 400;
+}
+
+.figure-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.figure-main__value {
+  font: var(--type-metric-xl);
+  letter-spacing: var(--letter-tight);
+  color: var(--color-ink);
+}
+
+.state-of-day {
+  font: var(--type-metric-sm);
+  color: var(--color-ink);
+}
+
+.run-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  font: var(--type-link);
+  color: var(--color-primary-ink);
+}
+
+/* « Mon avis (IA) »: three labelled parts */
+.feedback {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.feedback dt {
+  font: var(--type-label);
+  color: var(--color-ink-secondary);
+  margin-top: var(--space-2);
+}
+
+.feedback dd {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--color-ink-body);
+}
+
+/* ⚠️ a Séance past its cap (story 4.10): one line, a warning, no proposal */
+.cap-warning {
+  display: block;
+  margin: 0;
+  font: var(--type-body-sm);
+  color: var(--color-warning);
+}
+
+/* The week in segments (UX-DR29) */
+.week-progress {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.week-progress__segment {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-xs);
+  background: var(--color-border);
+}
+
+.week-progress__segment--done {
+  background: var(--color-success);
+}
+
+/* The graph of a run (story 4.17): thin marks, recessive axes, text in text inks */
+.run-chart {
+  margin: 0 0 var(--space-3);
+}
+
+.run-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.run-chart__line {
+  fill: none;
+  stroke: var(--color-primary-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.run-chart__band {
+  fill: var(--color-success-soft);
+}
+
+.run-chart__axis {
+  stroke: var(--color-border);
+}
+
+.run-chart__tick,
+.run-chart__mark {
+  font: var(--type-micro);
+  fill: var(--color-ink-secondary);
+}
+
+.run-chart__dot {
+  fill: var(--color-ink);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
+.run-chart__dot--off {
+  fill: var(--color-warning);
+}
+
+/* A radio choice, the whole row tappable (story 5.1). */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font: var(--type-body);
+}
+
+/* « Déplacer » (story 6.1, UX-DR23): two arrows change the week. */
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.icon-button {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  background: none;
+  font: var(--type-title-md);
+  color: var(--color-primary-ink);
+}
+
+.icon-button:disabled {
+  color: var(--color-ink-secondary);
+  opacity: 0.4;
+}
+
+.day-option {
+  justify-content: space-between;
+}
+
+.day-option:disabled {
+  color: var(--color-ink-secondary);
+}
+
+.day-option--chosen {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: -2px;
+}
+
+/* « Modifier à la main » (story 6.2): the volume and its unit side by side. */
+.edit-volume {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+/* A proposal (story 6.3, UX-DR26): each Séance before and after. */
+.proposal-change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
 }
