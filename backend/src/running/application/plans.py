@@ -537,6 +537,9 @@ def _run_generation(
         settings = _settings(tx, athlete_id, plan)
         day = today(tx, clock, athlete_id)
         races = _races_run(tx, athlete_id)
+        from running.application.disruption import illness  # disruption uses plans
+
+        sick = illness(tx, clock, athlete_id, settings.parameters)
     done = _done(facts, day, races)
     plan = _progress(store, clock, athlete_id, plan, "profile", job_id)
     method = choose(list(done), day, settings.parameters)
@@ -554,6 +557,7 @@ def _run_generation(
         instructions=plan.instructions,
         realistic_time_s=plan.realistic_time_s,
         previous=_previous(store, facts, clock, athlete_id),
+        illness=sick,
     )
 
     def log(call: CallLog) -> None:

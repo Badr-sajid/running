@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from running.api.plans import WorkoutSummary, _summary
 from running.api.problems import problems
 from running.api.services import S
-from running.application import disruption, proposals
+from running.application import disruption, plans, proposals
 from running.domain.proposal import ProposalKind
 
 
@@ -45,6 +45,16 @@ class LastMinuteOut(BaseModel):
 
 class LastMinuteIn(BaseModel):
     choice: Literal["cancel", "move"]
+
+
+class SickOut(BaseModel):
+    alarm_signs: str  # shown before the buttons (FR17)
+    today: WorkoutSummary | None  # today's Séance: shortened or cancelled if mild
+
+
+class SickIn(BaseModel):
+    fever: bool  # « fièvre ou symptômes sous le cou »
+    today_choice: Literal["shorten", "cancel"] | None = None
 
 
 class ConfirmationIn(BaseModel):
@@ -97,6 +107,32 @@ def post_last_minute(body: LastMinuteIn, s: S) -> PendingProposalOut:
     """« Annuler » or « Déplacer »: a proposal with its why, nothing changed yet."""
     proposal, effect = disruption.propose_last_minute(
         s.store, s.decision_facts, s.clock, s.current_athlete(), body.choice
+    )
+    return proposal_out(proposals.Shown(proposal, effect))
+
+
+@router.get("/sick")
+def get_sick(s: S) -> SickOut:
+    """« Malade »: the alarm signs, and today's Séance if there is one."""
+    target = disruption.last_minute_target(s.store, s.clock, s.current_athlete())
+    today = plans.local_today(s.store, s.clock, s.current_athlete())
+    w = target.workout
+    return SickOut(
+        alarm_signs=disruption.ALARM_SIGNS,
+        today=_summary(w) if w is not None and w.day == today else None,
+    )
+
+
+@router.post("/sick", status_code=status.HTTP_201_CREATED, responses=problems(409))
+def post_sick(body: SickIn, s: S) -> PendingProposalOut:
+    """A protocol proposed with its end date; a new one replaces the open one."""
+    proposal, effect = disruption.propose_sick(
+        s.store,
+        s.decision_facts,
+        s.clock,
+        s.current_athlete(),
+        body.fever,
+        body.today_choice,
     )
     return proposal_out(proposals.Shown(proposal, effect))
 

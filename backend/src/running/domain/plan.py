@@ -122,4 +122,5 @@ CANCEL_REASONS = {
     "athlete": "Annulée par toi.",
     "plan_stopped": "Plan arrêté.",
     "disruption": "Annulée : empêchement.",
+    "sick": "Annulée : malade.",
 }

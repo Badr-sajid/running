@@ -1,21 +1,29 @@
 import {
   getLastMinute,
+  getSick,
   getPendingActions,
   postConfirmation,
   postLastMinute,
   postLater,
   postProposalRefusal,
+  postSick,
   type LastMinuteOut,
+  type SickOut,
   type PendingProposalOut as ProposalOut,
 } from '../api'
 import { send } from './http'
 
-export type { LastMinuteOut, ProposalOut }
+export type { LastMinuteOut, ProposalOut, SickOut }
 
 // « Empêchement › Dernière minute » (story 6.3): the Séance named, then a proposal.
 export const readLastMinute = () => send((signal) => getLastMinute({ signal }))
 export const proposeLastMinute = (choice: 'cancel' | 'move') =>
   send((signal) => postLastMinute({ body: { choice }, signal }))
+
+// « Malade » (story 6.5): the alarm signs first, then one or two questions.
+export const readSick = () => send((signal) => getSick({ signal }))
+export const proposeSick = (fever: boolean, todayChoice: 'shorten' | 'cancel' | null) =>
+  send((signal) => postSick({ body: { fever, today_choice: todayChoice }, signal }))
 
 // A proposal (stories 6.3, 6.4): confirmed with the digest of the effect shown.
 const path = (id: string) => ({ path: { proposal_id: id } })

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getEditOptions, getLastMinute, getPendingActions, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postRefusal } from '../api'
+import { getEditOptions, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
 import App from '../App'
 import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PendingProposalOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -475,6 +475,34 @@ test('an open proposal opens by itself once nothing else waits', async () => {
   render(<App />)
   const sheet = await screen.findByRole('dialog')
   expect(within(sheet).getByText('Footing 8 km du mardi 29')).toBeDefined()
+})
+
+test('« Malade »: the alarm signs come before the buttons, then today’s Séance is asked about', async () => {
+  await openToCome(toCome())
+  vi.mocked(getSick).mockResolvedValue(answered({ alarm_signs: 'Consulte un médecin sans attendre en cas de douleur dans la poitrine.', today }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Empêchement' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Malade' }))
+  const signs = await screen.findByText(/Consulte un médecin/)
+  const yes = screen.getByRole('button', { name: 'Oui' })
+  expect(signs.compareDocumentPosition(yes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Non' }))
+  expect(await screen.findByText(/« Footing 8 km » aujourd’hui : la raccourcir d’un tiers en footing, ou l’annuler \?/)).toBeDefined()
+  vi.mocked(postSick).mockResolvedValue(
+    answered(
+      disruption({
+        subject: 'Malade depuis le mardi 29',
+        why: 'Symptômes au-dessus du cou seulement : ta Séance du jour devient un footing raccourci d’un tiers, puis endurance seule jusqu’au samedi 2. Retour à la normale le dimanche 3.',
+        ends_on: '2027-01-02',
+        changes: [{ workout_id: 'w1', name: 'Footing 8 km', day: '2026-12-29', distance_m: 8000, after_name: 'Footing 5,4 km', after_day: '2026-12-29', after_distance_m: 5400 }],
+      }),
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'La raccourcir' }))
+  expect(postSick).toHaveBeenCalledWith(expect.objectContaining({ body: { fever: false, today_choice: 'shorten' } }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText('Jusqu’au samedi 2 janvier.')).toBeDefined()
+  expect(within(sheet).getByText(/Après : Footing 5,4 km/)).toBeDefined()
 })
 
 test('a run arrived first: the cancellation is refused and the screen updates', async () => {

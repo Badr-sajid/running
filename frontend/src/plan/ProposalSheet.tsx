@@ -78,7 +78,8 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
   const later = () => {
     laterProposal(shown.id).then(onLater, onLater)
   }
-  const empty = shown.changes.length === 0
+  // A protocol with nothing to change still starts with « Confirmer » (story 6.5).
+  const empty = shown.changes.length === 0 && !shown.ends_on
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby="proposal-title" onCancel={(event) => event.preventDefault()}>
       <h2 id="proposal-title" ref={title} tabIndex={-1} className="title-md">
@@ -86,7 +87,7 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
       </h2>
       <p className="body">{shown.why}</p>
       {shown.ends_on && <p className="meta">Jusqu’au {fullDay(shown.ends_on)}.</p>}
-      {!empty && (
+      {shown.changes.length > 0 && (
         <ul className="list" aria-label="Séances touchées">
           {shown.changes.map((c) => (
             <Change key={c.workout_id} change={c} />

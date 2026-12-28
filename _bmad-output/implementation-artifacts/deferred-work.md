@@ -158,3 +158,9 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Confirmation : l'effet est recalculé ; si son empreinte diffère, 409 PROPOSAL_STALE et le front relit la proposition à jour (pas de `replacement` dans le problème : la liste des actions en attente la recalcule).
 - Les réductions de plafond dans la proposition (FR19) viennent avec la story 6.6.
 - « Empêchement » est sur la Séance du jour et sur « Plan actuel » ; les autres Séances gardent l'annulation simple.
+
+## 6.5 — Malade
+- Protocole en paramètres (`sick_*`). Fièvre/sous le cou : J0–J4 annulées, reprise en footing Z2 à 50 % puis 75 %, espacée d'au moins 48 h, normale à J10. Au-dessus du cou : Séance du jour raccourcie d'un tiers en footing (ou annulée), puis seules les Séances non-endurance deviennent des footings jusqu'à J4.
+- L'Épreuve dans la fenêtre du protocole est proposée annulée (cause « sick »).
+- « Protocole en cours » = la dernière proposition Malade confirmée tant que sa fin n'est pas passée ; elle entre dans le prompt de génération.
+- Les signaux d'alarme sont un texte fixe à faire valider par Badr.

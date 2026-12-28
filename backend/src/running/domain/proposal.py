@@ -79,6 +79,7 @@ class Change:
     after_day: date | None = None
     after_distance_m: int | None = None
     cancel_reason: str | None = None  # the reason kept with a cancelled Séance
+    after_kind: str | None = None  # a new type: its Blocs are rebuilt
 
     @property
     def cancelled(self) -> bool:
@@ -102,6 +103,7 @@ class Effect:
                 c.after_name,
                 c.after_day.isoformat() if c.after_day else None,
                 c.after_distance_m,
+                c.after_kind,
             ]
             for c in self.changes
         ]

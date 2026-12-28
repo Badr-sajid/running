@@ -1746,6 +1746,31 @@ export type RunsOut = {
 export type SessionType = 'easy' | 'long' | 'recovery' | 'tempo' | 'threshold' | 'interval' | 'race_pace' | 'race';
 
 /**
+ * SickIn
+ */
+export type SickIn = {
+    /**
+     * Fever
+     */
+    fever: boolean;
+    /**
+     * Today Choice
+     */
+    today_choice?: 'shorten' | 'cancel' | null;
+};
+
+/**
+ * SickOut
+ */
+export type SickOut = {
+    /**
+     * Alarm Signs
+     */
+    alarm_signs: string;
+    today: WorkoutSummary | null;
+};
+
+/**
  * StaleOut
  */
 export type StaleOut = {
@@ -3482,6 +3507,51 @@ export type PostLastMinuteResponses = {
 };
 
 export type PostLastMinuteResponse = PostLastMinuteResponses[keyof PostLastMinuteResponses];
+
+export type GetSickData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sick';
+};
+
+export type GetSickResponses = {
+    /**
+     * Successful Response
+     */
+    200: SickOut;
+};
+
+export type GetSickResponse = GetSickResponses[keyof GetSickResponses];
+
+export type PostSickData = {
+    body: SickIn;
+    path?: never;
+    query?: never;
+    url: '/sick';
+};
+
+export type PostSickErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostSickError = PostSickErrors[keyof PostSickErrors];
+
+export type PostSickResponses = {
+    /**
+     * Successful Response
+     */
+    201: PendingProposalOut;
+};
+
+export type PostSickResponse = PostSickResponses[keyof PostSickResponses];
 
 export type PostConfirmationData = {
     body: ConfirmationIn;

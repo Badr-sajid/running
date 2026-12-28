@@ -2381,6 +2381,77 @@
         }
       }
     },
+    "/sick": {
+      "get": {
+        "summary": "Get Sick",
+        "description": "« Malade »: the alarm signs, and today's Séance if there is one.",
+        "operationId": "get_sick",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SickOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Post Sick",
+        "description": "A protocol proposed with its end date; a new one replaces the open one.",
+        "operationId": "post_sick",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SickIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingProposalOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/proposals/{proposal_id}/confirmation": {
       "post": {
         "summary": "Post Confirmation",
@@ -5879,6 +5950,58 @@
           "race"
         ],
         "title": "SessionType"
+      },
+      "SickIn": {
+        "properties": {
+          "fever": {
+            "type": "boolean",
+            "title": "Fever"
+          },
+          "today_choice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "shorten",
+                  "cancel"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Today Choice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fever"
+        ],
+        "title": "SickIn"
+      },
+      "SickOut": {
+        "properties": {
+          "alarm_signs": {
+            "type": "string",
+            "title": "Alarm Signs"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkoutSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "alarm_signs",
+          "today"
+        ],
+        "title": "SickOut"
       },
       "StaleOut": {
         "properties": {

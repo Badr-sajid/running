@@ -91,6 +91,7 @@ class GenerationInput:
     instructions: tuple[str, ...] = ()  # the Consignes of earlier refusals (FR-6)
     realistic_time_s: int | None = None  # when the chrono alert is active (AD-13)
     previous: PreviousPlan | None = None  # None: a first Plan (story 5.6)
+    illness: str | None = None  # a « Malade » protocol in progress (story 6.5)
 
     @property
     def first_day(self) -> date:

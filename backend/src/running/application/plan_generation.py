@@ -200,6 +200,11 @@ def facts_text(inp: GenerationInput) -> str:
             f"{p.polarized_hard_min_pct} % en Z4-Z5."
         )
     lines += ["", *_previous_lines(inp.previous)]
+    if inp.illness:
+        lines += [
+            "",
+            f"Protocole maladie en cours, à respecter tel quel : {inp.illness}",
+        ]
     if inp.instructions:
         lines += ["", "Consignes du coureur, de la plus ancienne à la plus récente :"]
         lines += [f"- {c}" for c in inp.instructions]

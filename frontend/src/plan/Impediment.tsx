@@ -1,21 +1,31 @@
 import { useState } from 'react'
 import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
-import { proposeLastMinute, readLastMinute, type LastMinuteOut, type ProposalOut } from '../data/proposals'
+import {
+  proposeLastMinute,
+  proposeSick,
+  readLastMinute,
+  readSick,
+  type LastMinuteOut,
+  type ProposalOut,
+  type SickOut,
+} from '../data/proposals'
 import { fullDay } from '../format'
 import PrimaryButton from '../ui/PrimaryButton'
 import SecondaryButton from '../ui/SecondaryButton'
 import ProposalSheet from './ProposalSheet'
 
 type Props = { onChanged: () => void }
-type Step = 'closed' | 'menu' | 'question'
+type Step = 'closed' | 'menu' | 'question' | 'sick' | 'sick-today'
 
 // « Empêchement » (FR17, UX-DR25): « Dernière minute » names the Séance and asks one
-// question, annuler ou déplacer; the proposal shows its why before anything changes.
+// question, annuler ou déplacer; « Malade » shows the alarm signs, then asks about
+// fever. The proposal shows its why before anything changes.
 export default function Impediment({ onChanged }: Props) {
   const { reach } = useConnection()
   const [step, setStep] = useState<Step>('closed')
   const [target, setTarget] = useState<LastMinuteOut | null>(null)
+  const [sick, setSick] = useState<SickOut | null>(null)
   const [proposal, setProposal] = useState<ProposalOut | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -35,9 +45,29 @@ export default function Impediment({ onChanged }: Props) {
       },
     )
   }
-  const answer = (choice: 'cancel' | 'move') => {
+  const sickQuestion = () => {
     setBusy(true)
-    proposeLastMinute(choice).then(
+    setMessage(null)
+    readSick().then(
+      (found) => {
+        setBusy(false)
+        setSick(found)
+        setStep('sick')
+      },
+      () => {
+        setBusy(false)
+        setMessage('Impossible de lire ton Plan. Réessaie.')
+      },
+    )
+  }
+  const declare = (fever: boolean, todayChoice: 'shorten' | 'cancel' | null) => {
+    if (!fever && todayChoice === null && sick?.today) return setStep('sick-today')
+    propose(() => proposeSick(fever, todayChoice))
+  }
+  const answer = (choice: 'cancel' | 'move') => propose(() => proposeLastMinute(choice))
+  const propose = (request: () => Promise<ProposalOut>) => {
+    setBusy(true)
+    request().then(
       (next) => {
         setBusy(false)
         setProposal(next)
@@ -68,6 +98,9 @@ export default function Impediment({ onChanged }: Props) {
           <SecondaryButton onPress={lastMinute} busy={busy}>
             Dernière minute
           </SecondaryButton>
+          <SecondaryButton onPress={sickQuestion} busy={busy}>
+            Malade
+          </SecondaryButton>
           <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
         </div>
       )}
@@ -86,6 +119,29 @@ export default function Impediment({ onChanged }: Props) {
           ) : (
             <p className="body">{target?.none_reason}</p>
           )}
+          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
+        </div>
+      )}
+      {step === 'sick' && sick && (
+        <div className="action-bar">
+          <p className="banner banner--warning" role="note">
+            {sick.alarm_signs}
+          </p>
+          <p className="body">As-tu de la fièvre, ou des symptômes sous le cou (toux, courbatures, ventre) ?</p>
+          <PrimaryButton onPress={() => declare(true, null)} busy={busy} disabledReason={offlineReason(reach)}>
+            Oui
+          </PrimaryButton>
+          <SecondaryButton onPress={() => declare(false, null)}>Non</SecondaryButton>
+          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
+        </div>
+      )}
+      {step === 'sick-today' && sick?.today && (
+        <div className="action-bar">
+          <p className="body">« {sick.today.name} » aujourd’hui : la raccourcir d’un tiers en footing, ou l’annuler ?</p>
+          <PrimaryButton onPress={() => declare(false, 'shorten')} busy={busy} disabledReason={offlineReason(reach)}>
+            La raccourcir
+          </PrimaryButton>
+          <SecondaryButton onPress={() => declare(false, 'cancel')}>L’annuler</SecondaryButton>
           <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
         </div>
       )}

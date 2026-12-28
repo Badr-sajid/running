@@ -96,6 +96,13 @@ class Parameters:
     backup_keep_days: int = 30
     backup_max_age_h: int = 36  # a missed night shows ⚠️ the next morning
     lake_snapshot_keep_days: int = 7
+    # « Malade » (story 6.5, FR17): days counted from the declaration day, J0.
+    sick_fever_rest_days: int = 5  # fever or below the neck: J0 to J4 cancelled
+    sick_fever_normal_day: int = 10  # back to normal at J10, after the reprise
+    sick_return_gap_days: int = 2  # reprise by steps at least 48 h apart
+    sick_return_pct: tuple[int, int] = (50, 75)  # first steps, then the next ones
+    sick_mild_endurance_days: int = 5  # above the neck: endurance only until J5
+    sick_mild_shorten_pct: int = 67  # today's Séance shortened by a third
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
