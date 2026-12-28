@@ -22,6 +22,7 @@ from running.domain.compliance import (
     unplanned,
 )
 from running.domain.compliance import Status as ComplianceStatus
+from running.domain.feedback import Feedback, FeedbackStatus, FeedbackText
 from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.hr_zones import to_five
 from running.domain.intensity import IntensityRef, PaceBand, goal_pace
@@ -419,3 +420,40 @@ def test_a_conformite_is_kept_and_replaced_for_its_run(world) -> None:
         tx.erase_trial_state(athlete_id)
     with store.transaction() as tx:
         assert tx.compliances(athlete_id) == []
+
+
+def test_a_feedback_is_kept_with_its_texts_once_ready(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters, PlanStatus.ACTIVE)
+    w = workout(
+        p.id,
+        date(2027, 1, 5),
+        SessionType.EASY,
+        Volume(10000, VolumeUnit.METRES),
+        IntensityRef.Z2,
+    )
+    waiting = Feedback("a", FeedbackStatus.GENERATING, None, None, 0, 701, NOW)
+    ready = replace(
+        waiting,
+        status=FeedbackStatus.READY,
+        text=FeedbackText("Fort 150 bpm.", "Plus doux.", "Suite."),
+        relaunch_count=1,
+        parameter_set_id=parameters,
+    )
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_workouts(p.id, [w])
+        tx.save_attachments(
+            athlete_id, [_attached("a", w, AttachmentStatus.CONFIRMED)], NOW
+        )
+        tx.save_feedback(athlete_id, waiting)
+        assert tx.feedback(athlete_id, "a") == waiting
+        tx.save_feedback(athlete_id, ready)
+    with store.transaction() as tx:
+        assert tx.feedback(athlete_id, "a") == ready
+    with pytest.raises(IntegrityError), store.transaction() as tx:
+        tx.save_feedback(athlete_id, replace(ready, text=None))  # ready needs texts
+    with store.transaction() as tx:
+        tx.erase_trial_state(athlete_id)
+    with store.transaction() as tx:
+        assert tx.feedback(athlete_id, "a") is None

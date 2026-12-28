@@ -84,11 +84,13 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - **[4.1] Conformité** : faite en 4.4 (`evaluate_compliances` après le rattachement et après une réponse « C'est ta séance ? »).
 - **[4.1] Séance manquée** : `advance_calendar` (AD-21) n'existe pas encore. Une Séance de la veille non réalisée reste `planned`, et le rattachement accepte `planned` ou `missed`.
 - **[4.1] Effacement de l'état d'essai** : il faut le lancer sur le VPS **avant** de déployer la 4.2 (docs/procedures/story-4-1-effacer-l-essai.md).
-- **[4.2] Feedback** : `record_feeling` mettra la tâche Feedback en file dans sa transaction avec la story 4.7. D'ici là, la sheet se ferme après l'envoi, sans « Analyse en cours… ».
+- **[4.2/4.7] Feedback** : la ligne `feedback` naît dans la transaction du Ressenti ; la tâche part juste après le commit. Si elle se perd, l'écran la relance (pas de `job_id`) ou la passe en « erreur d'analyse » (tâche finie sans résultat). La sheet Ressenti se ferme après l'envoi : « Analyse en cours… » se lit sur l'écran de la Séance, pas encore dans la sheet.
 - **[4.2] Sheets pendant une saisie** : UX-DR9 veut qu'aucune sheet ne s'ouvre pendant une saisie. La sheet Ressenti s'ouvre dès que la liste arrive : à régler avec la file de sheets complète (propositions, epic 6).
-- **[4.2] Focus après le Ressenti** : il ira sur « Mon avis (IA) » avec la story 4.7.
+- **[4.2] Focus après le Ressenti** : il ira sur « Mon avis (IA) » quand la sheet ouvrira l'écran de la Course (avec la liste des Courses, story 4.12).
 - **[4.2] VoiceOver et texte à 200 %** : à vérifier sur l'iPhone (options en une colonne en grand texte).
 - **[4.4] Laps** : récupérés avec les streams (`GET /activity/{id}?intervals=true`, clé `laps`). Les Courses déjà importées n'en ont pas : seule une nouvelle synchro de la fenêtre les ramène. Une Course sans laps donne une analyse globale.
 - **[4.4] Écran d'une Course libre** : l'écran de Course s'ouvre depuis une Séance réalisée. Une Course libre y aura accès avec la liste des Courses (story 4.12).
 - **[4.5] Tendance FC à allure comparable** : livrée avec la story 4.18. D'ici là, l'allure moyenne la remplace, comme le prévoit l'AC.
+- **[4.7] Effort du Feedback** : `low` (Opus 5.5), pour tenir la première tentative sous 30 s (NFR9). À mesurer sur le VPS avec de vrais appels, crédit Anthropic rechargé.
+- **[4.7] Température** : le Feedback ne reçoit que des faits `decision` ; la température (descriptive) reste hors prompt.
 - **[4.4–4.6] Libellés** : verdicts « respecté / hors cible / non jugé » et libellés de la Matrice provisoires, à relire sur l'iPhone.

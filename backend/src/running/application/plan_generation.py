@@ -228,14 +228,14 @@ def generate(
         try:
             reply = llm.complete(request)
         except LlmUnavailable as error:
-            log(_log(request, attempt, None, error.code, p.eur_per_usd))
+            log(call_log(request, attempt, None, error.code, p.eur_per_usd))
             code = "TIMEOUT" if error.code == "LLM_TIMEOUT" else "LLM_UNAVAILABLE"
             return Failed(code, str(error), attempt, monotonic() - start)
         try:
             candidate = _check(reply, inp, weeks, errors)
         except RejectedOutput as rejected:
             log(
-                _log(
+                call_log(
                     request, attempt, reply, rejected.code, p.eur_per_usd, str(rejected)
                 )
             )
@@ -243,7 +243,7 @@ def generate(
             continue
         if candidate.violations:
             log(
-                _log(
+                call_log(
                     request,
                     attempt,
                     reply,
@@ -255,7 +255,7 @@ def generate(
             last_violations = candidate.violations
             errors = [v.message for v in candidate.violations[:10]]
             continue
-        log(_log(request, attempt, reply, "ok", p.eur_per_usd))
+        log(call_log(request, attempt, reply, "ok", p.eur_per_usd))
         return Generated(candidate, attempt, monotonic() - start)
     if last_violations:
         return Failed(
@@ -283,7 +283,7 @@ def _check(
     return build_candidate(skeleton, inp)
 
 
-def _log(
+def call_log(
     request: LlmRequest,
     attempt: int,
     reply: LlmReply | None,

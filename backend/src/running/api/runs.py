@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from running.api.problems import problems
 from running.api.services import S
-from running.application import feelings
+from running.application import feedback, feelings
 from running.application.compliance import evaluate_compliances
 from running.application.run_detail import run_detail
 from running.domain.feeling import Feeling
@@ -109,7 +109,12 @@ def post_attachment_answer(icu_activity_id: str, body: AnswerIn, s: S) -> Attach
 def post_feeling(body: FeelingIn, s: S) -> FeelingOut:
     """One tap, kept for good: sent again, the same Ressenti comes back (FR12)."""
     given = feelings.record_feeling(
-        s.store, s.clock, s.current_athlete(), body.icu_activity_id, Feeling(body.value)
+        s.store,
+        s.jobs(),
+        s.clock,
+        s.current_athlete(),
+        body.icu_activity_id,
+        Feeling(body.value),
     )
     return FeelingOut(
         icu_activity_id=given.icu_activity_id,
@@ -218,4 +223,55 @@ def get_run(icu_activity_id: str, s: S) -> RunDetailOut:
             label=d.state.label,
         ),
         intervals_url=d.intervals_url,
+    )
+
+
+class FeedbackOut(BaseModel):
+    """« Mon avis (IA) »: polled while it is written (no push, AD-6)."""
+
+    status: Literal["generating", "ready", "failed", "stopped"]
+    strength: str | None
+    improvement: str | None
+    consequence: str | None
+    # rejected: « avis indisponible » ; technical: « erreur d'analyse »
+    failure_cause: Literal["rejected", "technical"] | None
+    can_relaunch: bool
+
+
+def _feedback_out(v: feedback.FeedbackView) -> FeedbackOut:
+    return FeedbackOut(
+        status=v.status.value,  # type: ignore[arg-type]
+        strength=v.text.strength if v.text else None,
+        improvement=v.text.improvement if v.text else None,
+        consequence=v.text.consequence if v.text else None,
+        failure_cause=v.failure_cause.value if v.failure_cause else None,  # type: ignore[arg-type]
+        can_relaunch=v.can_relaunch,
+    )
+
+
+@router.get("/runs/{icu_activity_id}/feedback", responses=problems(404, 409))
+def get_feedback(icu_activity_id: str, s: S) -> FeedbackOut:
+    athlete = s.current_athlete()
+    return _feedback_out(
+        feedback.feedback_view(s.store, s.jobs(), s.clock, athlete, icu_activity_id)
+    )
+
+
+@router.post("/runs/{icu_activity_id}/feedback/relaunch", responses=problems(404, 409))
+def post_feedback_relaunch(icu_activity_id: str, s: S) -> FeedbackOut:
+    """« Relancer »: twice at most, with an active Plan (FR14)."""
+    athlete = s.current_athlete()
+    feedback.relaunch_feedback(s.store, s.jobs(), s.clock, athlete, icu_activity_id)
+    return _feedback_out(
+        feedback.feedback_view(s.store, s.jobs(), s.clock, athlete, icu_activity_id)
+    )
+
+
+@router.post("/runs/{icu_activity_id}/feedback/stop", responses=problems(404, 409))
+def post_feedback_stop(icu_activity_id: str, s: S) -> FeedbackOut:
+    """« Arrêter l'analyse »: avis indisponible."""
+    athlete = s.current_athlete()
+    feedback.stop_feedback(s.store, s.clock, athlete, icu_activity_id)
+    return _feedback_out(
+        feedback.feedback_view(s.store, s.jobs(), s.clock, athlete, icu_activity_id)
     )

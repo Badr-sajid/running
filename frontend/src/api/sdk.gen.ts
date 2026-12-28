@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAiCostData, GetAiCostResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPendingActionsData, GetPendingActionsResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetRunData, GetRunErrors, GetRunnerProfileData, GetRunnerProfileResponses, GetRunResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostAttachmentAnswerData, PostAttachmentAnswerErrors, PostAttachmentAnswerResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostFeelingData, PostFeelingErrors, PostFeelingResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
+import type { GetAiCostData, GetAiCostResponses, GetFeedbackData, GetFeedbackErrors, GetFeedbackResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPendingActionsData, GetPendingActionsResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetRunData, GetRunErrors, GetRunnerProfileData, GetRunnerProfileResponses, GetRunResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostAttachmentAnswerData, PostAttachmentAnswerErrors, PostAttachmentAnswerResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostFeedbackRelaunchData, PostFeedbackRelaunchErrors, PostFeedbackRelaunchResponses, PostFeedbackStopData, PostFeedbackStopErrors, PostFeedbackStopResponses, PostFeelingData, PostFeelingErrors, PostFeelingResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -292,3 +292,22 @@ export const postFeeling = <ThrowOnError extends boolean = false>(options: Optio
  * 409 FEELING_REQUIRED until the Ressenti is given (AD-23).
  */
 export const getRun = <ThrowOnError extends boolean = false>(options: Options<GetRunData, ThrowOnError>): RequestResult<GetRunResponses, GetRunErrors, ThrowOnError> => (options.client ?? client).get<GetRunResponses, GetRunErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}', ...options });
+
+/**
+ * Get Feedback
+ */
+export const getFeedback = <ThrowOnError extends boolean = false>(options: Options<GetFeedbackData, ThrowOnError>): RequestResult<GetFeedbackResponses, GetFeedbackErrors, ThrowOnError> => (options.client ?? client).get<GetFeedbackResponses, GetFeedbackErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}/feedback', ...options });
+
+/**
+ * Post Feedback Relaunch
+ *
+ * « Relancer »: twice at most, with an active Plan (FR14).
+ */
+export const postFeedbackRelaunch = <ThrowOnError extends boolean = false>(options: Options<PostFeedbackRelaunchData, ThrowOnError>): RequestResult<PostFeedbackRelaunchResponses, PostFeedbackRelaunchErrors, ThrowOnError> => (options.client ?? client).post<PostFeedbackRelaunchResponses, PostFeedbackRelaunchErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}/feedback/relaunch', ...options });
+
+/**
+ * Post Feedback Stop
+ *
+ * « Arrêter l'analyse »: avis indisponible.
+ */
+export const postFeedbackStop = <ThrowOnError extends boolean = false>(options: Options<PostFeedbackStopData, ThrowOnError>): RequestResult<PostFeedbackStopResponses, PostFeedbackStopErrors, ThrowOnError> => (options.client ?? client).post<PostFeedbackStopResponses, PostFeedbackStopErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}/feedback/stop', ...options });

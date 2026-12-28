@@ -32,6 +32,7 @@ DECISION_USE_CASES = [
     "attachment.py",
     "feelings.py",
     "compliance.py",
+    "feedback.py",
 ]
 
 

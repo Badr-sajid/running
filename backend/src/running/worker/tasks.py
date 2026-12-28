@@ -8,6 +8,7 @@ from uuid import UUID
 
 import procrastinate
 
+from running.application.feedback import run_feedback
 from running.application.history_import import Reader, run_batch
 from running.application.plans import run_generation
 from running.application.ports.calendar import Calendar
@@ -80,6 +81,23 @@ def generate_plan(
     athlete = UUID(athlete_id)
     run_generation(
         s.store, s.facts, s.llm(), s.clock, athlete, UUID(plan_id), context.job.id
+    )
+
+
+@tasks.task(name="feedback", pass_context=True, **INTERACTIVE)
+def feedback(
+    context: procrastinate.JobContext, athlete_id: str, icu_activity_id: str
+) -> None:
+    """The Feedback cycle, at most 90 s (AD-7, NFR9): never behind a lake job."""
+    s = _s()
+    run_feedback(
+        s.store,
+        s.facts,
+        s.llm(),
+        s.clock,
+        UUID(athlete_id),
+        icu_activity_id,
+        context.job.id,
     )
 
 

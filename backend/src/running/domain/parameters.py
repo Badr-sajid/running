@@ -76,6 +76,10 @@ class Parameters:
     llm_plan_effort: str = "medium"
     llm_attempts: int = 3
     llm_plan_cycle_s: int = 300  # 5 min for a whole Plan cycle
+    llm_feedback_model: str = "claude-opus-5-5"
+    llm_feedback_effort: str = "low"
+    llm_feedback_cycle_s: int = 90  # NFR9: 3 attempts within 90 s
+    feedback_max_relaunches: int = 2
     llm_budget_eur: float = 10.0
     llm_budget_alert_pct: int = 80
     eur_per_usd: float = 0.9

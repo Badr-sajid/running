@@ -626,3 +626,22 @@ fieldset.field {
   font: var(--type-link);
   color: var(--color-primary-ink);
 }
+
+/* « Mon avis (IA) »: three labelled parts */
+.feedback {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.feedback dt {
+  font: var(--type-label);
+  color: var(--color-ink-secondary);
+  margin-top: var(--space-2);
+}
+
+.feedback dd {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--color-ink-body);
+}

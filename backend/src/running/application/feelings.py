@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime
 from uuid import UUID
 
+from running.application.feedback import open_feedback, start_feedback
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
@@ -72,6 +73,7 @@ def hidden_runs(store: Store, athlete_id: UUID) -> Hidden:
 
 def record_feeling(
     store: Store,
+    jobs: Jobs,
     clock: Clock,
     athlete_id: UUID,
     icu_activity_id: str,
@@ -104,7 +106,10 @@ def record_feeling(
             )
         feeling = GivenFeeling(icu_activity_id, value, clock.now())
         tx.add_feeling(athlete_id, feeling)
-        # The Feedback job is queued in this transaction from story 4.7 (AD-23).
+        # The Feedback is born with its Ressenti, in this transaction (AD-23); its job
+        # is queued once committed, and found again by the screen if it is lost.
+        open_feedback(tx, athlete_id, icu_activity_id, clock)
+    start_feedback(store, jobs, athlete_id, icu_activity_id)
     return feeling
 
 

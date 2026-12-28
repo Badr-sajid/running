@@ -20,6 +20,7 @@ from running.application.ports.source import Raw, SourceFailure
 from running.application.ports.store import SyncStatus
 from running.domain.attachment import Attachment
 from running.domain.compliance import RunLap, StoredCompliance
+from running.domain.feedback import Feedback, FeedbackStatus
 from running.domain.feeling import GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
@@ -64,6 +65,7 @@ class Memory:
     attachments: dict[tuple[UUID, str], Attachment] = field(default_factory=dict)
     feelings: dict[tuple[UUID, str], GivenFeeling] = field(default_factory=dict)
     compliances: dict[tuple[UUID, str], StoredCompliance] = field(default_factory=dict)
+    feedbacks: dict[tuple[UUID, str], Feedback] = field(default_factory=dict)
 
 
 class FakeTx:
@@ -207,6 +209,16 @@ class FakeTx:
             key=lambda a: a.started_at,
         )
 
+    def feedback(self, athlete_id, icu_activity_id):
+        return self.m.feedbacks.get((athlete_id, icu_activity_id))
+
+    def save_feedback(self, athlete_id, feedback):
+        key = (athlete_id, feedback.icu_activity_id)
+        assert key in self.m.attachments, "a Feedback needs its attachment row"
+        assert (feedback.status is FeedbackStatus.READY) == (feedback.text is not None)
+        assert 0 <= feedback.relaunch_count <= 2
+        self.m.feedbacks[key] = feedback
+
     def compliances(self, athlete_id):
         return [c for (who, _), c in self.m.compliances.items() if who == athlete_id]
 
@@ -246,6 +258,9 @@ class FakeTx:
         }
         self.m.compliances = {
             k: v for k, v in self.m.compliances.items() if k[0] != athlete_id
+        }
+        self.m.feedbacks = {
+            k: v for k, v in self.m.feedbacks.items() if k[0] != athlete_id
         }
         self.m.outbox = [o for o in self.m.outbox if o.get("athlete_id") != athlete_id]
         self.m.workouts = {
@@ -326,6 +341,8 @@ class FakeJobs:
         self.running_batch: int | None = None
         self.running_sync: int | None = None
         self.generations: list[UUID] = []
+        self.feedbacks: list[str] = []
+        self.job_status: dict[int, str] = {}  # feedback jobs: queued until a test says
         self.publications = 0
 
     def request_sync(self, athlete_id: UUID) -> int:
@@ -344,6 +361,12 @@ class FakeJobs:
     def active_batch(self, athlete_id: UUID) -> int | None:
         return self.running_batch
 
+    def enqueue_feedback(self, athlete_id: UUID, icu_activity_id: str) -> int:
+        self.feedbacks.append(icu_activity_id)
+        job_id = 700 + len(self.feedbacks)
+        self.job_status[job_id] = "queued"
+        return job_id
+
     def enqueue_generation(self, athlete_id: UUID, plan_id: UUID) -> int:
         self.generations.append(plan_id)
         return 500 + len(self.generations)
@@ -353,6 +376,16 @@ class FakeJobs:
         return 900
 
     def state(self, job_id: int) -> JobState | None:
+        if job_id in self.job_status:
+            return JobState(
+                job_id,
+                "feedback",
+                self.job_status[job_id],
+                0,
+                0,
+                None,
+                None,  # type: ignore[arg-type]
+            )
         if job_id != self.running_sync:
             return None
         return JobState(job_id, "sync", "running", 1, 2, "transformation", None)

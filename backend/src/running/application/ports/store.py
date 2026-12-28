@@ -8,6 +8,7 @@ from uuid import UUID
 
 from running.domain.attachment import Attachment
 from running.domain.compliance import StoredCompliance
+from running.domain.feedback import Feedback
 from running.domain.feeling import GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
@@ -180,6 +181,13 @@ class Tx(Protocol):
         ...
 
     def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None: ...
+
+    # Feedback (AD-7, AD-23): one per run, created with its Ressenti
+    def feedback(self, athlete_id: UUID, icu_activity_id: str) -> Feedback | None: ...
+
+    def save_feedback(self, athlete_id: UUID, feedback: Feedback) -> None:
+        """Upsert."""
+        ...
 
     # Conformité (AD-22): one per run
     def compliances(self, athlete_id: UUID) -> list[StoredCompliance]: ...

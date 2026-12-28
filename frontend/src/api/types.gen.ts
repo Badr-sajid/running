@@ -202,6 +202,38 @@ export type FailedOut = {
 };
 
 /**
+ * FeedbackOut
+ *
+ * « Mon avis (IA) »: polled while it is written (no push, AD-6).
+ */
+export type FeedbackOut = {
+    /**
+     * Status
+     */
+    status: 'generating' | 'ready' | 'failed' | 'stopped';
+    /**
+     * Strength
+     */
+    strength: string | null;
+    /**
+     * Improvement
+     */
+    improvement: string | null;
+    /**
+     * Consequence
+     */
+    consequence: string | null;
+    /**
+     * Failure Cause
+     */
+    failure_cause: 'rejected' | 'technical' | null;
+    /**
+     * Can Relaunch
+     */
+    can_relaunch: boolean;
+};
+
+/**
  * FeelingIn
  */
 export type FeelingIn = {
@@ -2230,3 +2262,117 @@ export type GetRunResponses = {
 };
 
 export type GetRunResponse = GetRunResponses[keyof GetRunResponses];
+
+export type GetFeedbackData = {
+    body?: never;
+    path: {
+        /**
+         * Icu Activity Id
+         */
+        icu_activity_id: string;
+    };
+    query?: never;
+    url: '/runs/{icu_activity_id}/feedback';
+};
+
+export type GetFeedbackErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFeedbackError = GetFeedbackErrors[keyof GetFeedbackErrors];
+
+export type GetFeedbackResponses = {
+    /**
+     * Successful Response
+     */
+    200: FeedbackOut;
+};
+
+export type GetFeedbackResponse = GetFeedbackResponses[keyof GetFeedbackResponses];
+
+export type PostFeedbackRelaunchData = {
+    body?: never;
+    path: {
+        /**
+         * Icu Activity Id
+         */
+        icu_activity_id: string;
+    };
+    query?: never;
+    url: '/runs/{icu_activity_id}/feedback/relaunch';
+};
+
+export type PostFeedbackRelaunchErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostFeedbackRelaunchError = PostFeedbackRelaunchErrors[keyof PostFeedbackRelaunchErrors];
+
+export type PostFeedbackRelaunchResponses = {
+    /**
+     * Successful Response
+     */
+    200: FeedbackOut;
+};
+
+export type PostFeedbackRelaunchResponse = PostFeedbackRelaunchResponses[keyof PostFeedbackRelaunchResponses];
+
+export type PostFeedbackStopData = {
+    body?: never;
+    path: {
+        /**
+         * Icu Activity Id
+         */
+        icu_activity_id: string;
+    };
+    query?: never;
+    url: '/runs/{icu_activity_id}/feedback/stop';
+};
+
+export type PostFeedbackStopErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostFeedbackStopError = PostFeedbackStopErrors[keyof PostFeedbackStopErrors];
+
+export type PostFeedbackStopResponses = {
+    /**
+     * Successful Response
+     */
+    200: FeedbackOut;
+};
+
+export type PostFeedbackStopResponse = PostFeedbackStopResponses[keyof PostFeedbackStopResponses];

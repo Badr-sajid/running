@@ -18,6 +18,12 @@ from running.domain.compliance import Compliance, StoredCompliance
 from running.domain.compliance import Status as ComplianceStatus
 from running.domain.compliance import from_json as compliance_steps
 from running.domain.compliance import to_json as compliance_json
+from running.domain.feedback import (
+    FailureCause,
+    Feedback,
+    FeedbackStatus,
+    FeedbackText,
+)
 from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.intensity import HrBand, IntensityRef, PaceBand
@@ -585,6 +591,55 @@ class SqlTx:
                 )
             )
 
+    def feedback(self, athlete_id: UUID, icu_activity_id: str) -> Feedback | None:
+        f = t.feedback
+        r = self._c.execute(
+            select(f).where(
+                f.c.athlete_id == athlete_id, f.c.icu_activity_id == icu_activity_id
+            )
+        ).one_or_none()
+        if r is None:
+            return None
+        return Feedback(
+            r.icu_activity_id,
+            FeedbackStatus(r.status),
+            FeedbackText(r.strength, r.improvement, r.consequence)
+            if r.strength is not None
+            else None,
+            FailureCause(r.failure_cause) if r.failure_cause else None,
+            r.relaunch_count,
+            r.job_id,
+            r.updated_at,
+            r.parameter_set_id,
+        )
+
+    def save_feedback(self, athlete_id: UUID, feedback: Feedback) -> None:
+        f, text_ = t.feedback, feedback.text
+        values = {
+            "status": feedback.status.value,
+            "strength": text_.strength if text_ else None,
+            "improvement": text_.improvement if text_ else None,
+            "consequence": text_.consequence if text_ else None,
+            "failure_cause": feedback.failure_cause.value
+            if feedback.failure_cause
+            else None,
+            "relaunch_count": feedback.relaunch_count,
+            "job_id": feedback.job_id,
+            "parameter_set_id": feedback.parameter_set_id,
+            "updated_at": feedback.updated_at,
+        }
+        self._c.execute(
+            upsert(f)
+            .values(
+                athlete_id=athlete_id,
+                icu_activity_id=feedback.icu_activity_id,
+                **values,
+            )
+            .on_conflict_do_update(
+                index_elements=[f.c.athlete_id, f.c.icu_activity_id], set_=values
+            )
+        )
+
     def compliances(self, athlete_id: UUID) -> list[StoredCompliance]:
         c = t.compliance
         rows = self._c.execute(select(c).where(c.c.athlete_id == athlete_id)).all()
@@ -669,6 +724,7 @@ class SqlTx:
         plans = select(t.plan.c.id).where(t.plan.c.athlete_id == athlete_id)
         workouts = select(t.workout.c.id).where(t.workout.c.plan_id.in_(plans))
         for statement in (
+            delete(t.feedback).where(t.feedback.c.athlete_id == athlete_id),
             delete(t.compliance).where(t.compliance.c.athlete_id == athlete_id),
             delete(t.feeling).where(t.feeling.c.athlete_id == athlete_id),
             delete(t.run_attachment).where(t.run_attachment.c.athlete_id == athlete_id),

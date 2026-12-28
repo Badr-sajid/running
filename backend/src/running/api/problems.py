@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from running.application.feedback import FeedbackError
 from running.application.feelings import FeelingError
 from running.application.plans import PlanError
 from running.application.ports.source import SourceFailure
@@ -99,6 +100,11 @@ def add_problem_handlers(app: FastAPI) -> None:
     def feeling_refused(_: Request, error: FeelingError) -> JSONResponse:
         status = 404 if error.code == "RUN_NOT_FOUND" else 409
         return problem(status, error.code, "Feeling refused", error.message)
+
+    @app.exception_handler(FeedbackError)
+    def feedback_refused(_: Request, error: FeedbackError) -> JSONResponse:
+        status = 404 if error.code == "RUN_NOT_FOUND" else 409
+        return problem(status, error.code, "Feedback refused", error.message)
 
     @app.exception_handler(PlanError)
     def plan_refused(_: Request, error: PlanError) -> JSONResponse:

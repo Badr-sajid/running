@@ -1,8 +1,12 @@
 import {
+  getFeedback,
   getPendingActions,
   getRun,
   postAttachmentAnswer,
+  postFeedbackRelaunch,
+  postFeedbackStop,
   postFeeling,
+  type FeedbackOut,
   type FeelingOut,
   type PendingActionsOut,
   type PendingAttachmentOut,
@@ -33,3 +37,12 @@ export const readRun = async (icuActivityId: string): Promise<RunScreen> => {
     throw error
   }
 }
+
+// « Mon avis (IA) » (stories 4.7, 4.8): polled while it is written.
+export type { FeedbackOut }
+export const readFeedback = (icuActivityId: string) =>
+  send((signal) => getFeedback({ path: { icu_activity_id: icuActivityId }, signal }))
+export const relaunchFeedback = (icuActivityId: string) =>
+  send((signal) => postFeedbackRelaunch({ path: { icu_activity_id: icuActivityId }, signal }))
+export const stopFeedback = (icuActivityId: string) =>
+  send((signal) => postFeedbackStop({ path: { icu_activity_id: icuActivityId }, signal }))

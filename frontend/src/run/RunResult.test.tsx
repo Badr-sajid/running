@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
-import { getPlanState, getRun, getWorkout } from '../api'
-import type { RunDetailOut, WorkoutOut, WorkoutSummary } from '../api'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { getFeedback, getPlanState, getRun, getWorkout, postFeedbackRelaunch, postFeedbackStop } from '../api'
+import type { FeedbackOut, RunDetailOut, WorkoutOut, WorkoutSummary } from '../api'
 import App from '../App'
 import { answered, planState, refused, serve } from '../test/api'
+import { POLL_MS } from './FeedbackPanel'
 
 const done: WorkoutSummary = {
   id: 'w1',
@@ -115,4 +116,57 @@ test('before the Ressenti no figure shows', async () => {
 
   expect(await screen.findByText(/Donne d’abord ton Ressenti/)).toBeDefined()
   expect(screen.queryByText('Tes données')).toBeNull()
+})
+
+const feedback = (changes: Partial<FeedbackOut> = {}): FeedbackOut => ({
+  status: 'ready',
+  strength: 'Tu as tenu 4:04 /km sur le premier kilomètre.',
+  improvement: 'Le dernier est parti trop vite : garde la cible.',
+  consequence: 'Jeudi, le seuil profitera de cette régularité.',
+  failure_cause: null,
+  can_relaunch: false,
+  ...changes,
+})
+
+afterEach(() => vi.useRealTimers())
+
+test('the analysis shows above the data, then its three parts', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.mocked(getRun).mockResolvedValue(answered(run()))
+  vi.mocked(getFeedback).mockResolvedValue(answered(feedback({ status: 'generating', strength: null, improvement: null, consequence: null })))
+  await openDone()
+
+  expect(await screen.findByText('Analyse en cours…')).toBeDefined()
+  expect(screen.getByText('Bloc par Bloc')).toBeDefined() // the data stay readable
+
+  vi.mocked(getFeedback).mockResolvedValue(answered(feedback()))
+  await act(async () => vi.advanceTimersByTime(POLL_MS))
+  expect(await screen.findByText('Point fort')).toBeDefined()
+  expect(screen.getByText(/Jeudi, le seuil/)).toBeDefined()
+})
+
+test('an analysis error offers Relancer and Arrêter l’analyse', async () => {
+  vi.mocked(getRun).mockResolvedValue(answered(run()))
+  const failed = feedback({ status: 'failed', failure_cause: 'technical', can_relaunch: true, strength: null, improvement: null, consequence: null })
+  vi.mocked(getFeedback).mockResolvedValue(answered(failed))
+  await openDone()
+
+  expect(await screen.findByText(/Erreur d’analyse/)).toBeDefined()
+  vi.mocked(postFeedbackRelaunch).mockResolvedValue(answered(feedback({ status: 'generating' })))
+  fireEvent.click(screen.getByRole('button', { name: 'Relancer' }))
+  expect(postFeedbackRelaunch).toHaveBeenCalledWith(expect.objectContaining({ path: { icu_activity_id: 'i70' } }))
+  expect(await screen.findByText('Analyse en cours…')).toBeDefined()
+})
+
+test('without relaunch left, only Arrêter l’analyse, then avis indisponible', async () => {
+  vi.mocked(getRun).mockResolvedValue(answered(run()))
+  const failed = feedback({ status: 'failed', failure_cause: 'rejected', can_relaunch: false, strength: null, improvement: null, consequence: null })
+  vi.mocked(getFeedback).mockResolvedValue(answered(failed))
+  await openDone()
+
+  expect(await screen.findByText(/Avis indisponible/)).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Relancer' })).toBeNull()
+  vi.mocked(postFeedbackStop).mockResolvedValue(answered({ ...failed, status: 'stopped' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Arrêter l’analyse' }))
+  expect(postFeedbackStop).toHaveBeenCalled()
 })

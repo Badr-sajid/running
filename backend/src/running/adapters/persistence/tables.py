@@ -286,3 +286,23 @@ compliance = Table(
         ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
     ),
 )
+
+feedback = Table(
+    "feedback",
+    metadata,
+    Column("athlete_id", Uuid, primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("status", Text, nullable=False),
+    Column("strength", Text),
+    Column("improvement", Text),
+    Column("consequence", Text),
+    Column("failure_cause", Text),
+    Column("relaunch_count", Integer, nullable=False),
+    Column("job_id", BigInteger),
+    Column("parameter_set_id", Uuid, ForeignKey("parameter_set.id")),
+    Column("updated_at", TS, nullable=False),
+    ForeignKeyConstraint(
+        ["athlete_id", "icu_activity_id"],
+        ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
+    ),
+)

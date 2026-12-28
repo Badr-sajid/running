@@ -4,6 +4,7 @@ import { useResource } from '../data/useResource'
 import { bpm, km, pace, type Said } from '../format'
 import { BLOCK_NAMES } from '../plan/names'
 import Spoken from '../ui/Spoken'
+import FeedbackPanel from './FeedbackPanel'
 
 type Block = RunDetailOut['blocks'][number]
 type Figure = RunDetailOut['figures'][number]
@@ -101,6 +102,7 @@ export default function RunResult({ runId }: { runId: string }) {
           {r.state.label}
         </p>
       </section>
+      <FeedbackPanel runId={runId} />
       <section className="section" aria-labelledby="compliance">
         <h2 id="compliance" className="section-label">
           Bloc par Bloc
