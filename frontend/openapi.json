@@ -1291,6 +1291,29 @@
         }
       }
     },
+    "/plan-history": {
+      "get": {
+        "summary": "Get Plan History",
+        "description": "Plan › Historique (story 5.5, FR8): newest first; each opens its Bilan.",
+        "operationId": "get_plan_history",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PastPlanOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Plan History"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/pending-actions": {
       "get": {
         "summary": "Get Pending Actions",
@@ -3205,6 +3228,56 @@
           "display_s_per_km"
         ],
         "title": "PaceOut"
+      },
+      "PastPlanOut": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plan Id"
+          },
+          "ended": {
+            "type": "string",
+            "enum": [
+              "finished",
+              "cancelled"
+            ],
+            "title": "Ended"
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day"
+          },
+          "weeks": {
+            "type": "integer",
+            "title": "Weeks"
+          },
+          "goal_distance_m": {
+            "type": "integer",
+            "title": "Goal Distance M"
+          },
+          "race": {
+            "type": "boolean",
+            "title": "Race"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "ended",
+          "first_day",
+          "last_day",
+          "weeks",
+          "goal_distance_m",
+          "race"
+        ],
+        "title": "PastPlanOut"
       },
       "PendingActionsOut": {
         "properties": {

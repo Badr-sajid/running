@@ -3,6 +3,7 @@
 It waits for every Ressenti of the Plan's runs (AR28): until then the screen asks
 for them first. No AI: counts and averages only (FR8)."""
 
+from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -130,6 +131,43 @@ def plan_review(
         if tx.review(plan_id) is None:  # frozen once (AR28)
             tx.save_review(athlete_id, plan_id, result.to_json(), clock.now())
     return result
+
+
+@dataclass(frozen=True)
+class PastPlan:
+    plan_id: UUID
+    ended: str  # finished or cancelled
+    first_day: date
+    last_day: date
+    goal_distance_m: int
+    race: bool
+
+
+def history(store: Store, clock: Clock, athlete_id: UUID) -> list[PastPlan]:
+    """Plan › Historique (story 5.5): the closed Plans, newest first."""
+    out = []
+    with store.transaction() as tx:
+        profile = tx.profile(athlete_id)
+        zone = ZoneInfo(profile.timezone if profile else DEFAULT_TIMEZONE)
+        for plan in tx.plans(athlete_id, frozenset(ENDED)):
+            workouts = tx.workouts(plan.id)
+            goal = tx.goal(plan.goal_id)
+            if not workouts or goal is None:
+                continue
+            last = max(w.day for w in workouts)
+            if plan.status is PlanStatus.CANCELLED and plan.ended_at is not None:
+                last = min(last, local_date(plan.ended_at, zone))
+            out.append(
+                PastPlan(
+                    plan.id,
+                    ENDED[plan.status],
+                    min(w.day for w in workouts),
+                    last,
+                    goal.goal.distance_m,
+                    goal.goal.race,
+                )
+            )
+    return out
 
 
 def latest_review_plan(store: Store, athlete_id: UUID) -> UUID | None:

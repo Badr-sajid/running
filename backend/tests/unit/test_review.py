@@ -152,3 +152,14 @@ def test_a_race_shows_its_chrono_and_records_are_kept() -> None:
     r = bilan(world)
     assert r.chrono_s == 2650
     assert [(e.distance_m, e.time_s) for e in r.records] == [(5000, 1250)]
+
+
+def test_the_history_lists_closed_plans_newest_first() -> None:
+    from running.application.review import history
+
+    world, ordered = ended_world()
+    (past,) = history(world.store, world.clock, ATHLETE)
+    assert (past.plan_id, past.ended) == (plan_of(world).id, "finished")
+    assert (past.first_day, past.last_day) == (ordered[0].day, ordered[-1].day)
+    empty, _ = active_world()
+    assert history(empty.store, empty.clock, ATHLETE) == []

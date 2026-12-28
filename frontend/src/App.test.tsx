@@ -88,14 +88,14 @@ test('each tab opens, and a new tap on the active tab goes back to the top of it
   expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 })
 })
 
-test('the Plan hub only offers Profil coureur for now', async () => {
+test('without a Plan, the Plan hub offers Historique and Profil coureur', async () => {
   serve('done')
   render(<App />)
   const tabs = within(await screen.findByRole('navigation', { name: 'Onglets' }))
 
   fireEvent.click(tabs.getByRole('button', { name: 'Plan' }))
 
-  expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Profil coureur›'])
+  expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Historique›', 'Profil coureur›'])
 })
 
 test('the first name can be changed from Profil', async () => {

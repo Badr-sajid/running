@@ -737,6 +737,40 @@ export type PaceOut = {
 };
 
 /**
+ * PastPlanOut
+ */
+export type PastPlanOut = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Ended
+     */
+    ended: 'finished' | 'cancelled';
+    /**
+     * First Day
+     */
+    first_day: string;
+    /**
+     * Last Day
+     */
+    last_day: string;
+    /**
+     * Weeks
+     */
+    weeks: number;
+    /**
+     * Goal Distance M
+     */
+    goal_distance_m: number;
+    /**
+     * Race
+     */
+    race: boolean;
+};
+
+/**
  * PendingActionsOut
  *
  * The automatic sheets, in their order (UX-DR9): the Ressentis of the settled
@@ -2588,6 +2622,24 @@ export type GetReviewResponses = {
 };
 
 export type GetReviewResponse = GetReviewResponses[keyof GetReviewResponses];
+
+export type GetPlanHistoryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/plan-history';
+};
+
+export type GetPlanHistoryResponses = {
+    /**
+     * Response Get Plan History
+     *
+     * Successful Response
+     */
+    200: Array<PastPlanOut>;
+};
+
+export type GetPlanHistoryResponse = GetPlanHistoryResponses[keyof GetPlanHistoryResponses];
 
 export type GetPendingActionsData = {
     body?: never;

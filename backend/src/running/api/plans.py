@@ -805,3 +805,30 @@ def get_review(plan_id: UUID, s: S) -> ReviewOut:
         ],
         partial=r.partial,
     )
+
+
+class PastPlanOut(BaseModel):
+    plan_id: UUID
+    ended: Literal["finished", "cancelled"]
+    first_day: date
+    last_day: date
+    weeks: int
+    goal_distance_m: int
+    race: bool
+
+
+@router.get("/plan-history")
+def get_plan_history(s: S) -> list[PastPlanOut]:
+    """Plan › Historique (story 5.5, FR8): newest first; each opens its Bilan."""
+    return [
+        PastPlanOut(
+            plan_id=p.plan_id,
+            ended=p.ended,  # type: ignore[arg-type]
+            first_day=p.first_day,
+            last_day=p.last_day,
+            weeks=(p.last_day - p.first_day).days // 7 + 1,
+            goal_distance_m=p.goal_distance_m,
+            race=p.race,
+        )
+        for p in review.history(s.store, s.clock, s.current_athlete())
+    ]

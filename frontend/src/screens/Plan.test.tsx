@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getPlan, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postRefusal } from '../api'
+import { getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postRefusal } from '../api'
 import App from '../App'
 import type { PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -412,4 +412,26 @@ test('a Bilan waiting for a Ressenti asks for it first', async () => {
 
   expect(await screen.findByText(/Donne d’abord ton Ressenti sur ces Courses/)).toBeDefined()
   expect(screen.getAllByRole('button', { name: /Course à compléter/ })).toHaveLength(2)
+})
+
+test('Historique lists the closed Plans, or says there is none yet', async () => {
+  serve('done')
+  vi.mocked(getPlanHistory).mockResolvedValue(answered([]))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Historique' }))
+  expect(await screen.findByText('Aucun Plan terminé pour l’instant.')).toBeDefined()
+})
+
+test('a row of Historique opens its Bilan', async () => {
+  serve('done')
+  vi.mocked(getPlanHistory).mockResolvedValue(
+    answered([
+      { plan_id: 'p0', ended: 'cancelled', first_day: '2027-01-05', last_day: '2027-02-14', weeks: 6, goal_distance_m: 10000, race: false },
+    ]),
+  )
+  vi.mocked(getReview).mockResolvedValue({ data: undefined, error: { code: 'FEELING_REQUIRED', data: { pending: 'i1' } } } as never)
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Historique' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Date cible · 10 km/ }))
+  expect(await screen.findByRole('heading', { name: 'Bilan de ton plan' })).toBeDefined()
 })

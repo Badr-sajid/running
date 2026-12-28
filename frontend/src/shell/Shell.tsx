@@ -3,6 +3,7 @@ import type { Me } from '../me'
 import { useSync } from '../data/sync'
 import Generating from '../screens/Generating'
 import Home from '../screens/Home'
+import History from '../plan/History'
 import ReviewScreen from '../plan/ReviewScreen'
 import NewGoal from '../screens/NewGoal'
 import PaceThreshold from '../screens/PaceThreshold'
@@ -66,6 +67,7 @@ export default function Shell({ me, onMeChange }: Props) {
     workout: (id) => <WorkoutDetail workoutId={id!} onBack={back} backLabel={label} />,
     run: (id) => <RunScreen runId={id!} onBack={back} backLabel={label} />,
     review: (id) => <ReviewScreen planId={id!} onBack={back} backLabel={label} />,
+    'plan/history': () => <History onBack={back} backLabel={label} />,
     'plan/runner-profile': () => <RunnerProfile onBack={back} />,
     'plan/threshold': () => <PaceThreshold onBack={back} />,
     'plan/profile-details': () => <ProfileDetailsEdit onBack={back} />,

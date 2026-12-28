@@ -3,6 +3,7 @@ import {
   getGoalForm,
   getPlan,
   getPlanState,
+  getPlanHistory,
   getPublication,
   getReview,
   getWorkout,
@@ -84,3 +85,6 @@ export const readReview = async (planId: string): Promise<ReviewScreen> => {
     throw error
   }
 }
+
+// Plan › Historique (story 5.5)
+export const readPlanHistory = () => send((signal) => getPlanHistory({ signal }))

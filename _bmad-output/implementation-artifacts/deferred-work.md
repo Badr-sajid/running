@@ -131,3 +131,10 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
   d'avant (gold_best_effort). Chrono d'une date cible : meilleur effort sur la
   distance de l'Objectif pendant le Plan, sinon « pas de chrono ».
 - `partial` : la réception était en échec au moment du calcul.
+
+## Story 5.5 — Historique
+
+- AR55 (Plans clos avant la livraison) : le Bilan se calcule à sa première ouverture,
+  comme pour tout Plan clos ; aucun lot de rattrapage. Un vieux Plan d'essai dont des
+  Courses n'ont pas de Ressenti demandera ces Ressentis d'abord.
+- L'état vide reprend le style des autres écrans : à valider par Badr (« validé »).
