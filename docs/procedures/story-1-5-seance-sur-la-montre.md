@@ -9,7 +9,7 @@ Ce qu'il faut faire à la main, sur **ton vrai compte** intervals.icu, depuis la
 3. Choisis **un jour sans autre séance prévue à la montre**, et note-le : `JOUR=AAAA-MM-JJ`.
 4. Sur le VPS, dans `/opt/running` :
    ```bash
-   alias trial='docker compose -f compose.yaml -f compose.prod.yaml --profile trial run --rm intervals-trial tools/trial_workout.py'
+   alias trial='dc --profile trial run --rm intervals-trial tools/trial_workout.py'
    trial account
    ```
    Note l'identifiant du compte (`i…`) et **ton seuil d'allure d'origine**.

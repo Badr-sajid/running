@@ -24,11 +24,11 @@
 - **[1.3] Non vérifié : un Bloc en durée avec cible d'allure pourrait revenir en distance.** `_read_step` (`adapters/intervals/workout_format.py`) garde la distance dès que `raw["distance"]` est non nul. La fixture n'a aucun Bloc `- 10m 4:30-4:40/km Pace` ; si intervals.icu y ajoute une distance estimée, la relecture n'est plus identique (FR9). Pour trancher : publier ce Bloc sur le compte de test et regarder son `workout_doc`. Gravité si vrai : moyenne.
 - **[1.3] `IntervalsCalendar.get()` télécharge tout le calendrier à chaque appel, et le limiteur est propre à chaque instance.** Acceptable pour une seule Séance de test ; à revoir avant que l'outbox de l'epic 3 n'utilise le port (fenêtre de dates autour de `workout.day`, limiteur partagé par processus).
 - **[1.3] Le domaine ne porte pas la plage en bpm que l'ADR 0003 désigne comme référence de la Conformité.** `HrZones` ne contient que des numéros de zone intervals.icu ; à ajouter quand le `step` sera stocké, pour que les zones ne deviennent pas la cible FC du domaine.
-- **[1.2] Critères 3 et 4 (hors Tailscale, redémarrage du VPS) non vérifiés, mise en place du VPS non documentée (constat D1).** Raison du report (décision de Badr) : pas de VPS loué tant qu'aucune story n'en a besoin ; le déploiement est éprouvé en local (VM OrbStack). À faire à la location : section « Mettre en place le VPS » (Tailscale, `tailscale serve --bg 8080`, Docker au démarrage, `/opt/running/.env`, packages GHCR publics, `jq` sur le Mac) et preuve des deux critères (`nc` hors tailnet, reboot puis `/api/health`).
+- ~~**[1.2] Critères 3 et 4 (hors Tailscale, redémarrage du VPS) non vérifiés, mise en place du VPS non documentée (constat D1).**~~ Résolu le 27/12/2026 : VPS Hetzner CAX11 loué, procédure dans `docs/procedures/mise-en-place-du-vps.md`, critères 3 et 4 vérifiés (aucun port hors tailnet, retour seul après redémarrage).
 
 ## Report de la story 1-4-vérifier-que-le-serveur-sait-traiter-mes-courses (2026-12-27)
 
-- **Mesures OQ-2 sur le VPS ARM (AR71).** L'essai `lake-trial` est prêt et passe sur le Mac (ADR 0004). Il reste à le lancer sur le Hetzner CAX11 une fois loué, à reporter les mesures dans l'ADR 0004, et à tester un repli si une synchro dépasse 20 s. La story 1.4 reste `in-progress` jusque-là.
+- ~~**Mesures OQ-2 sur le VPS ARM (AR71).**~~ Résolu le 28/12/2026 : sur le CAX11, une synchro d'une Course prend 4,1 à 4,5 s (NFR9 : 30 s), sans repli ; mesures dans l'ADR 0004.
 - **Écriture `bronze` encore ligne par ligne.** Une transaction par lot ramène 4 000 lignes de 43 s à 6 s. Pour l'import de l'historique (epic 2), passer par un insert en bloc (Arrow ou `read_json`) si les lots restent lents.
 
 ## Report des stories 1-5 et 1-6 (2026-12-27)

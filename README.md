@@ -24,6 +24,8 @@ tailscale serve --bg 8080
 
 Les conteneurs redémarrent seuls avec Docker. Ne jamais utiliser `tailscale funnel`, qui publierait l'application sur Internet.
 
+En production, l'application tourne sur un VPS joignable par Tailscale seulement. Sa mise en place est décrite dans [`docs/procedures/mise-en-place-du-vps.md`](docs/procedures/mise-en-place-du-vps.md), et chaque version s'y déploie avec `DEPLOY_HOST=running-vps deploy/deploy.sh X.Y.Z`.
+
 ## Développer
 
 L'API a besoin de la base `app`. Lance Postgres et les migrations de la stack, avec Postgres ouvert sur la boucle locale (`127.0.0.1:5433`) :

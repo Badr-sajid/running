@@ -3,7 +3,7 @@
 `tools/inspect_run.py` ne fait que **lire**. Il n'écrit rien dans intervals.icu et ne garde rien sur le disque. Sur le VPS, il passe par le même service que la story 1.5 :
 
 ```bash
-alias inspect='docker compose -f compose.yaml -f compose.prod.yaml --profile trial run --rm intervals-trial tools/inspect_run.py'
+alias inspect='dc --profile trial run --rm intervals-trial tools/inspect_run.py'
 ```
 
 ## Étapes
