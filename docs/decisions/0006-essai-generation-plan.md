@@ -62,6 +62,18 @@ En `low`, la latence passe sous les 120 s, mais le LLM respecte mal la bande de 
 
 Depuis, un refus sur la bande donne les minutes de la semaine et le maximum permis (« T à 16 % du temps (25 min), 10 % max, soit 15 min au plus »). Cette correction n'a pas été remesurée.
 
+### Remesure en `medium` avec les refus en minutes (28/12/2026)
+
+Remesure interrompue : le crédit Anthropic du compte a été épuisé après 3 Plans. Les appels suivants ont reçu une erreur 400, « credit balance too low ».
+
+| Plan | Tentatives | 1re tentative |
+|---|---|---|
+| 10 km, 8 semaines | 1 | 80 s |
+| Semi, 12 semaines | 2 (bande T à la 1re, corrigée à la 2e) | 100 s |
+| Marathon, 16 semaines | 1 | 155 s |
+
+Les 3 Plans terminés sont conformes. Une mesure sur 3 Plans ne permet pas de conclure : à refaire sur 10 Plans quand le crédit sera rechargé.
+
 ## Rejeu en CI
 
 Les 10 réponses conformes sont enregistrées dans [`backend/tests/fixtures/llm/plan_replies.json`](../../backend/tests/fixtures/llm/plan_replies.json). [`tests/contract/test_recorded_plans.py`](../../backend/tests/contract/test_recorded_plans.py) les rejoue, sans appel au LLM, à travers tous les contrôles du domaine. Ces données sont synthétiques (AR30).
