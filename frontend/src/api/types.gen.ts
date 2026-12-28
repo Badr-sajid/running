@@ -32,6 +32,14 @@ export type ActiveOut = {
     days_to_goal: number;
     today: WorkoutSummary | null;
     next: WorkoutSummary | null;
+    /**
+     * Week Done
+     */
+    week_done: number;
+    /**
+     * Week Total
+     */
+    week_total: number;
 };
 
 /**
@@ -295,6 +303,30 @@ export type FirstName = {
      * First Name
      */
     first_name: string;
+};
+
+/**
+ * FreeRunOut
+ *
+ * A Course libre at its date: shown, never counted (story 4.12).
+ */
+export type FreeRunOut = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Feeling Pending
+     */
+    feeling_pending: boolean;
+    /**
+     * Distance M
+     */
+    distance_m: number | null;
 };
 
 /**
@@ -1086,6 +1118,49 @@ export type RunDetailOut = {
 };
 
 /**
+ * RunItemOut
+ */
+export type RunItemOut = {
+    /**
+     * Icu Activity Id
+     */
+    icu_activity_id: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Workout Id
+     */
+    workout_id: string | null;
+    /**
+     * Workout Name
+     */
+    workout_name: string | null;
+    /**
+     * Feeling Pending
+     */
+    feeling_pending: boolean;
+    /**
+     * Distance M
+     */
+    distance_m: number | null;
+};
+
+/**
+ * RunsOut
+ *
+ * « Dernier feedback » and the latest runs (story 4.12, UX-DR29).
+ */
+export type RunsOut = {
+    last_feedback: RunItemOut | null;
+    /**
+     * Runs
+     */
+    runs: Array<RunItemOut>;
+};
+
+/**
  * SessionType
  */
 export type SessionType = 'easy' | 'long' | 'recovery' | 'tempo' | 'threshold' | 'interval' | 'race_pace' | 'race';
@@ -1328,6 +1403,10 @@ export type WeekOut = {
      * Workouts
      */
     workouts: Array<WorkoutSummary>;
+    /**
+     * Free Runs
+     */
+    free_runs?: Array<FreeRunOut>;
 };
 
 /**
@@ -2434,3 +2513,19 @@ export type PostFeedbackStopResponses = {
 };
 
 export type PostFeedbackStopResponse = PostFeedbackStopResponses[keyof PostFeedbackStopResponses];
+
+export type GetRunsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/runs';
+};
+
+export type GetRunsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RunsOut;
+};
+
+export type GetRunsResponse = GetRunsResponses[keyof GetRunsResponses];

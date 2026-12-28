@@ -12,6 +12,7 @@ from running.api.services import S
 from running.application import ai_cost, plans, publication
 from running.application.cap_warning import plan_cap_warnings
 from running.application.run_detail import run_of_workout
+from running.application.run_list import RunItem, free_runs_by_week
 from running.domain.hr_zones import to_five
 from running.domain.intensity import approx_pace
 from running.domain.parameters import Parameters
@@ -115,6 +116,15 @@ class WorkoutSummary(BaseModel):
     cap_warning: str | None = None
 
 
+class FreeRunOut(BaseModel):
+    """A Course libre at its date: shown, never counted (story 4.12)."""
+
+    icu_activity_id: str
+    day: date
+    feeling_pending: bool  # « Ressenti à donner », no figure
+    distance_m: int | None
+
+
 class WeekOut(BaseModel):
     monday: date
     distance_m: int
@@ -122,6 +132,7 @@ class WeekOut(BaseModel):
     light: bool
     current: bool
     workouts: list[WorkoutSummary]
+    free_runs: list[FreeRunOut] = []
 
 
 class PaceOut(BaseModel):
@@ -177,6 +188,8 @@ class ActiveOut(BaseModel):
     days_to_goal: int
     today: WorkoutSummary | None
     next: WorkoutSummary | None
+    week_done: int  # progress of the week: réalisées over planned (UX-DR29)
+    week_total: int
 
 
 class PlanStateOut(BaseModel):
@@ -307,7 +320,9 @@ def _step(step: PlannedStep, threshold: int, p: Parameters) -> StepOut:
 
 
 def _plan_out(
-    detail: plans.PlanDetail, warnings: dict[UUID, str] | None = None
+    detail: plans.PlanDetail,
+    warnings: dict[UUID, str] | None = None,
+    free: dict[date, list[RunItem]] | None = None,
 ) -> PlanOut:
     plan: PlanRecord = detail.plan
     current = detail.today
@@ -334,6 +349,15 @@ def _plan_out(
                 light=w.light,
                 current=w.monday <= current < w.monday + timedelta(days=7),
                 workouts=[_summary(x, warnings) for x in w.workouts],
+                free_runs=[
+                    FreeRunOut(
+                        icu_activity_id=r.icu_activity_id,
+                        day=r.day,
+                        feeling_pending=r.feeling_pending,
+                        distance_m=r.distance_m,
+                    )
+                    for r in (free or {}).get(w.monday, [])
+                ],
             )
             for w in detail.weeks
         ],
@@ -352,12 +376,23 @@ def _generation(plan: PlanRecord) -> Generation:
 def _detail(s: S, plan_id: UUID) -> PlanOut:
     athlete_id = s.current_athlete()
     detail = plans.plan_detail(s.store, s.decision_facts, s.clock, athlete_id, plan_id)
+    active = detail.plan.status is PlanStatus.ACTIVE
     warnings = (
         plan_cap_warnings(s.store, s.decision_facts, s.clock, athlete_id)
-        if detail.plan.status is PlanStatus.ACTIVE
+        if active
         else {}
     )
-    return _plan_out(detail, warnings)
+    free = (
+        free_runs_by_week(
+            s.store,
+            athlete_id,
+            detail.weeks[0].monday,
+            detail.weeks[-1].monday + timedelta(days=6),
+        )
+        if active and detail.weeks
+        else {}
+    )
+    return _plan_out(detail, warnings, free)
 
 
 # --- endpoints ---
@@ -499,6 +534,8 @@ def get_plan_state(s: S) -> PlanStateOut:
             next=_summary(active.next_workout, warnings)
             if active.next_workout
             else None,
+            week_done=active.week_done,
+            week_total=active.week_total,
         )
         if active
         else None,

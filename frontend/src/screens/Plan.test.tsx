@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getPlan, getPlanState, getWorkout, postAcceptance, postCancellation, postRefusal } from '../api'
+import { getPlan, getPlanState, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postRefusal } from '../api'
 import App from '../App'
 import type { PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -73,7 +73,7 @@ test('an active Plan shows today’s Séance and the countdown', async () => {
     answered(
       planState({
         card: 'active',
-        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null },
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null, week_done: 0, week_total: 0 },
       }),
     ),
   )
@@ -170,7 +170,7 @@ test('a heart-rate Bloc shows its approximate pace with « ≈ »', async () => 
     answered(
       planState({
         card: 'active',
-        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null },
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null, week_done: 0, week_total: 0 },
       }),
     ),
   )
@@ -211,7 +211,7 @@ test('a missed Séance carries a neutral word, no reproach', async () => {
     answered(
       planState({
         card: 'active',
-        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today: missed, next: null },
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today: missed, next: null, week_done: 0, week_total: 0 },
       }),
     ),
   )
@@ -228,7 +228,7 @@ test('a Séance past its cap carries ⚠️ and the gap in one line', async () =
     answered(
       planState({
         card: 'active',
-        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today: long, next: null },
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today: long, next: null, week_done: 0, week_total: 0 },
       }),
     ),
   )
@@ -257,7 +257,7 @@ async function openToCome(detail: WorkoutOut) {
     answered(
       planState({
         card: 'active',
-        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null },
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null, week_done: 0, week_total: 0 },
       }),
     ),
   )
@@ -288,4 +288,32 @@ test('a run arrived first: the cancellation is refused and the screen updates', 
   fireEvent.click(screen.getByRole('button', { name: 'Annuler la séance' }))
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(await screen.findByText('· réalisée')).toBeDefined()
+})
+
+test('the week shows its progress, and the last feedback leads to its Course', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(
+      planState({
+        card: 'active',
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null, week_done: 2, week_total: 4 },
+      }),
+    ),
+  )
+  const free = {
+    icu_activity_id: 'i92',
+    started_at: '2026-12-26T07:00:00',
+    workout_id: null,
+    workout_name: null,
+    feeling_pending: false,
+    distance_m: 5000,
+  }
+  vi.mocked(getRuns).mockResolvedValue(answered({ last_feedback: free, runs: [free] }))
+  vi.mocked(getRun).mockResolvedValue(refused('FEELING_REQUIRED'))
+  render(<App />)
+
+  expect(await screen.findByRole('img', { name: '2 séances réalisées sur 4 cette semaine' })).toBeDefined()
+  fireEvent.click(await screen.findByRole('button', { name: /Course libre/ }))
+  expect(await screen.findByRole('heading', { name: 'Course libre' })).toBeDefined()
+  expect(getRun).toHaveBeenCalledWith(expect.objectContaining({ path: { icu_activity_id: 'i92' } }))
 })

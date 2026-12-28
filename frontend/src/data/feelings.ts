@@ -2,6 +2,7 @@ import {
   getFeedback,
   getPendingActions,
   getRun,
+  getRuns,
   postAttachmentAnswer,
   postFeedbackRelaunch,
   postFeedbackStop,
@@ -12,6 +13,8 @@ import {
   type PendingAttachmentOut,
   type PendingFeelingOut,
   type RunDetailOut,
+  type RunItemOut,
+  type RunsOut,
 } from '../api'
 import { ApiError, send } from './http'
 
@@ -46,3 +49,7 @@ export const relaunchFeedback = (icuActivityId: string) =>
   send((signal) => postFeedbackRelaunch({ path: { icu_activity_id: icuActivityId }, signal }))
 export const stopFeedback = (icuActivityId: string) =>
   send((signal) => postFeedbackStop({ path: { icu_activity_id: icuActivityId }, signal }))
+
+// « Dernier feedback » and the latest runs (story 4.12).
+export type { RunsOut, RunItemOut }
+export const readRuns = () => send((signal) => getRuns({ signal }))

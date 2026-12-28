@@ -12,6 +12,7 @@ from running.api.services import S
 from running.application import feedback, feelings
 from running.application.compliance import evaluate_compliances
 from running.application.run_detail import run_detail
+from running.application.run_list import last_feedback, recent_runs
 from running.domain.feeling import Feeling
 
 router = APIRouter()
@@ -274,4 +275,41 @@ def post_feedback_stop(icu_activity_id: str, s: S) -> FeedbackOut:
     feedback.stop_feedback(s.store, s.clock, athlete, icu_activity_id)
     return _feedback_out(
         feedback.feedback_view(s.store, s.jobs(), s.clock, athlete, icu_activity_id)
+    )
+
+
+class RunItemOut(BaseModel):
+    icu_activity_id: str
+    started_at: datetime
+    workout_id: UUID | None  # None: Course libre
+    workout_name: str | None
+    feeling_pending: bool  # « Ressenti à donner »: no figure
+    distance_m: int | None
+
+
+class RunsOut(BaseModel):
+    """« Dernier feedback » and the latest runs (story 4.12, UX-DR29)."""
+
+    last_feedback: RunItemOut | None
+    runs: list[RunItemOut]
+
+
+def _item(r) -> RunItemOut:
+    return RunItemOut(
+        icu_activity_id=r.icu_activity_id,
+        started_at=r.started_at,
+        workout_id=r.workout_id,
+        workout_name=r.workout_name,
+        feeling_pending=r.feeling_pending,
+        distance_m=r.distance_m,
+    )
+
+
+@router.get("/runs")
+def get_runs(s: S) -> RunsOut:
+    athlete = s.current_athlete()
+    last = last_feedback(s.store, athlete)
+    return RunsOut(
+        last_feedback=_item(last) if last else None,
+        runs=[_item(r) for r in recent_runs(s.store, athlete)],
     )

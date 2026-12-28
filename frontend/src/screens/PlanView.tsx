@@ -69,6 +69,21 @@ function Week({ week, open, onToggle }: { week: WeekOut; open: boolean; onToggle
               </button>
             </li>
           ))}
+          {week.free_runs?.map((r) => (
+            <li key={r.icu_activity_id}>
+              <button type="button" className="list-row" onClick={() => push(`run:${r.icu_activity_id}`)}>
+                <span className="list-row__label">
+                  {weekdayDayMonth(r.day)} · Course libre
+                  <span className="list-row__sub">
+                    {r.feeling_pending ? 'Ressenti à donner' : r.distance_m !== null ? km(r.distance_m) : null}
+                  </span>
+                </span>
+                <span className="list-row__chevron" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </li>

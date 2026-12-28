@@ -89,7 +89,7 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - **[4.2] Focus après le Ressenti** : il ira sur « Mon avis (IA) » quand la sheet ouvrira l'écran de la Course (avec la liste des Courses, story 4.12).
 - **[4.2] VoiceOver et texte à 200 %** : à vérifier sur l'iPhone (options en une colonne en grand texte).
 - **[4.4] Laps** : récupérés avec les streams (`GET /activity/{id}?intervals=true`, clé `laps`). Les Courses déjà importées n'en ont pas : seule une nouvelle synchro de la fenêtre les ramène. Une Course sans laps donne une analyse globale.
-- **[4.4] Écran d'une Course libre** : l'écran de Course s'ouvre depuis une Séance réalisée. Une Course libre y aura accès avec la liste des Courses (story 4.12).
+- **[4.4/4.12] Écran d'une Course** : il s'ouvre depuis une Séance réalisée, depuis « Dernier feedback » à l'Accueil et depuis une Course libre du Plan actuel.
 - **[4.5] Tendance FC à allure comparable** : livrée avec la story 4.18. D'ici là, l'allure moyenne la remplace, comme le prévoit l'AC.
 - **[4.7] Effort du Feedback** : `low` (Opus 5.5), pour tenir la première tentative sous 30 s (NFR9). À mesurer sur le VPS avec de vrais appels, crédit Anthropic rechargé.
 - **[4.7] Température** : le Feedback ne reçoit que des faits `decision` ; la température (descriptive) reste hors prompt.

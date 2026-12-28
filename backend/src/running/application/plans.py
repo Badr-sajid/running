@@ -667,13 +667,13 @@ def _weeks(
     )
     light = light_weeks(volumes, p)
     by: dict[date, list[StoredWorkout]] = {}
-    for w in planned:
+    for w in workouts:  # a cancelled Séance is listed with its word, not counted
         by.setdefault(monday(w.day), []).append(w)
     return [
         WeekView(
             week,
-            sum(w.distance_m for w in items),
-            sum(w.duration_s for w in items),
+            sum(w.distance_m for w in items if w.status is not WorkoutStatus.CANCELLED),
+            sum(w.duration_s for w in items if w.status is not WorkoutStatus.CANCELLED),
             week in light,
             items,
         )
@@ -718,6 +718,8 @@ class Overview:
     today_workout: StoredWorkout | None
     next_workout: StoredWorkout | None
     days_to_goal: int
+    week_done: int = 0  # Séances réalisées this week (UX-DR29)
+    week_total: int = 0  # Séances of this week, cancelled ones left out
 
 
 def overview(store: Store, clock: Clock, athlete_id: UUID) -> Overview | None:
@@ -739,7 +741,18 @@ def overview(store: Store, clock: Clock, athlete_id: UUID) -> Overview | None:
         next((w for w in workouts if w.day == day), None),
         next((w for w in workouts if w.day > day), None),
         (goal.goal.target_day - day).days,
+        *_week_progress(workouts, day),
     )
+
+
+def _week_progress(workouts: list[StoredWorkout], day: date) -> tuple[int, int]:
+    """This week's Séances; before the Plan starts, its first week's."""
+    week = monday(day)
+    if not any(monday(w.day) == week for w in workouts):
+        coming = [w.day for w in workouts if w.day > day]
+        week = monday(min(coming)) if coming else week
+    mine = [w for w in workouts if monday(w.day) == week]
+    return sum(w.status is WorkoutStatus.DONE for w in mine), len(mine)
 
 
 def workout_detail(

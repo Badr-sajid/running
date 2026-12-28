@@ -16,6 +16,18 @@ function Figures({ workout }: { workout: WorkoutSummary }) {
   )
 }
 
+// The week in segments (UX-DR29): one per Séance, lit once réalisée; a Course libre
+// never counts.
+function WeekProgress({ done, total }: { done: number; total: number }) {
+  return (
+    <div className="week-progress" role="img" aria-label={`${done} séance${done > 1 ? 's' : ''} réalisée${done > 1 ? 's' : ''} sur ${total} cette semaine`}>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={`week-progress__segment${i < done ? ' week-progress__segment--done' : ''}`} />
+      ))}
+    </div>
+  )
+}
+
 // The one card of the Accueil and of the Plan hub, chosen by the server (AR38, UX-DR30).
 export default function PlanCard({ state, onChange }: { state: PlanStateOut; onChange: () => void }) {
   const { push } = useNavigation()
@@ -120,6 +132,7 @@ export default function PlanCard({ state, onChange }: { state: PlanStateOut; onC
               )}
             </>
           )}
+          {a.week_total > 0 && <WeekProgress done={a.week_done} total={a.week_total} />}
           <p className="meta">
             {a.days_to_goal > 0 ? `J-${a.days_to_goal} avant ton objectif` : 'C’est le jour de ton objectif'}
           </p>

@@ -13,6 +13,7 @@ import ProfileDetailsEdit from '../screens/ProfileDetailsEdit'
 import RunnerProfile from '../screens/RunnerProfile'
 import Sync from '../screens/Sync'
 import FeelingQueue from '../run/FeelingQueue'
+import RunScreen from '../run/RunScreen'
 import ConnectionBanner from '../ui/ConnectionBanner'
 import { NavigationContext, TABS, type TabId } from './navigation'
 import TabBar from './TabBar'
@@ -62,6 +63,7 @@ export default function Shell({ me, onMeChange }: Props) {
     generating: (id) => <Generating planId={id!} onBack={back} backLabel={label} />,
     'plan-view': (id) => <PlanView planId={id!} onBack={back} backLabel={label} />,
     workout: (id) => <WorkoutDetail workoutId={id!} onBack={back} backLabel={label} />,
+    run: (id) => <RunScreen runId={id!} onBack={back} backLabel={label} />,
     'plan/runner-profile': () => <RunnerProfile onBack={back} />,
     'plan/threshold': () => <PaceThreshold onBack={back} />,
     'plan/profile-details': () => <ProfileDetailsEdit onBack={back} />,

@@ -64,7 +64,7 @@ async function openDone() {
     answered(
       planState({
         card: 'active',
-        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 33, today: done, next: null },
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 33, today: done, next: null, week_done: 0, week_total: 0 },
       }),
     ),
   )
