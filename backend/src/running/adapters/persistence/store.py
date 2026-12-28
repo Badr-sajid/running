@@ -28,6 +28,7 @@ from running.domain.feedback import (
 from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.intensity import HrBand, IntensityRef, PaceBand
+from running.domain.overload import Episode, Measured
 from running.domain.pace_threshold import Origin, ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
 from running.domain.plan import (
@@ -812,6 +813,67 @@ class SqlTx:
             .on_conflict_do_nothing()
         )
 
+    def feelings(self, athlete_id: UUID) -> list[tuple[str, Feeling]]:
+        f, c = t.feeling, t.run_attachment
+        rows = self._c.execute(
+            select(f.c.icu_activity_id, f.c.value)
+            .join(
+                c,
+                (c.c.athlete_id == f.c.athlete_id)
+                & (c.c.icu_activity_id == f.c.icu_activity_id),
+            )
+            .where(f.c.athlete_id == athlete_id)
+            .order_by(c.c.started_at)
+        ).all()
+        return [(r.icu_activity_id, Feeling(r.value)) for r in rows]
+
+    def overload_episodes(self, athlete_id: UUID) -> list[Episode]:
+        e = t.overload_episode
+        rows = self._c.execute(
+            select(e)
+            .where(e.c.athlete_id == athlete_id)
+            .order_by(e.c.triggered_on, e.c.created_at)
+        ).mappings()
+        return [
+            Episode(
+                id=r["id"],
+                triggered_on=r["triggered_on"],
+                ended_on=r["ended_on"],
+                hard_runs=tuple(r["hard_runs"]),
+                measured=tuple(Measured(**m) for m in r["measured"]),
+                proposal_id=r["proposal_id"],
+            )
+            for r in rows
+        ]
+
+    def save_overload_episode(
+        self,
+        athlete_id: UUID,
+        episode: Episode,
+        parameter_set_id: UUID,
+        at: datetime,
+    ) -> None:
+        values = {
+            "ended_on": episode.ended_on,
+            "proposal_id": episode.proposal_id,
+        }
+        self._c.execute(
+            upsert(t.overload_episode)
+            .values(
+                id=episode.id,
+                athlete_id=athlete_id,
+                triggered_on=episode.triggered_on,
+                hard_runs=list(episode.hard_runs),
+                measured=[asdict(m) for m in episode.measured],
+                parameter_set_id=parameter_set_id,
+                created_at=at,
+                **values,
+            )
+            .on_conflict_do_update(
+                index_elements=[t.overload_episode.c.id], set_=values
+            )
+        )
+
     def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None:
         self._c.execute(
             update(t.workout)
@@ -824,6 +886,9 @@ class SqlTx:
         workouts = select(t.workout.c.id).where(t.workout.c.plan_id.in_(plans))
         for statement in (
             delete(t.plan_review).where(t.plan_review.c.athlete_id == athlete_id),
+            delete(t.overload_episode).where(
+                t.overload_episode.c.athlete_id == athlete_id
+            ),
             delete(t.proposal).where(t.proposal.c.athlete_id == athlete_id),
             delete(t.run_note).where(t.run_note.c.athlete_id == athlete_id),
             delete(t.feedback).where(t.feedback.c.athlete_id == athlete_id),

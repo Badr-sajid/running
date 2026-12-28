@@ -45,6 +45,7 @@ export const profile = (changes: Partial<ProfileOut> = {}): ProfileOut => ({
       { name: 'resting_hr', days: 12, needed: 28, ready: false, mean: null, recent: null, gap: null },
       { name: 'sleep', days: 0, needed: 28, ready: false, mean: null, recent: null, gap: null },
     ],
+    episodes: [],
   },
   ...changes,
 })

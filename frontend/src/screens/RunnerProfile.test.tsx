@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getSyncStatus, postPaceThresholdCorrection, postSync, putRunnerProfileDetails } from '../api'
+import { getRunnerProfile, getSyncStatus, postPaceThresholdCorrection, postSync, putRunnerProfileDetails } from '../api'
 import App from '../App'
 import { answered, serve, syncStatus, threshold, validated } from '../test/api'
 
@@ -35,6 +35,33 @@ test('the fatigue follow-up counts the days of its Ligne de base, and says when 
   expect(section.getByText('12 jours sur 28')).toBeDefined()
   expect(section.getByText('Non reçue : signal ignoré')).toBeDefined()
   expect(section.getByText(/Observation seule/)).toBeDefined()
+})
+
+test('an observed fatigue shows in the follow-up with its measured gap, the Plan untouched', async () => {
+  serve('done')
+  vi.mocked(getRunnerProfile).mockResolvedValue(
+    answered(
+      {
+        ...validated(),
+        fatigue: {
+          observation_only: true,
+          signals: [],
+          episodes: [
+            {
+              triggered_on: '2026-12-20',
+              ended_on: null,
+              measured: [{ name: 'resting_hr', gap: 2, recent: 56, mean: 52 }],
+            },
+          ],
+        },
+      },
+    ),
+  )
+  await openTab('Plan')
+  fireEvent.click(screen.getByRole('button', { name: 'Profil coureur' }))
+  const section = within(await screen.findByRole('region', { name: 'Suivi de la fatigue' }))
+  expect(section.getByText('Fatigue observée depuis le 20 déc.')).toBeDefined()
+  expect(section.getByText('3 Courses 🥵 d’affilée · FC au repos 56 bpm sur 7 jours, habituel 52 bpm')).toBeDefined()
 })
 
 test('details are edited without validating the whole profile again', async () => {

@@ -161,9 +161,23 @@ class SignalOut(BaseModel):
     gap: float | None = Field(description="In spreads; > 0 is the worse side.")
 
 
+class MeasuredOut(BaseModel):
+    name: Literal["resting_hr", "sleep"]
+    gap: float = Field(description="In spreads, on the worse side.")
+    recent: float
+    mean: float
+
+
+class EpisodeOut(BaseModel):
+    triggered_on: date
+    ended_on: date | None
+    measured: list[MeasuredOut]
+
+
 class FatigueOut(BaseModel):
     observation_only: bool
     signals: list[SignalOut]
+    episodes: list[EpisodeOut] = Field(description="Newest first (story 8.2).")
 
 
 class ProfileOut(BaseModel):
@@ -299,6 +313,22 @@ def _profile_out(s: Services) -> ProfileOut:
                     gap=None if sig.gap is None else round(sig.gap, 1),
                 )
                 for sig in view.signals
+            ],
+            episodes=[
+                EpisodeOut(
+                    triggered_on=e.triggered_on,
+                    ended_on=e.ended_on,
+                    measured=[
+                        MeasuredOut(
+                            name=m.name,  # type: ignore[arg-type]
+                            gap=round(m.gap, 1),
+                            recent=m.recent,
+                            mean=m.mean,
+                        )
+                        for m in e.measured
+                    ],
+                )
+                for e in view.episodes
             ],
         ),
     )

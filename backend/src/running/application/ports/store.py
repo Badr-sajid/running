@@ -10,8 +10,9 @@ from running.domain.attachment import Attachment
 from running.domain.backup import Chore, ChoreRun
 from running.domain.compliance import StoredCompliance
 from running.domain.feedback import Feedback
-from running.domain.feeling import GivenFeeling
+from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.history import Batch, BatchStatus, HistoryImport
+from running.domain.overload import Episode
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
 from running.domain.plan import (
@@ -243,6 +244,25 @@ class Tx(Protocol):
 
     def add_feeling(self, athlete_id: UUID, feeling: GivenFeeling) -> None:
         """Insert, or nothing if this run already has one."""
+        ...
+
+    def feelings(self, athlete_id: UUID) -> list[tuple[str, Feeling]]:
+        """Every Ressenti, in the order of their runs (AD-29)."""
+        ...
+
+    # overload_episode (AD-29)
+    def overload_episodes(self, athlete_id: UUID) -> list[Episode]:
+        """Oldest first."""
+        ...
+
+    def save_overload_episode(
+        self,
+        athlete_id: UUID,
+        episode: Episode,
+        parameter_set_id: UUID,
+        at: datetime,
+    ) -> None:
+        """Upsert by id."""
         ...
 
     def erase_trial_state(self, athlete_id: UUID) -> None:

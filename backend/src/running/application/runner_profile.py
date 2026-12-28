@@ -12,7 +12,7 @@ from running.application.ports.facts import BestEffort, DecisionFacts, Descripti
 from running.application.ports.store import Store
 from running.application.threshold import Proposal, confirm_in, first_proposal
 from running.domain.hr_zones import HrZones, to_five
-from running.domain.overload import Signal, objective_signals
+from running.domain.overload import Episode, Signal, objective_signals
 from running.domain.runner_profile import InvalidProfile, RunnerProfile, check
 from running.domain.trends import Trend, trend
 
@@ -45,6 +45,7 @@ class ProfileView:
     # Fatigue follow-up (epic 8): the two objective signals and their Ligne de base.
     signals: tuple[Signal, Signal]
     observation_only: bool
+    episodes: list[Episode]  # newest first, the last five
 
 
 def records(facts: DecisionFacts, hidden: frozenset[str] = frozenset()) -> Records:
@@ -77,6 +78,7 @@ def profile_view(
         day = today(tx, clock, athlete_id)
         proposal = None if profile else first_proposal(tx, decision, clock, athlete_id)
         waiting = hidden(tx, athlete_id)
+        episodes = list(reversed(tx.overload_episodes(athlete_id)))[:5]
     since = day - timedelta(
         days=max(
             parameters.trend_days + 7,
@@ -102,6 +104,7 @@ def profile_view(
             [(r.day, r.resting_hr, r.sleep_s) for r in rest], day, parameters
         ),
         observation_only=parameters.overload_observation_only,
+        episodes=episodes,
     )
 
 

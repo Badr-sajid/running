@@ -550,3 +550,43 @@ def test_a_proposal_is_kept_one_open_per_kind_and_erased_with_the_trial(
         tx.erase_trial_state(athlete_id)
     with store.transaction() as tx:
         assert tx.proposals(athlete_id, open_only=False) == []
+
+
+def test_overload_episodes_are_kept_one_open_and_feelings_come_in_run_order(
+    world,
+) -> None:
+    from running.domain.overload import Episode, Measured
+
+    store, athlete_id, _, _, parameters = world
+    late = Attachment(
+        "late", NOW, NOW.date(), 8000, None, AttachmentStatus.UNPLANNED, None
+    )
+    early = replace(late, icu_activity_id="early", started_at=NOW - timedelta(days=2))
+    first = Episode(
+        uuid.uuid7(),
+        date(2026, 12, 27),
+        None,
+        ("early", "late"),
+        (Measured("resting_hr", 2.0, 56.0, 52.0),),
+    )
+    with store.transaction() as tx:
+        tx.save_attachments(athlete_id, [late, early], NOW)
+        tx.add_feeling(athlete_id, GivenFeeling("late", Feeling.HARD, NOW))
+        tx.add_feeling(athlete_id, GivenFeeling("early", Feeling.EASY, NOW))
+        assert tx.feelings(athlete_id) == [
+            ("early", Feeling.EASY),
+            ("late", Feeling.HARD),
+        ]
+        tx.save_overload_episode(athlete_id, first, parameters, NOW)
+        assert tx.overload_episodes(athlete_id) == [first]
+    with pytest.raises(IntegrityError), store.transaction() as tx:
+        tx.save_overload_episode(
+            athlete_id, replace(first, id=uuid.uuid7()), parameters, NOW
+        )
+    with store.transaction() as tx:
+        ended = replace(first, ended_on=date(2026, 12, 28))
+        tx.save_overload_episode(athlete_id, ended, parameters, NOW)
+        assert tx.overload_episodes(athlete_id) == [ended]
+        tx.erase_trial_state(athlete_id)
+    with store.transaction() as tx:
+        assert tx.overload_episodes(athlete_id) == []

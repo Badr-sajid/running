@@ -71,6 +71,7 @@ class Memory:
     chores: list = field(default_factory=list)
     reviews: dict = field(default_factory=dict)
     proposals: dict = field(default_factory=dict)  # id -> (athlete, Proposal)
+    episodes: dict = field(default_factory=dict)  # id -> (athlete, Episode)
 
 
 class FakeTx:
@@ -282,6 +283,27 @@ class FakeTx:
         assert key in self.m.attachments, "a Ressenti needs its attachment row"
         self.m.feelings.setdefault(key, feeling)
 
+    def feelings(self, athlete_id):
+        runs = sorted(
+            (a.started_at, rid)
+            for (who, rid), a in self.m.attachments.items()
+            if who == athlete_id and (who, rid) in self.m.feelings
+        )
+        return [(rid, self.m.feelings[(athlete_id, rid)].value) for _, rid in runs]
+
+    def overload_episodes(self, athlete_id):
+        return sorted(
+            (e for who, e in self.m.episodes.values() if who == athlete_id),
+            key=lambda e: e.triggered_on,
+        )
+
+    def save_overload_episode(self, athlete_id, episode, parameter_set_id, at):
+        self.m.episodes[episode.id] = (athlete_id, episode)
+        opened = [
+            e for who, e in self.m.episodes.values() if who == athlete_id and e.open
+        ]
+        assert len(opened) <= 1, "one open overload episode"
+
     def save_attachments(self, athlete_id, attachments, at):
         for a in attachments:
             self.m.attachments[(athlete_id, a.icu_activity_id)] = a
@@ -300,6 +322,9 @@ class FakeTx:
         self.m.reviews = {k: v for k, v in self.m.reviews.items() if k not in plans}
         self.m.proposals = {
             k: v for k, v in self.m.proposals.items() if v[0] != athlete_id
+        }
+        self.m.episodes = {
+            k: v for k, v in self.m.episodes.items() if v[0] != athlete_id
         }
         self.m.attachments = {
             k: v for k, v in self.m.attachments.items() if k[0] != athlete_id

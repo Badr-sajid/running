@@ -426,6 +426,24 @@ export type EffortOut = {
 };
 
 /**
+ * EpisodeOut
+ */
+export type EpisodeOut = {
+    /**
+     * Triggered On
+     */
+    triggered_on: string;
+    /**
+     * Ended On
+     */
+    ended_on: string | null;
+    /**
+     * Measured
+     */
+    measured: Array<MeasuredOut>;
+};
+
+/**
  * FailedOut
  */
 export type FailedOut = {
@@ -463,6 +481,12 @@ export type FatigueOut = {
      * Signals
      */
     signals: Array<SignalOut>;
+    /**
+     * Episodes
+     *
+     * Newest first (story 8.2).
+     */
+    episodes: Array<EpisodeOut>;
 };
 
 /**
@@ -978,6 +1002,30 @@ export type Me = {
      * Onboarding
      */
     onboarding: 'welcome' | 'import' | 'done';
+};
+
+/**
+ * MeasuredOut
+ */
+export type MeasuredOut = {
+    /**
+     * Name
+     */
+    name: 'resting_hr' | 'sleep';
+    /**
+     * Gap
+     *
+     * In spreads, on the worse side.
+     */
+    gap: number;
+    /**
+     * Recent
+     */
+    recent: number;
+    /**
+     * Mean
+     */
+    mean: number;
 };
 
 /**

@@ -364,3 +364,17 @@ plan_review = Table(
     Column("body", JSONB, nullable=False),
     Column("computed_at", TS, nullable=False),
 )
+
+overload_episode = Table(
+    "overload_episode",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("athlete_id", Uuid, ForeignKey("athlete.id"), nullable=False),
+    Column("triggered_on", Date, nullable=False),
+    Column("ended_on", Date),
+    Column("hard_runs", JSONB, nullable=False),
+    Column("measured", JSONB, nullable=False),
+    Column("proposal_id", Uuid, ForeignKey("proposal.id")),
+    Column("parameter_set_id", Uuid, ForeignKey("parameter_set.id"), nullable=False),
+    Column("created_at", TS, nullable=False),
+)

@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from running.api.problems import problems
 from running.api.proposals import PendingProposalOut, proposal_out
 from running.api.services import S
-from running.application import feedback, feelings, notes, proposals
+from running.application import feedback, feelings, notes, overload, proposals
 from running.application.compliance import evaluate_compliances
 from running.application.run_detail import run_detail
 from running.application.run_list import last_feedback, recent_runs
@@ -128,6 +128,8 @@ def post_feeling(body: FeelingIn, s: S) -> FeelingOut:
         body.icu_activity_id,
         Feeling(body.value),
     )
+    # The third 🥵 may open an overload episode (story 8.2, AD-29).
+    overload.evaluate(s.store, s.decision_facts, s.clock, s.current_athlete())
     return FeelingOut(
         icu_activity_id=given.icu_activity_id,
         value=given.value.value,  # type: ignore[arg-type]

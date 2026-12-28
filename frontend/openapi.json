@@ -3692,6 +3692,41 @@
         ],
         "title": "EffortOut"
       },
+      "EpisodeOut": {
+        "properties": {
+          "triggered_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Triggered On"
+          },
+          "ended_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended On"
+          },
+          "measured": {
+            "items": {
+              "$ref": "#/components/schemas/MeasuredOut"
+            },
+            "type": "array",
+            "title": "Measured"
+          }
+        },
+        "type": "object",
+        "required": [
+          "triggered_on",
+          "ended_on",
+          "measured"
+        ],
+        "title": "EpisodeOut"
+      },
       "FailedOut": {
         "properties": {
           "plan_id": {
@@ -3753,12 +3788,21 @@
             },
             "type": "array",
             "title": "Signals"
+          },
+          "episodes": {
+            "items": {
+              "$ref": "#/components/schemas/EpisodeOut"
+            },
+            "type": "array",
+            "title": "Episodes",
+            "description": "Newest first (story 8.2)."
           }
         },
         "type": "object",
         "required": [
           "observation_only",
-          "signals"
+          "signals",
+          "episodes"
         ],
         "title": "FatigueOut"
       },
@@ -4712,6 +4756,39 @@
           "onboarding"
         ],
         "title": "Me"
+      },
+      "MeasuredOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "resting_hr",
+              "sleep"
+            ],
+            "title": "Name"
+          },
+          "gap": {
+            "type": "number",
+            "title": "Gap",
+            "description": "In spreads, on the worse side."
+          },
+          "recent": {
+            "type": "number",
+            "title": "Recent"
+          },
+          "mean": {
+            "type": "number",
+            "title": "Mean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "gap",
+          "recent",
+          "mean"
+        ],
+        "title": "MeasuredOut"
       },
       "MoveIn": {
         "properties": {

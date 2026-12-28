@@ -4,6 +4,7 @@ import {
   distanceName,
   hoursMinutes,
   monthYear,
+  dayMonth,
   dayMonthYear,
   plain,
   raceTime,
@@ -33,6 +34,30 @@ function signalLine(signal: SignalOut): Said | string {
     spoken: `${recent.spoken} sur 7 jours, habituel ${usual.spoken}`,
   }
 }
+
+type EpisodeOut = ProfileOut['fatigue']['episodes'][number]
+
+// Story 8.2 (AR45): what the detector saw, with the measured gap; never a diagnosis.
+function episodeLine(episode: EpisodeOut): Said {
+  const measured = episode.measured.map((m) => {
+    const show = m.name === 'sleep' ? hoursMinutes : bpm
+    const recent = show(m.recent)
+    const usual = show(m.mean)
+    return {
+      text: `${SIGNAL_LABEL[m.name]} ${recent.text} sur 7 jours, habituel ${usual.text}`,
+      spoken: `${SIGNAL_LABEL[m.name]} ${recent.spoken} sur 7 jours, habituel ${usual.spoken}`,
+    }
+  })
+  return {
+    text: ['3 Courses 🥵 d’affilée', ...measured.map((m) => m.text)].join(' · '),
+    spoken: ['3 Courses dures d’affilée', ...measured.map((m) => m.spoken)].join(', '),
+  }
+}
+
+const episodeLabel = (episode: EpisodeOut) =>
+  episode.ended_on === null
+    ? `Fatigue observée depuis le ${dayMonth(episode.triggered_on)}`
+    : `Fatigue observée du ${dayMonth(episode.triggered_on)} au ${dayMonth(episode.ended_on)}`
 
 function Row({ label, value, sub }: { label: string; value: Said | string; sub?: string }) {
   const said = typeof value === 'string' ? { text: value, spoken: value } : value
@@ -121,6 +146,18 @@ export default function Imported({ profile }: { profile: ProfileOut }) {
             />
           ))}
         </ul>
+        {profile.fatigue.episodes.length > 0 && (
+          <ul className="list" aria-label="Fatigues observées">
+            {profile.fatigue.episodes.map((episode) => (
+              <li key={episode.triggered_on} className="list-row list-row--static">
+                <span className="list-row__label">
+                  {episodeLabel(episode)}
+                  <Spoken said={episodeLine(episode)} className="list-row__sub" />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         {profile.fatigue.observation_only && (
           <p className="meta">Observation seule : je note ce que je vois, sans toucher ton Plan.</p>
         )}

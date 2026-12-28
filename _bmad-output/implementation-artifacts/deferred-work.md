@@ -239,3 +239,11 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Ligne de base : jours mesurés dans les 60 jours qui précèdent les 7 derniers, 28 au moins ; variabilité = écart-type des jours ; moyenne récente = 7 derniers jours, 4 mesurés au moins. Écart exprimé en écarts-types, du côté défavorable. Seuil provisoire 1,0 (`overload_gap_spreads`), à calibrer en 8.3.
 - Une FC au repos ou un sommeil à 0 est traité comme absent.
 - Textes du « Suivi de la fatigue » (UX-DR12) à valider.
+
+## Story 8.2 — Observer mes signes de fatigue
+
+- `overload_episode` n'a pas de clé unique (athlète, date) comme l'écrit AD-29 : un épisode clos puis un nouveau le même jour, sur un fait nouveau, doit rester possible. L'index partiel « un seul ouvert » est là.
+- Fait nouveau = un 🥵 qui n'était pas dans l'épisode précédent, ou un signal plus dégradé (ou nouvellement dégradé) qu'alors.
+- L'évaluation après Ressenti tourne dans l'API juste après `record_feeling` (deux transactions) ; la synchro la refait de toute façon.
+- La réinitialisation d'essai (AR73) efface aussi les épisodes, puisqu'elle efface les Ressentis.
+- Textes du suivi (« Fatigue observée depuis le … », « 3 Courses 🥵 d'affilée · FC au repos … ») à valider.

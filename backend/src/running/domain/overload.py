@@ -9,6 +9,7 @@ import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from uuid import UUID
 
 from running.domain.feeling import Feeling
 from running.domain.parameters import Parameters
@@ -107,3 +108,47 @@ def overload_decision(
     if not degraded:
         return None
     return Decision(tuple(run for run, _ in last), degraded)
+
+
+@dataclass(frozen=True)
+class Measured:
+    """A degraded signal as the episode saw it: the measured gap, shown as is."""
+
+    name: str
+    gap: float  # in spreads
+    recent: float
+    mean: float
+
+
+@dataclass(frozen=True)
+class Episode:
+    """`overload_episode` (AD-29): at most one open per athlete."""
+
+    id: UUID
+    triggered_on: date
+    ended_on: date | None
+    hard_runs: tuple[str, ...]
+    measured: tuple[Measured, ...]
+    proposal_id: UUID | None = None
+
+    @property
+    def open(self) -> bool:
+        return self.ended_on is None
+
+
+def measured(decision: Decision) -> tuple[Measured, ...]:
+    return tuple(
+        Measured(s.name, round(s.gap, 2), s.recent, s.mean)  # type: ignore[arg-type]
+        for s in decision.degraded
+    )
+
+
+def new_fact(last: Episode, decision: Decision) -> bool:
+    """A new episode needs a new 🥵 or a signal that worsens (AD-29)."""
+    if decision.hard_runs[-1] not in last.hard_runs:
+        return True
+    before = {m.name: m.gap for m in last.measured}
+    return any(
+        s.name not in before or round(s.gap, 2) > before[s.name]  # type: ignore[arg-type]
+        for s in decision.degraded
+    )
