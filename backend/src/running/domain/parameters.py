@@ -45,6 +45,11 @@ class Parameters:
     run_cap_pct: int = 110  # of the longest run of the window
     run_cap_window_days: int = 30
     cap_horizon_days: int = 7  # ⚠️ on the Séances of the next 7 days (FR18)
+    # Trends of fond (story 4.18): descriptive, shown only (AD-26)
+    trend_window_days: int = 56
+    trend_pace_band_s: int = 10  # « comparable pace »: within 10 s/km
+    trend_min_runs: int = 3
+    trend_decoupling_min_s: int = 2400
     weekly_cap_pct: int = 110  # of the last week that was not light
     light_week_pct: int = 75  # a light week is at most this of the last normal one
     light_week_every: tuple[int, int] = (3, 4)  # a light week every 3 or 4 weeks

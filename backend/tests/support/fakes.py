@@ -520,6 +520,12 @@ class FakeFacts:
     def run(self, icu_activity_id: str) -> RunSummary | None:
         return self.summaries.get(icu_activity_id)
 
+    def run_summaries(self, since: date) -> list[RunSummary]:
+        return sorted(
+            (r for r in self.summaries.values() if r.started_at.date() >= since),
+            key=lambda r: r.started_at,
+        )
+
     def series(self, icu_activity_id: str) -> RunSeries | None:
         return self.run_series.get(icu_activity_id)
 

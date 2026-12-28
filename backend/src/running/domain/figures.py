@@ -1,6 +1,6 @@
 """« Tes données » (FR14, UX-DR35): one main figure and two secondary ones, by type.
 
-Computed from the run's facts only (NFR3). A trend that is not delivered yet (story
+Computed from the run's facts only (NFR3). A trend that cannot be computed (story
 4.18) gives way to the average pace. Power, VO2max and HRV are never read (NFR10)."""
 
 from collections.abc import Sequence
@@ -18,6 +18,9 @@ class FigureKind(StrEnum):
     DISTANCE = "distance"  # m
     AVERAGE_PACE = "average_pace"  # s/km, GAP when the run has one
     AVERAGE_HR = "average_hr"  # bpm
+    # « tendance » (story 4.18), descriptive: value this run, low the weeks before
+    HR_AT_PACE = "hr_at_pace"  # bpm
+    DECOUPLING = "decoupling"  # %
 
 
 @dataclass(frozen=True)
@@ -58,8 +61,10 @@ def figures(
     laps: Sequence[RunLap],
     run: RunFacts,
     compliance: Compliance | None,
+    trend: Figure | None = None,
 ) -> list[Figure]:
-    """Main first. `kind` None is a Course libre."""
+    """Main first. `kind` None is a Course libre. Without its trend, a footing or a
+    long run shows the average pace in its place."""
     steps = flatten(blocks)
     # The laps read now may differ from the ones judged (data edited afterwards):
     # then no Bloc figure, the run's own figures only.
@@ -83,10 +88,12 @@ def figures(
     if kind in (SessionType.EASY, SessionType.RECOVERY):
         zone = _time_in_zone(paired, compliance)
         if zone:
-            return _present(zone, distance, pace)
+            return _present(zone, distance, trend or pace)
         return _present(pace, distance, hr)
     if kind is SessionType.LONG:
-        return _present(distance, _time_in_zone(paired, compliance) or hr, pace)
+        return _present(
+            distance, _time_in_zone(paired, compliance) or hr, trend or pace
+        )
     return _present(distance, pace, hr)
 
 

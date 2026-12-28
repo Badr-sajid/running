@@ -116,6 +116,20 @@ class LakeFacts:
             tuple(g or 0.0 for g in (gap or ())),
         )
 
+    def run_summaries(self, since: date) -> list[RunSummary]:
+        rows = self._rows(
+            f"SELECT icu_activity_id, started_at, distance_m, moving_time_s,"
+            f" average_hr, gap_m_per_s, gap_model FROM {GOLD}.gold_run"
+            " WHERE started_at >= ? AND NOT source_deleted ORDER BY started_at",
+            since,
+        )
+        return [
+            RunSummary(
+                i, started, int(distance or 0), int(moving or 0), hr, _pace(gap), model
+            )
+            for i, started, distance, moving, hr, gap, model in rows
+        ]
+
     def laps(self, icu_activity_id: str) -> list[RunLap]:
         rows = self._rows(
             f"SELECT moving_time_s, distance_m, average_hr, gap_m_per_s, heartrate,"

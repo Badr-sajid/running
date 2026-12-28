@@ -25,7 +25,11 @@ const FIGURE_NAMES: Record<Figure['kind'], string> = {
   distance: 'Distance',
   average_pace: 'Allure moyenne',
   average_hr: 'FC moyenne',
+  hr_at_pace: 'FC à allure comparable',
+  decoupling: 'Découplage allure / FC',
 }
+// Trends of fond (story 4.18): shown with their word, never judged.
+const TRENDS: ReadonlySet<Figure['kind']> = new Set(['hr_at_pace', 'decoupling'])
 
 function measured(block: Block): Said | null {
   if (block.measured === null) return null
@@ -47,7 +51,15 @@ function value(figure: Figure): Said {
     case 'average_hr':
       return bpm(figure.value)
     case 'time_in_zone':
+    case 'decoupling':
       return { text: `${figure.value} %`, spoken: `${figure.value} pour cent` }
+    case 'hr_at_pace':
+      return figure.low !== null
+        ? {
+            text: `${figure.value} bpm (${figure.low} avant)`,
+            spoken: `${figure.value} battements par minute, contre ${figure.low} les semaines d’avant`,
+          }
+        : bpm(figure.value)
     default:
       return pace(figure.value)
   }
@@ -154,7 +166,10 @@ export default function RunResult({ runId }: { runId: string }) {
           <ul className="list">
             {secondary.map((f) => (
               <li key={f.kind} className="list-row">
-                <span className="list-row__label">{FIGURE_NAMES[f.kind]}</span>
+                <span className="list-row__label">
+                  {FIGURE_NAMES[f.kind]}
+                  {TRENDS.has(f.kind) && <span className="tag"> · tendance</span>}
+                </span>
                 <span className="list-row__sub">
                   <Spoken said={value(f)} />
                 </span>

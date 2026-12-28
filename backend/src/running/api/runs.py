@@ -137,8 +137,15 @@ class RunBlockOut(BaseModel):
 
 
 class FigureOut(BaseModel):
+    # hr_at_pace and decoupling are trends (« tendance »), shown only (AD-26)
     kind: Literal[
-        "pace_vs_target", "time_in_zone", "distance", "average_pace", "average_hr"
+        "pace_vs_target",
+        "time_in_zone",
+        "distance",
+        "average_pace",
+        "average_hr",
+        "hr_at_pace",
+        "decoupling",
     ]
     value: int
     low: int | None

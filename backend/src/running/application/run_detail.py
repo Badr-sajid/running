@@ -4,11 +4,15 @@ Shown only after the Ressenti (AD-23). Reads the descriptive facts for the conte
 line, never to decide anything (AD-26)."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
-from running.application.feelings import FeelingError
-from running.application.ports.facts import DecisionFacts, DescriptiveFacts
+from running.application.feelings import FeelingError, hidden
+from running.application.ports.facts import (
+    DecisionFacts,
+    DescriptiveFacts,
+    RunSummary,
+)
 from running.application.ports.store import Store
 from running.domain.attachment import AttachmentStatus
 from running.domain.compliance import (
@@ -21,9 +25,12 @@ from running.domain.compliance import (
     flatten,
 )
 from running.domain.feeling import Feeling
-from running.domain.figures import Figure, RunFacts, figures
+from running.domain.figures import Figure, FigureKind, RunFacts, figures
+from running.domain.fitness_trends import PastRun, decoupling_pct, hr_at_comparable_pace
 from running.domain.matrix import StateOfDay, state_of_day
-from running.domain.run_chart import Chart, chart
+from running.domain.parameters import Parameters
+from running.domain.plan import StoredWorkout
+from running.domain.run_chart import Chart, RunSeries, chart
 from running.domain.session import PlannedStep, SessionType
 from running.domain.workout import StepKind
 
@@ -100,11 +107,16 @@ def run_detail(
             and attachment.workout_id is not None
             else None
         )
+        waiting = hidden(tx, athlete_id).activity_ids
+        p = tx.current_parameters(athlete_id)
+    parameters = p[1] if p is not None else Parameters()
     run = facts.run(icu_activity_id)
     if run is None:
         raise FeelingError("RUN_NOT_FOUND", "Course introuvable.")
     laps = facts.laps(icu_activity_id) if workout is not None else []
     compliance = stored.result if stored is not None else None
+    series = facts.series(icu_activity_id)
+    trend = _trend(facts, workout, run, series, waiting, parameters)
     blocks = (
         _lines(flatten(workout.blocks), laps, compliance)
         if workout is not None and compliance is not None
@@ -133,6 +145,7 @@ def run_detail(
                 run.distance_m, run.moving_time_s, run.average_hr, run.gap_s_per_km
             ),
             compliance,
+            trend,
         ),
         state=state_of_day(given.value, compliance),
         intervals_url=INTERVALS_ACTIVITY_URL.format(icu_activity_id),
@@ -140,7 +153,7 @@ def run_detail(
             workout.kind if workout else None,
             workout.blocks if workout else (),
             compliance,
-            facts.series(icu_activity_id),
+            series,
         ),
     )
 
@@ -173,3 +186,36 @@ def run_of_workout(store: Store, athlete_id: UUID, workout_id: UUID) -> str | No
             ),
             None,
         )
+
+
+def _trend(
+    facts: DecisionFacts,
+    workout: StoredWorkout | None,
+    run: RunSummary,
+    series: RunSeries | None,
+    waiting: frozenset[str],
+    p: Parameters,
+) -> Figure | None:
+    """The trend of fond, descriptive (AD-26): runs waiting for their Ressenti are
+    left out of the history (AD-23)."""
+    if workout is None:
+        return None
+    if workout.kind is SessionType.LONG:
+        pct = decoupling_pct(series, p)
+        return Figure(FigureKind.DECOUPLING, pct) if pct is not None else None
+    if workout.kind not in (SessionType.EASY, SessionType.RECOVERY):
+        return None
+    day = run.started_at.date()
+    history = [
+        PastRun(r.started_at.date(), r.gap_s_per_km, r.average_hr)
+        for r in facts.run_summaries(day - timedelta(days=p.trend_window_days))
+        if r.icu_activity_id not in waiting
+        and r.icu_activity_id != run.icu_activity_id
+        and r.gap_s_per_km is not None
+        and r.average_hr
+    ]
+    pace = run.gap_s_per_km
+    found = hr_at_comparable_pace(day, pace, run.average_hr, history, p)
+    if found is None:
+        return None
+    return Figure(FigureKind.HR_AT_PACE, found.hr, found.before)

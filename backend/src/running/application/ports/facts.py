@@ -94,6 +94,10 @@ class DecisionFacts(Protocol):
 
     def run(self, icu_activity_id: str) -> RunSummary | None: ...
 
+    def run_summaries(self, since: date) -> list[RunSummary]:
+        """Runs from `since` on, deleted ones left out, oldest first."""
+        ...
+
     def series(self, icu_activity_id: str) -> RunSeries | None:
         """The streams of the run, for its graph (story 4.17)."""
         ...

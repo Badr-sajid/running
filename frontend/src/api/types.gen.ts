@@ -312,7 +312,7 @@ export type FigureOut = {
     /**
      * Kind
      */
-    kind: 'pace_vs_target' | 'time_in_zone' | 'distance' | 'average_pace' | 'average_hr';
+    kind: 'pace_vs_target' | 'time_in_zone' | 'distance' | 'average_pace' | 'average_hr' | 'hr_at_pace' | 'decoupling';
     /**
      * Value
      */

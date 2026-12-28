@@ -76,3 +76,29 @@ def test_decision_use_cases_never_read_descriptive_facts(module: str) -> None:
     assert "DescriptiveFacts" not in source
     assert "load_days" not in source
     assert "temperature_c" not in source
+
+
+DOMAIN = ROOT / "backend/src/running/domain"
+# Decision functions of the domain (AD-26): a trend never enters them (AR20).
+DECISION_DOMAIN = [
+    "compliance.py",
+    "matrix.py",
+    "guards.py",
+    "attachment.py",
+    "cap_warning.py",
+    "method.py",
+    "pace_threshold.py",
+    "feedback.py",
+]
+
+
+@pytest.mark.parametrize("module", DECISION_DOMAIN)
+def test_trends_never_enter_a_decision(module: str) -> None:
+    source = (DOMAIN / module).read_text()
+    assert "fitness_trends" not in source
+    assert "hr_at_comparable_pace" not in source and "decoupling" not in source
+
+
+@pytest.mark.parametrize("module", [*DECISION_USE_CASES])
+def test_decision_use_cases_never_compute_a_trend(module: str) -> None:
+    assert "fitness_trends" not in (APPLICATION / module).read_text()

@@ -2377,7 +2377,9 @@
               "time_in_zone",
               "distance",
               "average_pace",
-              "average_hr"
+              "average_hr",
+              "hr_at_pace",
+              "decoupling"
             ],
             "title": "Kind"
           },

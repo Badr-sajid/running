@@ -232,3 +232,22 @@ test('without data a message replaces the graph', async () => {
   await openDone()
   expect(await screen.findByText(/pas de graphe pour cette Course/)).toBeDefined()
 })
+
+test('a trend shows with its word « tendance »', async () => {
+  vi.mocked(getRun).mockResolvedValue(
+    answered(
+      run({
+        session_type: 'easy',
+        figures: [
+          { kind: 'time_in_zone', value: 86, low: 130, high: 145 },
+          { kind: 'distance', value: 8000, low: null, high: null },
+          { kind: 'hr_at_pace', value: 141, low: 148, high: null },
+        ],
+      }),
+    ),
+  )
+  await openDone()
+  expect(await screen.findByText('FC à allure comparable')).toBeDefined()
+  expect(screen.getByText('· tendance')).toBeDefined()
+  expect(screen.getByText('141 bpm (148 avant)')).toBeDefined()
+})
