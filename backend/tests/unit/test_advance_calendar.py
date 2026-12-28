@@ -1,6 +1,7 @@
 """Story 4.9: the Plan follows the calendar, without reproach (FR7, FR18, AR25)."""
 
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from support.fakes import ATHLETE
 from unit.test_attach_runs import active_world, attach, received
@@ -11,7 +12,10 @@ from running.domain.plan import PlanStatus, WorkoutStatus
 
 
 def at(world, day, hour: int = 12) -> None:
-    world.clock.instant = datetime(day.year, day.month, day.day, hour, 0).astimezone()
+    """An instant in the athlete's time zone, whatever the machine's (CI is UTC)."""
+    with world.store.transaction() as tx:
+        zone = ZoneInfo(tx.profile(ATHLETE).timezone)
+    world.clock.instant = datetime(day.year, day.month, day.day, hour, 0, tzinfo=zone)
 
 
 def statuses(world) -> dict:
