@@ -38,3 +38,12 @@ export const GOAL_DISTANCES = [
   { metres: 21097, label: 'Semi-marathon' },
   { metres: 42195, label: 'Marathon' },
 ]
+
+// The word of a Séance's state (UX-DR39): « manquée » and « annulée » stay neutral,
+// no reproach; a planned Séance carries no badge.
+export const STATUS_NAMES: Record<string, string | null> = {
+  planned: null,
+  done: 'réalisée',
+  missed: 'manquée',
+  cancelled: 'annulée',
+}

@@ -12,7 +12,7 @@ import {
 } from '../data/plans'
 import { useResource } from '../data/useResource'
 import { dayMonth, km, minutes, pace, raceTime, weekdayDayMonth } from '../format'
-import { KIND_NAMES, METHOD_NAMES } from '../plan/names'
+import { KIND_NAMES, METHOD_NAMES, STATUS_NAMES } from '../plan/names'
 import { useNavigation } from '../shell/navigation'
 import BackLink from '../ui/BackLink'
 import PrimaryButton from '../ui/PrimaryButton'
@@ -54,6 +54,7 @@ function Week({ week, open, onToggle }: { week: WeekOut; open: boolean; onToggle
               <button type="button" className="list-row" onClick={() => push(`workout:${w.id}`)}>
                 <span className="list-row__label">
                   {weekdayDayMonth(w.day)} · {KIND_NAMES[w.kind]}
+                  {STATUS_NAMES[w.status] && <span className="tag"> · {STATUS_NAMES[w.status]}</span>}
                   <span className="list-row__sub">{w.name}</span>
                 </span>
                 <span className="list-row__chevron" aria-hidden="true">

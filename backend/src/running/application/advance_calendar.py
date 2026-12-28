@@ -1,0 +1,60 @@
+"""advance_calendar (FR7, FR18, AD-21): what the passing of time alone changes.
+
+Run in each successful sync, after the attachment (AD-6): a failed sync changes
+nothing, so no Séance becomes manquée on a day whose runs were not received (AR25).
+Idempotent: run twice, it gives the same result."""
+
+from dataclasses import replace
+from datetime import timedelta
+from uuid import UUID
+
+from running.application.calendar_day import today
+from running.application.ports.clock import Clock
+from running.application.ports.store import Store
+from running.domain.plan import PlanStatus, WorkoutStatus
+from running.domain.session import SessionType
+
+# An Épreuve without its run yet: the Plan waits for it, 3 days at most (AD-21).
+RACE_WAIT_DAYS = 3
+
+
+def advance_calendar(store: Store, clock: Clock, athlete_id: UUID) -> int:
+    """Returns how many Séances and Plans changed."""
+    changed = 0
+    with store.transaction() as tx:
+        active = tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
+        if not active:
+            return 0
+        plan = active[0]
+        day = today(tx, clock, athlete_id)
+        workouts = tx.workouts(plan.id)
+        missed = [
+            replace(w, status=WorkoutStatus.MISSED)
+            for w in workouts
+            if w.status is WorkoutStatus.PLANNED
+            and w.day < day
+            and w.kind is not SessionType.RACE
+        ]
+        if missed:
+            tx.save_workouts(plan.id, missed)
+            changed += len(missed)
+        if workouts and _finished(workouts, day):
+            tx.save_plan(
+                replace(plan, status=PlanStatus.FINISHED, ended_at=clock.now())
+            )
+            # The Bilan (AD-24) is asked for here from epic 5.
+            changed += 1
+    return changed
+
+
+def _finished(workouts, day) -> bool:
+    last = max(w.day for w in workouts)
+    if day <= last:
+        return False
+    races = [
+        w
+        for w in workouts
+        if w.kind is SessionType.RACE and w.status is WorkoutStatus.PLANNED
+    ]
+    # Waiting for the race's run: never more than 3 days after its day.
+    return all(day > w.day + timedelta(days=RACE_WAIT_DAYS) for w in races)

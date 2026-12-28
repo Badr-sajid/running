@@ -179,3 +179,40 @@ test('a heart-rate Bloc shows its approximate pace with « ≈ »', async () => 
   expect(screen.getByText('≈ 5:40 /km')).toBeDefined()
   expect(screen.queryByText(/Mes notes/)).toBeNull()
 })
+
+test('a Plan gone to its end says « Plan terminé » and offers a new goal', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(planState({ card: 'stopped', stopped_plan_id: 'p1', stopped_finished: true })),
+  )
+  render(<App />)
+  expect(await screen.findByText('Plan terminé')).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Définir un objectif' })).toBeDefined()
+})
+
+test('a missed Séance carries a neutral word, no reproach', async () => {
+  serve('done')
+  const missed: WorkoutOut = {
+    ...today,
+    status: 'missed',
+    plan_id: 'p1',
+    sensations: 'Facile.',
+    justification: null,
+    is_today: false,
+    is_past: true,
+    run_id: null,
+    blocks: [],
+  }
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(
+      planState({
+        card: 'active',
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today: missed, next: null },
+      }),
+    ),
+  )
+  vi.mocked(getWorkout).mockResolvedValue(answered(missed))
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir la séance' }))
+  expect(await screen.findByText('· manquée')).toBeDefined()
+})

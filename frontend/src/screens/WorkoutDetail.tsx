@@ -3,7 +3,7 @@ import { offlineReason, useConnection } from '../data/connection'
 import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
 import { approxPace, fullDay, km, minutes, pace } from '../format'
-import { BLOCK_NAMES, KIND_NAMES } from '../plan/names'
+import { BLOCK_NAMES, KIND_NAMES, STATUS_NAMES } from '../plan/names'
 import RunResult from '../run/RunResult'
 import BackLink from '../ui/BackLink'
 import ScreenTitle from '../ui/ScreenTitle'
@@ -62,6 +62,7 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
       </div>
       <p className="meta">
         {KIND_NAMES[w.kind]} · {fullDay(w.day)}
+        {STATUS_NAMES[w.status] && <span className="tag"> · {STATUS_NAMES[w.status]}</span>}
       </p>
       {w.run_id && <RunResult runId={w.run_id} />}
       <section className="section" aria-labelledby="purpose">

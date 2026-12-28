@@ -121,9 +121,13 @@ export default function PlanCard({ state, onChange }: { state: PlanStateOut; onC
       return (
         <section className="card" aria-labelledby="plan-card">
           <h2 id="plan-card" className="card__title">
-            Plan arrêté
+            {state.stopped_finished ? 'Plan terminé' : 'Plan arrêté'}
           </h2>
-          <p className="body">Ton calendrier ne garde aucune séance de ce Plan.</p>
+          <p className="body">
+            {state.stopped_finished
+              ? 'Toutes ses séances sont passées. Prochaine étape : un nouvel objectif.'
+              : 'Ton calendrier ne garde aucune séance de ce Plan.'}
+          </p>
           <PrimaryButton onPress={() => push('goal')}>Définir un objectif</PrimaryButton>
         </section>
       )

@@ -14,7 +14,7 @@ from running.application.run_detail import run_of_workout
 from running.domain.hr_zones import to_five
 from running.domain.intensity import approx_pace
 from running.domain.parameters import Parameters
-from running.domain.plan import PlanRecord, StoredWorkout
+from running.domain.plan import PlanRecord, PlanStatus, StoredWorkout
 from running.domain.session import (
     SENSATIONS,
     PlannedRepeat,
@@ -185,6 +185,8 @@ class PlanStateOut(BaseModel):
     proposed_plan_id: UUID | None
     active: ActiveOut | None
     stopped_plan_id: UUID | None
+    # The stopped Plan went to its end (story 4.9), rather than being stopped.
+    stopped_finished: bool
     goal_id: UUID | None
 
 
@@ -479,6 +481,8 @@ def get_plan_state(s: S) -> PlanStateOut:
         if active
         else None,
         stopped_plan_id=state.stopped.id if state.stopped else None,
+        stopped_finished=state.stopped is not None
+        and state.stopped.status is PlanStatus.FINISHED,
         goal_id=state.goal.id if state.goal else None,
     )
 

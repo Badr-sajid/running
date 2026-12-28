@@ -3044,6 +3044,10 @@
             ],
             "title": "Stopped Plan Id"
           },
+          "stopped_finished": {
+            "type": "boolean",
+            "title": "Stopped Finished"
+          },
           "goal_id": {
             "anyOf": [
               {
@@ -3065,6 +3069,7 @@
           "proposed_plan_id",
           "active",
           "stopped_plan_id",
+          "stopped_finished",
           "goal_id"
         ],
         "title": "PlanStateOut",

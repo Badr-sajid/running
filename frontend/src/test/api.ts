@@ -98,6 +98,7 @@ export const planState = (changes: Partial<PlanStateOut> = {}): PlanStateOut => 
   proposed_plan_id: null,
   active: null,
   stopped_plan_id: null,
+  stopped_finished: false,
   goal_id: null,
   ...changes,
 })

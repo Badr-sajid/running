@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from running.application.advance_calendar import advance_calendar
 from running.application.attachment import attach_runs
 from running.application.calendar_day import today
 from running.application.compliance import evaluate_compliances
@@ -94,6 +95,7 @@ def run_sync(
     # Detection and attachment, after the transformations (AD-6, AD-22).
     attach_runs(store, reader.facts, clock, athlete_id)
     evaluate_compliances(store, reader.facts, clock, athlete_id)
+    advance_calendar(store, clock, athlete_id)
     progress(len(STEPS))
     # An import batch left unfinished goes back in the queue, below this sync (AD-2).
     resume_import(store, jobs, clock, athlete_id)

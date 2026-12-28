@@ -763,6 +763,10 @@ export type PlanStateOut = {
      */
     stopped_plan_id: string | null;
     /**
+     * Stopped Finished
+     */
+    stopped_finished: boolean;
+    /**
      * Goal Id
      */
     goal_id: string | null;
