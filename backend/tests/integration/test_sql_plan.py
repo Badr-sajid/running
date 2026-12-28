@@ -73,7 +73,9 @@ def world(empty_app):
         parameters = tx.add_parameters(athlete_id, 1, P, NOW)
         tx.add_threshold(athlete_id, threshold, parameters, NOW)
         goal = GoalRecord(
-            uuid.uuid7(), Goal(42195, 12600, date(2027, 4, 11), 4, ("finir",)), NOW
+            uuid.uuid7(),
+            Goal(42195, 12600, date(2027, 4, 11), 4, ("finir",), True),
+            NOW,
         )
         tx.add_goal(athlete_id, goal)
     return store, athlete_id, goal, threshold.id, parameters

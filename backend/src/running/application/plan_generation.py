@@ -98,15 +98,31 @@ def facts_text(inp: GenerationInput) -> str:
         for ref in DANIELS
         for b in [resolve_pace(ref, threshold, p)]
     )
+    if goal.race:
+        end = (
+            f"Le plan commence le {inp.first_day.isoformat()} et finit le "
+            f"{goal.target_day.isoformat()}, jour de l'épreuve, soit {weeks} semaines."
+        )
+        kind = (
+            "- c'est une épreuve : l'application pose elle-même la séance « Épreuve » "
+            f"le {goal.target_day.isoformat()} ; ne prévois aucune séance ce jour-là."
+        )
+    else:
+        end = (
+            f"Le plan commence le {inp.first_day.isoformat()} et finit au plus tard "
+            f"le {goal.target_day.isoformat()}, date cible, soit {weeks} semaines."
+        )
+        kind = (
+            "- c'est une date cible, pas une épreuve : aucune séance d'épreuve, pas "
+            "d'affûtage imposé."
+        )
     lines = [
         f"Aujourd'hui : {inp.today.isoformat()} ({DAY_NAMES[inp.today.weekday()]}).",
-        f"Le plan commence le {inp.first_day.isoformat()} et finit au plus tard le "
-        f"{goal.target_day.isoformat()}, date cible, soit {weeks} semaines.",
+        end,
         "",
         "Objectif :",
         f"- distance : {km(goal.distance_m)} ; chrono visé : {_hms(goal.time_s)}.",
-        "- c'est une date cible, pas une épreuve : aucune séance d'épreuve, pas "
-        "d'affûtage imposé.",
+        kind,
     ]
     if inp.realistic_time_s:
         lines.append(f"- chrono jugé réaliste : {_hms(inp.realistic_time_s)}.")

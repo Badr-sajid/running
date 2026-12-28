@@ -86,6 +86,7 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
         <BackLink to={backLabel} onBack={onBack} />
         <ScreenTitle>{w.name}</ScreenTitle>
       </div>
+      {w.kind === 'race' && <p className="race-badge">🏁 Épreuve</p>}
       <p className="meta">
         {KIND_NAMES[w.kind]} · {fullDay(w.day)}
         {STATUS_NAMES[w.status] && <span className="tag"> · {STATUS_NAMES[w.status]}</span>}

@@ -107,3 +107,10 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
   Les rôles eux-mêmes ne sont pas sauvegardés : `db-init` les recrée avant restauration.
 - Essai de bout en bout fait dans l'image (dépôt restic local, bases supprimées puis
   restaurées) ; la restauration réelle sur instance vierge reste à faire par Badr (AR43).
+
+## Story 5.1 — Épreuve
+
+- UX-DR51 : les maquettes de l'Épreuve ne sont pas dessinées ; l'écran suit les
+  composants existants (badge « 🏁 Épreuve », choix radio). À valider par Badr.
+- La Course rattachée à une Épreuve est retirée des références des garde-fous
+  (plafond, volume) par son jour et sa distance ; elle compte toujours pour l'arrêt.

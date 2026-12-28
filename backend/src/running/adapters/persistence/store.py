@@ -364,6 +364,7 @@ class SqlTx:
                 max_sessions_per_week=g.max_sessions_per_week,
                 secondary=list(g.secondary),
                 created_at=goal.created_at,
+                race=g.race,
             )
         )
 
@@ -832,6 +833,7 @@ def _goal(row) -> GoalRecord:
             row.target_on,
             row.max_sessions_per_week,
             tuple(row.secondary),
+            row.race,
         ),
         row.created_at,
     )

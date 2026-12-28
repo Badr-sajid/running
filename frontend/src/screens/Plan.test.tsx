@@ -35,6 +35,7 @@ const plan = (changes: Partial<PlanOut> = {}): PlanOut => ({
     target_day: '2027-01-31',
     max_sessions_per_week: 4,
     secondary: [],
+    race: false,
   },
   goal_pace: { low_s_per_km: 267, high_s_per_km: 273, display_s_per_km: 270 },
   realistic_time_s: null,
@@ -318,4 +319,16 @@ test('the week shows its progress, and the last feedback leads to its Course', a
   fireEvent.click(await screen.findByRole('button', { name: /Course libre/ }))
   expect(await screen.findByRole('heading', { name: 'Course libre' })).toBeDefined()
   expect(getRun).toHaveBeenCalledWith(expect.objectContaining({ path: { icu_activity_id: 'i92' } }))
+})
+
+test('a new Objectif is an Épreuve by default, a target date stays possible', async () => {
+  serve('done')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Définir un objectif' }))
+
+  const race = await screen.findByRole('radio', { name: 'C’est une épreuve' })
+  expect((race as HTMLInputElement).checked).toBe(true)
+  expect(screen.getByLabelText('Date de l’épreuve')).toBeDefined()
+  fireEvent.click(screen.getByRole('radio', { name: 'Date cible' }))
+  expect(screen.getByLabelText('Date cible', { selector: 'input[type="date"]' })).toBeDefined()
 })

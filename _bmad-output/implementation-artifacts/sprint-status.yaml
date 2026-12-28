@@ -100,8 +100,8 @@ development_status:
   4-19-garder-une-note-sur-ma-course: review
   epic-4-retrospective: optional
 
-  epic-5: backlog
-  5-1-viser-une-épreuve: backlog
+  epic-5: in-progress
+  5-1-viser-une-épreuve: review
   5-2-arriver-frais-le-jour-j: backlog
   5-3-courir-mon-épreuve: backlog
   5-4-lire-le-bilan-de-mon-plan: backlog

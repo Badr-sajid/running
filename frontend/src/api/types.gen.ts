@@ -457,6 +457,10 @@ export type GoalIn = {
      */
     secondary?: Array<string>;
     /**
+     * Race
+     */
+    race?: boolean;
+    /**
      * Available Days
      */
     available_days?: Array<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'> | null;
@@ -494,6 +498,10 @@ export type GoalOut = {
      * Secondary
      */
     secondary: Array<string>;
+    /**
+     * Race
+     */
+    race: boolean;
 };
 
 /**

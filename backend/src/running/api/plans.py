@@ -46,6 +46,7 @@ class GoalIn(BaseModel):
     target_day: date
     max_sessions_per_week: int = Field(ge=1, le=7)
     secondary: list[str] = Field(default=[], max_length=5)
+    race: bool = False  # « C'est une épreuve » (story 5.1)
     # Shown from the Profil; sent back only when changed here (story 3.5).
     available_days: list[Day] | None = None
     long_run_day: Day | None = None
@@ -58,6 +59,7 @@ class GoalOut(BaseModel):
     target_day: date
     max_sessions_per_week: int
     secondary: list[str]
+    race: bool
 
 
 class GoalCreated(BaseModel):
@@ -281,6 +283,7 @@ def _goal(record) -> GoalOut:
         target_day=g.target_day,
         max_sessions_per_week=g.max_sessions_per_week,
         secondary=list(g.secondary),
+        race=g.race,
     )
 
 
@@ -428,6 +431,7 @@ def post_goal(body: GoalIn, s: S) -> GoalCreated:
             target_day=body.target_day,
             max_sessions_per_week=body.max_sessions_per_week,
             secondary=tuple(body.secondary),
+            race=body.race,
             available_days=frozenset(body.available_days)
             if body.available_days
             else None,

@@ -56,3 +56,18 @@ def test_a_run_on_the_day_of_a_cancelled_seance_is_a_course_libre() -> None:
     attach_runs(api.store, api.facts, FixedClock(), ATHLETE_ID)
     (a,) = api.store.memory.attachments.values()
     assert (a.status, a.workout_id) == (AttachmentStatus.UNPLANNED, None)
+
+
+def test_the_race_cannot_be_cancelled_alone() -> None:
+    from dataclasses import replace
+
+    from running.domain.session import SessionType
+
+    api = active()
+    w = first_workout(api)
+    memory = api.store.memory
+    memory.workouts[w.id] = replace(memory.workouts[w.id], kind=SessionType.RACE)
+    detail = api.http.get(f"/workouts/{w.id}").json()
+    assert (detail["kind"], detail["can_cancel"]) == ("race", False)
+    refused = api.http.post(f"/workouts/{w.id}/cancellation")
+    assert refused.json()["code"] == "WORKOUT_NOT_CANCELLABLE"

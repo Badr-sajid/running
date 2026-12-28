@@ -2654,6 +2654,11 @@
             "title": "Secondary",
             "default": []
           },
+          "race": {
+            "type": "boolean",
+            "title": "Race",
+            "default": false
+          },
           "available_days": {
             "anyOf": [
               {
@@ -2737,6 +2742,10 @@
             },
             "type": "array",
             "title": "Secondary"
+          },
+          "race": {
+            "type": "boolean",
+            "title": "Race"
           }
         },
         "type": "object",
@@ -2746,7 +2755,8 @@
           "time_s",
           "target_day",
           "max_sessions_per_week",
-          "secondary"
+          "secondary",
+          "race"
         ],
         "title": "GoalOut"
       },

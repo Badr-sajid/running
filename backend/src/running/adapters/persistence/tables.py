@@ -141,6 +141,7 @@ goal = Table(
     Column("max_sessions_per_week", Integer, nullable=False),
     Column("secondary", ARRAY(Text), nullable=False),
     Column("created_at", TS, nullable=False),
+    Column("race", Boolean, nullable=False, server_default="false"),
 )
 
 plan = Table(

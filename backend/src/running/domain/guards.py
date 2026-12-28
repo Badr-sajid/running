@@ -116,9 +116,10 @@ def run_cap(
     done: Sequence[DoneRun], planned: Sequence[PlannedSession], p: Parameters
 ) -> list[Violation]:
     """No Séance above `run_cap_pct` of the longest run of the 30 days before it,
-    among Courses run and Séances to come. The Épreuve is exempt (FR-5)."""
+    among Courses run and Séances to come. The Épreuve is exempt and never a
+    reference for the Séances after it (FR-5, story 5.1)."""
     runs = [(r.day, r.distance_m) for r in done] + [
-        (s.day, s.distance_m) for s in planned
+        (s.day, s.distance_m) for s in planned if s.kind is not SessionType.RACE
     ]
     out = []
     for session in planned:
@@ -154,10 +155,11 @@ def weekly_volumes(
     done: Iterable[DoneRun], planned: Iterable[PlannedSession]
 ) -> dict[date, int]:
     """Metres per week, Monday to Sunday in the athlete's time zone: Courses run and
-    Séances to come combined. Missed and cancelled Séances are not passed in."""
+    Séances to come combined. Missed and cancelled Séances are not passed in; the
+    Épreuve does not count (story 5.1)."""
     weeks: dict[date, int] = {}
     for day, metres in [(r.day, r.distance_m) for r in done] + [
-        (s.day, s.distance_m) for s in planned
+        (s.day, s.distance_m) for s in planned if s.kind is not SessionType.RACE
     ]:
         weeks[monday(day)] = weeks.get(monday(day), 0) + metres
     return weeks

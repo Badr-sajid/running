@@ -499,6 +499,16 @@ input {
   padding-left: var(--space-4);
 }
 
+.race-badge {
+  align-self: flex-start;
+  width: fit-content;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  border: 1px solid var(--color-ink-secondary);
+  font: var(--type-label);
+}
+
 .tag {
   color: var(--color-ink-secondary);
   font: var(--type-label);
@@ -712,4 +722,13 @@ fieldset.field {
 
 .run-chart__dot--off {
   fill: var(--color-warning);
+}
+
+/* A radio choice, the whole row tappable (story 5.1). */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font: var(--type-body);
 }

@@ -1,5 +1,6 @@
 """The epic 3 routes, on in-memory ports: the generation job runs by hand."""
 
+import json
 from datetime import date, timedelta
 from uuid import UUID
 
@@ -218,3 +219,23 @@ def test_the_ai_cost_of_the_month() -> None:
     api.generated()
     cost = api.http.get("/ai-cost").json()
     assert cost["calls"] == 1 and cost["budget_eur"] == 10 and cost["alert"] is False
+
+
+def test_an_epreuve_gets_its_race_seance_from_the_app() -> None:
+    """Story 5.1: the goal says it is an Épreuve; the Plan ends with its Séance."""
+    api = Api()
+    created = api.http.post("/goals", json=GOAL | {"race": True}).json()["goal"]
+    assert created["race"] is True
+    plan = json.loads(good_plan(MONDAY, TARGET))
+    plan["sessions"] = [s for s in plan["sessions"] if s["date"] < TARGET.isoformat()]
+    for s in plan["sessions"]:
+        if s["date"] >= (TARGET - timedelta(days=6)).isoformat():
+            if s["type"] == "threshold":
+                s.update(type="easy", volume={"amount": 8000, "unit": "m"})
+                s["intensity_ref"] = "Z2"
+    started = api.http.post(f"/goals/{created['id']}/plans").json()["plan_id"]
+    api.work(started, json.dumps(plan))
+    detail = api.http.get(f"/plans/{started}").json()
+    workouts = [w for week in detail["weeks"] for w in week["workouts"]]
+    last = workouts[-1]
+    assert (last["kind"], last["day"]) == ("race", TARGET.isoformat())

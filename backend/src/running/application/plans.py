@@ -59,6 +59,7 @@ from running.domain.plan_generation import (
 from running.domain.runner_profile import DAYS, RunnerProfile
 from running.domain.runner_profile import check as check_profile
 from running.domain.session import (
+    SessionType,
     Settings,
     build,
     planned_distance_m,
@@ -95,6 +96,7 @@ class GoalInput:
     target_day: date
     max_sessions_per_week: int
     secondary: tuple[str, ...] = ()
+    race: bool = False  # an Épreuve; the screen proposes it first (story 5.1)
     # Taken from the Profil and written back to it when changed here (story 3.5).
     available_days: frozenset[str] | None = None
     long_run_day: str | None = None
@@ -129,6 +131,7 @@ def create_goal(
             inp.target_day,
             inp.max_sessions_per_week,
             tuple(s.strip() for s in inp.secondary if s.strip()),
+            inp.race,
         )
         first = goal.first_possible_day(day)
         if goal.target_day < first:
@@ -187,11 +190,32 @@ def chrono_check(
 # --- Generation (stories 3.7, 3.8, 3.10) ---
 
 
-def _done(facts: DecisionFacts, day: date) -> tuple[DoneRun, ...]:
+def _done(
+    facts: DecisionFacts, day: date, races: frozenset[tuple[date, int]] = frozenset()
+) -> tuple[DoneRun, ...]:
+    """The Courses run, for the guards: an Épreuve run is never a reference for the
+    Séances after it (story 5.1). The stop check keeps it: it is a run."""
     since = day - timedelta(days=HISTORY_DAYS)
     return tuple(
-        DoneRun(r.day, r.distance_m) for r in facts.runs(since) if r.day <= day
+        DoneRun(r.day, r.distance_m)
+        for r in facts.runs(since)
+        if r.day <= day and (r.day, r.distance_m) not in races
     )
+
+
+def _races_run(tx: Tx, athlete_id: UUID) -> frozenset[tuple[date, int]]:
+    """The Courses attached to an Épreuve."""
+    out = set()
+    for a in tx.attachments(athlete_id):
+        if a.workout_id is None or a.status not in (
+            AttachmentStatus.PROPOSED,
+            AttachmentStatus.CONFIRMED,
+        ):
+            continue
+        workout = tx.workout(a.workout_id)
+        if workout is not None and workout.kind is SessionType.RACE:
+            out.add((a.day, a.distance_m))
+    return frozenset(out)
 
 
 def _preferences(profile: RunnerProfile, goal: Goal) -> Preferences:
@@ -473,7 +497,8 @@ def _run_generation(
         assert goal is not None and profile is not None
         settings = _settings(tx, athlete_id, plan)
         day = today(tx, clock, athlete_id)
-    done = _done(facts, day)
+        races = _races_run(tx, athlete_id)
+    done = _done(facts, day, races)
     plan = _progress(store, clock, athlete_id, plan, "profile", job_id)
     method = choose(list(done), day, settings.parameters)
     plan = replace(plan, method=method.method.value, method_reason=method.reason)
@@ -599,10 +624,10 @@ def staleness(
         )
     p = tx.parameters(plan.parameter_set_id)
     assert p is not None
-    done = _done(facts, day)
-    stop = check_stop((r.day for r in done), day, p)
+    stop = check_stop((r.day for r in _done(facts, day)), day, p)
     if not stop.allowed:
         return Staleness("STOP", stop.message or "")
+    done = _done(facts, day, _races_run(tx, athlete_id))
     settings = _settings(tx, athlete_id, plan)
     sessions = [
         BuiltSession(
@@ -959,6 +984,8 @@ def cancellable(tx: Tx, clock: Clock, athlete_id: UUID, workout: StoredWorkout) 
     if plan is None or plan.status is not PlanStatus.ACTIVE:
         return False
     if workout.status is not WorkoutStatus.PLANNED:
+        return False
+    if workout.kind is SessionType.RACE:  # only with its Plan (story 5.1)
         return False
     if workout.day < today(tx, clock, athlete_id):
         return False

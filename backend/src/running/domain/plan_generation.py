@@ -32,6 +32,7 @@ from running.domain.session import (
     SessionType,
     Settings,
     Volume,
+    VolumeUnit,
     build,
     planned_distance_m,
     planned_duration_s,
@@ -43,13 +44,14 @@ MIN_PLAN_WEEKS = 4
 
 @dataclass(frozen=True)
 class Goal:
-    """The Objectif (FR-4). A target date only in v1 epic 3: no Épreuve, no taper."""
+    """The Objectif (FR-4): an Épreuve, run on its day, or a target date."""
 
     distance_m: int
     time_s: int
     target_day: date
     max_sessions_per_week: int
     secondary: tuple[str, ...] = ()
+    race: bool = False  # an Épreuve: the code sets its Séance on the day (FR5, FR9)
 
     def first_possible_day(self, today: date) -> date:
         return today + timedelta(weeks=MIN_PLAN_WEEKS)
@@ -117,10 +119,29 @@ def build_candidate(skeleton: Skeleton, inp: GenerationInput) -> Candidate:
                 justification=s.justification,
             )
         )
+    if inp.goal.race:
+        sessions.append(race_session(inp.goal, inp.settings))
     sessions.sort(key=lambda s: s.day)
     candidate = Candidate(skeleton.rationale, tuple(sessions))
     return Candidate(
         candidate.rationale, candidate.sessions, tuple(verify(candidate, inp))
+    )
+
+
+def race_session(goal: Goal, settings: Settings) -> BuiltSession:
+    """The Épreuve: its distance at the race pace, on its day. Never from the LLM."""
+    volume = Volume(goal.distance_m, VolumeUnit.METRES)
+    blocks = build(SessionType.RACE, volume, IntensityRef.GOAL, settings)
+    return BuiltSession(
+        day=goal.target_day,
+        kind=SessionType.RACE,
+        ref=IntensityRef.GOAL,
+        volume=volume,
+        blocks=blocks,
+        distance_m=planned_distance_m(blocks, settings),
+        duration_s=planned_duration_s(blocks, settings),
+        purpose=PURPOSES[SessionType.RACE],
+        justification=None,
     )
 
 
@@ -140,19 +161,23 @@ def as_planned(sessions: Sequence[BuiltSession], settings: Settings):
 
 
 def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
-    """Every guard, the Méthode's band and the light-week rhythm (stories 3.2, 3.3)."""
+    """Every guard, the Méthode's band and the light-week rhythm (stories 3.2, 3.3).
+
+    The Épreuve escapes them all but one Séance a day (story 5.1)."""
     planned = as_planned(candidate.sessions, inp.settings)
+    others = [s for s in planned if s.kind is not SessionType.RACE]
     p = inp.settings.parameters
     goal = inp.settings.goal
-    out = check(list(inp.done), planned, inp.preferences, p)
+    race_day = inp.goal.target_day if inp.goal.race else None
+    out = check(list(inp.done), planned, inp.preferences, p, race_day)
     out += bands(
-        planned,
+        others,
         inp.method.method,
         inp.settings.threshold_s_per_km,
         p,
         goal_pace=goal.middle if goal else None,
     )
-    out += light_week_rhythm(list(inp.done), planned, p)
+    out += light_week_rhythm(list(inp.done), others, p)
     if any(s.day > inp.goal.target_day for s in candidate.sessions):
         out.append(
             Violation(

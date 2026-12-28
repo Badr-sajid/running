@@ -1,6 +1,7 @@
 """Story 3.4 and 3.7: the generation cycle, with a fake LLM (AD-7, FR-5)."""
 
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 
 from support.llm import FakeLlm, history
@@ -15,13 +16,13 @@ from running.application.plan_generation import (
     generate,
 )
 from running.application.ports.llm import LlmUnavailable
-from running.domain.guards import Guard, Preferences
+from running.domain.guards import DoneRun, Guard, PlannedSession, Preferences, check
 from running.domain.hr_zones import to_five
-from running.domain.intensity import goal_pace
+from running.domain.intensity import IntensityRef, goal_pace
 from running.domain.method import choose
 from running.domain.parameters import Parameters
 from running.domain.plan_generation import GenerationInput, Goal
-from running.domain.session import Settings
+from running.domain.session import SessionType, Settings
 
 P = Parameters()
 TODAY = date(2027, 1, 4)  # a Monday
@@ -117,3 +118,62 @@ def test_every_call_is_logged_with_model_tokens_cost_and_attempt() -> None:
 def test_injuries_and_secondary_goals_reach_the_llm() -> None:
     facts = facts_text(INPUT)
     assert "tendinite d'Achille" in facts and "ne pas me blesser" in facts
+
+
+# --- story 5.1: the Épreuve ------------------------------------------------------
+
+RACE = replace(INPUT, goal=replace(GOAL, race=True))
+
+
+def without_race_day(text: str) -> str:
+    plan = json.loads(text)
+    day = GOAL.target_day.isoformat()
+    week = (GOAL.target_day - timedelta(days=6)).isoformat()
+    plan["sessions"] = [s for s in plan["sessions"] if s["date"] != day]
+    for s in plan["sessions"]:  # race week: easy only, the band holds without the long
+        if s["date"] >= week and s["type"] == "threshold":
+            s.update(
+                type="easy", volume={"amount": 8000, "unit": "m"}, intensity_ref="Z2"
+            )
+    return json.dumps(plan)
+
+
+def test_the_app_sets_the_race_on_its_day_at_race_pace() -> None:
+    outcome = generate(RACE, FakeLlm(without_race_day(good_plan())), [].append)
+
+    assert isinstance(outcome, Generated), outcome
+    race = outcome.candidate.sessions[-1]
+    assert (race.day, race.kind, race.ref) == (
+        GOAL.target_day,
+        SessionType.RACE,
+        IntensityRef.GOAL,
+    )
+    assert race.distance_m == GOAL.distance_m
+    (step,) = race.blocks
+    assert step.pace == RACE.settings.goal
+
+
+def test_a_seance_on_race_day_from_the_llm_is_rejected() -> None:
+    llm = FakeLlm(good_plan(), without_race_day(good_plan()))
+    outcome = generate(RACE, llm, [].append)
+    assert isinstance(outcome, Generated) and outcome.attempts == 2
+    assert "jour de l'Épreuve" in llm.requests[1].prompt
+
+
+def test_the_race_escapes_the_guards_and_is_no_reference() -> None:
+    sunday = Preferences(frozenset({6}), 6, (), 1)
+    race = PlannedSession(GOAL.target_day, SessionType.RACE, 42195, 4 * 3600)
+    done = [DoneRun(GOAL.target_day - timedelta(days=7 * w), 12000) for w in (1, 2)]
+    after = GOAL.target_day + timedelta(days=7)
+    easy = PlannedSession(after, SessionType.EASY, 8000, 0)
+    assert check(done, [race, easy], sunday, P) == []  # no day, max, cap nor volume
+    long = PlannedSession(after, SessionType.LONG, 20000, 0)
+    guards = {v.guard for v in check(done, [race, long], sunday, P)}
+    assert Guard.RUN_CAP in guards  # 20 km against 12, not against the race
+
+
+def test_a_target_date_gets_no_special_seance() -> None:
+    outcome, _ = run(FakeLlm(good_plan()))
+    assert SessionType.RACE not in {s.kind for s in outcome.candidate.sessions}
+    assert "pas une épreuve" in facts_text(INPUT)
+    assert "ne prévois aucune séance ce jour-là" in facts_text(RACE)
