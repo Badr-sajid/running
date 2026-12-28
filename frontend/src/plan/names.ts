@@ -47,3 +47,7 @@ export const STATUS_NAMES: Record<string, string | null> = {
   missed: 'manquée',
   cancelled: 'annulée',
 }
+
+// Until the Mode Reprise and the adjustments exist (epics 6 and 7): the usage rule,
+// shown when the Plan is validated and while it runs (AR61).
+export const USAGE_RULE = 'Malade : annule les séances. Blessé : arrête le plan.'

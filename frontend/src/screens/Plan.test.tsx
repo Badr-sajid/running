@@ -98,9 +98,11 @@ test('a proposed Plan is reviewed week by week, then accepted', async () => {
   fireEvent.click(week)
   expect(screen.getByRole('button', { name: /Footing 8 km/ })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Valider le plan' })).toBeDefined() // still in reach
+  expect(screen.getByText('Malade : annule les séances. Blessé : arrête le plan.')).toBeDefined()
 
   fireEvent.click(screen.getByRole('button', { name: 'Valider le plan' }))
   expect(await screen.findByRole('heading', { name: 'Plan actuel' })).toBeDefined()
+  expect(screen.getByText('Malade : annule les séances. Blessé : arrête le plan.')).toBeDefined() // AR61
   expect(postAcceptance).toHaveBeenCalledWith(expect.objectContaining({ body: { replace_active: false } }))
 })
 

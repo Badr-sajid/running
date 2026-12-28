@@ -12,7 +12,7 @@ import {
 } from '../data/plans'
 import { useResource } from '../data/useResource'
 import { dayMonth, km, minutes, pace, raceTime, weekdayDayMonth } from '../format'
-import { KIND_NAMES, METHOD_NAMES, STATUS_NAMES } from '../plan/names'
+import { KIND_NAMES, METHOD_NAMES, STATUS_NAMES, USAGE_RULE } from '../plan/names'
 import { useNavigation } from '../shell/navigation'
 import BackLink from '../ui/BackLink'
 import PrimaryButton from '../ui/PrimaryButton'
@@ -194,6 +194,7 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
             </>
           ) : (
             <>
+              <p className="meta">{USAGE_RULE}</p>
               <PrimaryButton onPress={() => accept(false)} busy={busy}>
                 Valider le plan
               </PrimaryButton>
@@ -216,7 +217,10 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
             <SecondaryButton onPress={() => setConfirm(null)}>Annuler</SecondaryButton>
           </div>
         ) : (
-          <SecondaryButton onPress={() => setConfirm('stop')}>Arrêter le plan</SecondaryButton>
+          <>
+            <p className="meta">{USAGE_RULE}</p>
+            <SecondaryButton onPress={() => setConfirm('stop')}>Arrêter le plan</SecondaryButton>
+          </>
         ))}
 
       {sheet && (
