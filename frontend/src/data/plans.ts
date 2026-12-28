@@ -7,6 +7,7 @@ import {
   getWorkout,
   postAbandon,
   postAcceptance,
+  postCancellation,
   postChronoCheck,
   postGeneration,
   postGoal,
@@ -64,6 +65,8 @@ export const acceptPlan = (planId: string, replaceActive: boolean) =>
 export const stopPlan = (planId: string) => send((signal) => postStop({ ...plan(planId), signal }))
 export const readWorkout = (workoutId: string) =>
   send((signal) => getWorkout({ path: { workout_id: workoutId }, signal }))
+export const cancelWorkout = (workoutId: string) =>
+  send((signal) => postCancellation({ path: { workout_id: workoutId }, signal }))
 export const readAiCost = () => send((signal) => getAiCost({ signal }))
 export const readPublication = () => send((signal) => getPublication({ signal }))
 export const resync = () => send((signal) => postResync({ signal }))

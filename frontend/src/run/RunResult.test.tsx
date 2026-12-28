@@ -26,6 +26,8 @@ const detail: WorkoutOut = {
   is_today: true,
   is_past: false,
   run_id: 'i70',
+  can_cancel: false,
+  cancel_reason: null,
   blocks: [],
 }
 

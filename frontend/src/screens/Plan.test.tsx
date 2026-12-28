@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getPlan, getPlanState, getWorkout, postAcceptance, postRefusal } from '../api'
+import { getPlan, getPlanState, getWorkout, postAcceptance, postCancellation, postRefusal } from '../api'
 import App from '../App'
 import type { PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
-import { answered, planState, serve } from '../test/api'
+import { answered, planState, refused, serve } from '../test/api'
 
 const today: WorkoutSummary = {
   id: 'w1',
@@ -145,6 +145,8 @@ test('a heart-rate Bloc shows its approximate pace with « ≈ »', async () => 
     is_today: false,
     is_past: false,
     run_id: null,
+    can_cancel: false,
+    cancel_reason: null,
     blocks: [
       {
         repeat: null,
@@ -201,6 +203,8 @@ test('a missed Séance carries a neutral word, no reproach', async () => {
     is_today: false,
     is_past: true,
     run_id: null,
+    can_cancel: false,
+    cancel_reason: null,
     blocks: [],
   }
   vi.mocked(getPlanState).mockResolvedValue(
@@ -231,4 +235,57 @@ test('a Séance past its cap carries ⚠️ and the gap in one line', async () =
   render(<App />)
   expect(await screen.findByText(/\+33 % sur ta plus longue course récente/)).toBeDefined()
   expect(screen.queryByRole('button', { name: /Réduire|Appliquer/ })).toBeNull()
+})
+
+const toCome = (changes: Partial<WorkoutOut> = {}): WorkoutOut => ({
+  ...today,
+  plan_id: 'p1',
+  sensations: 'Facile.',
+  justification: null,
+  is_today: true,
+  is_past: false,
+  run_id: null,
+  can_cancel: true,
+  cancel_reason: null,
+  blocks: [],
+  ...changes,
+})
+
+async function openToCome(detail: WorkoutOut) {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(
+      planState({
+        card: 'active',
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null },
+      }),
+    ),
+  )
+  vi.mocked(getWorkout).mockResolvedValue(answered(detail))
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir la séance' }))
+}
+
+test('cancelling a Séance asks once, naming it, then shows it cancelled', async () => {
+  await openToCome(toCome())
+  fireEvent.click(await screen.findByRole('button', { name: 'Annuler la séance' }))
+  expect(screen.getByText(/Annuler « Footing 8 km » \?/)).toBeDefined()
+
+  vi.mocked(postCancellation).mockResolvedValue(
+    answered(toCome({ status: 'cancelled', can_cancel: false, cancel_reason: 'Annulée par toi.' })),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Annuler la séance' }))
+  expect(postCancellation).toHaveBeenCalledWith(expect.objectContaining({ path: { workout_id: 'w1' } }))
+  expect(await screen.findByText('Annulée par toi.')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Annuler la séance' })).toBeNull()
+})
+
+test('a run arrived first: the cancellation is refused and the screen updates', async () => {
+  await openToCome(toCome())
+  fireEvent.click(await screen.findByRole('button', { name: 'Annuler la séance' }))
+  vi.mocked(postCancellation).mockResolvedValue(refused('WORKOUT_NOT_CANCELLABLE'))
+  vi.mocked(getWorkout).mockResolvedValue(answered(toCome({ status: 'done', can_cancel: false })))
+  fireEvent.click(screen.getByRole('button', { name: 'Annuler la séance' }))
+  expect(await screen.findByRole('alert')).toBeDefined()
+  expect(await screen.findByText('· réalisée')).toBeDefined()
 })

@@ -1396,6 +1396,14 @@ export type WorkoutOut = {
      */
     is_past: boolean;
     /**
+     * Can Cancel
+     */
+    can_cancel: boolean;
+    /**
+     * Cancel Reason
+     */
+    cancel_reason: string | null;
+    /**
      * Run Id
      */
     run_id: string | null;
@@ -2092,6 +2100,44 @@ export type GetWorkoutResponses = {
 };
 
 export type GetWorkoutResponse = GetWorkoutResponses[keyof GetWorkoutResponses];
+
+export type PostCancellationData = {
+    body?: never;
+    path: {
+        /**
+         * Workout Id
+         */
+        workout_id: string;
+    };
+    query?: never;
+    url: '/workouts/{workout_id}/cancellation';
+};
+
+export type PostCancellationErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostCancellationError = PostCancellationErrors[keyof PostCancellationErrors];
+
+export type PostCancellationResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkoutOut;
+};
+
+export type PostCancellationResponse = PostCancellationResponses[keyof PostCancellationResponses];
 
 export type GetAiCostData = {
     body?: never;

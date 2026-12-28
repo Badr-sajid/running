@@ -1077,6 +1077,77 @@
         }
       }
     },
+    "/workouts/{workout_id}/cancellation": {
+      "post": {
+        "summary": "Post Cancellation",
+        "description": "« Annuler la séance »: 409 WORKOUT_NOT_CANCELLABLE once a run holds it.",
+        "operationId": "post_cancellation",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ai-cost": {
       "get": {
         "summary": "Get Ai Cost",
@@ -4290,6 +4361,21 @@
             "type": "boolean",
             "title": "Is Past"
           },
+          "can_cancel": {
+            "type": "boolean",
+            "title": "Can Cancel"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -4319,6 +4405,8 @@
           "blocks",
           "is_today",
           "is_past",
+          "can_cancel",
+          "cancel_reason",
           "run_id"
         ],
         "title": "WorkoutOut"

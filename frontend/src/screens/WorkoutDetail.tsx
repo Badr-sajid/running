@@ -1,4 +1,6 @@
-import { readWorkout, type StepOut } from '../data/plans'
+import { useState } from 'react'
+import { cancelWorkout, readWorkout, type StepOut } from '../data/plans'
+import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
 import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
@@ -6,6 +8,7 @@ import { approxPace, fullDay, km, minutes, pace } from '../format'
 import { BLOCK_NAMES, KIND_NAMES, STATUS_NAMES } from '../plan/names'
 import RunResult from '../run/RunResult'
 import BackLink from '../ui/BackLink'
+import PrimaryButton from '../ui/PrimaryButton'
 import ScreenTitle from '../ui/ScreenTitle'
 import SecondaryButton from '../ui/SecondaryButton'
 import Spoken from '../ui/Spoken'
@@ -52,8 +55,31 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
   const workout = useResource(`workout:${workoutId}`, () => readWorkout(workoutId))
   const { refresh, running } = useSync()
   const { reach } = useConnection()
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [refusal, setRefusal] = useState<string | null>(null)
   const w = workout.data
   if (!w) return <BackLink to={backLabel} onBack={onBack} />
+
+  const cancel = () => {
+    setBusy(true)
+    setRefusal(null)
+    cancelWorkout(w.id).then(
+      (next) => {
+        workout.replace(next)
+        setConfirming(false)
+        setBusy(false)
+      },
+      (error: unknown) => {
+        setBusy(false)
+        setConfirming(false)
+        if (error instanceof ApiError && error.code === 'WORKOUT_NOT_CANCELLABLE') {
+          setRefusal(error.detail ?? 'Cette Séance ne peut plus être annulée.')
+          workout.reload() // a run came: the screen shows it
+        } else setRefusal(error instanceof ApiError && error.network ? 'Pas de réseau : rien n’a été annulé.' : 'L’annulation a échoué. Réessaie.')
+      },
+    )
+  }
   return (
     <>
       <div className="screen-header">
@@ -103,6 +129,26 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
           )}
         </ol>
       </section>
+      {w.cancel_reason && <p className="meta">{w.cancel_reason}</p>}
+      {refusal && (
+        <p role="alert" className="banner banner--warning">
+          {refusal}
+        </p>
+      )}
+      {w.can_cancel &&
+        (confirming ? (
+          <div className="action-bar">
+            <p className="body">
+              Annuler « {w.name} » ? Elle sera retirée de ta montre, et le Plan ne bouge pas.
+            </p>
+            <PrimaryButton onPress={cancel} busy={busy} disabledReason={offlineReason(reach)}>
+              Annuler la séance
+            </PrimaryButton>
+            <SecondaryButton onPress={() => setConfirming(false)}>Garder la séance</SecondaryButton>
+          </div>
+        ) : (
+          <SecondaryButton onPress={() => setConfirming(true)}>Annuler la séance</SecondaryButton>
+        ))}
       {w.is_today && !w.run_id && (
         <section className="section">
           <p className="meta">Ouvre HealthFit après ta course pour qu’elle remonte.</p>

@@ -218,6 +218,8 @@ class WorkoutOut(WorkoutSummary):
     blocks: list[BlockOut]
     is_today: bool
     is_past: bool
+    can_cancel: bool  # « Annuler la séance »: to come, no run yet (story 4.11)
+    cancel_reason: str | None
     run_id: str | None  # the run that made it réalisée: its screen (story 4.4)
 
 
@@ -604,7 +606,20 @@ def get_workout(workout_id: UUID, s: S) -> WorkoutOut:
         is_today=workout.day == today,
         is_past=workout.day < today,
         run_id=run_of_workout(s.store, athlete_id, workout.id),
+        can_cancel=plans.can_cancel(s.store, s.clock, athlete_id, workout),
+        cancel_reason=plans.CANCEL_REASONS.get(
+            str(workout.snapshot.get("cancel_reason", ""))
+        )
+        if workout.status.value == "cancelled"
+        else None,
     )
+
+
+@router.post("/workouts/{workout_id}/cancellation", responses=problems(404, 409))
+def post_cancellation(workout_id: UUID, s: S) -> WorkoutOut:
+    """« Annuler la séance »: 409 WORKOUT_NOT_CANCELLABLE once a run holds it."""
+    plans.cancel_workout(s.store, s.jobs(), s.clock, s.current_athlete(), workout_id)
+    return get_workout(workout_id, s)
 
 
 @router.get("/ai-cost")

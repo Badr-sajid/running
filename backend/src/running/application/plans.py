@@ -20,6 +20,7 @@ from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
 from running.application.ports.llm import Llm
 from running.application.ports.store import Store, Tx
+from running.domain.attachment import AttachmentStatus
 from running.domain.guards import (
     GUARD_NAMES,
     SAFETY,
@@ -812,7 +813,11 @@ def _cancel_from(
 ) -> None:
     """Séances from `first_day` on are cancelled and removed from intervals.icu."""
     cancelled = [
-        replace(w, status=WorkoutStatus.CANCELLED)
+        replace(
+            w,
+            status=WorkoutStatus.CANCELLED,
+            snapshot={**w.snapshot, "cancel_reason": "plan_stopped"},
+        )
         for w in tx.workouts(plan.id)
         if w.status is WorkoutStatus.PLANNED and w.day >= first_day
     ]
@@ -925,3 +930,64 @@ def reresolve(
                 tx.enqueue_publication(athlete_id, w.id, "upsert", now)
             publish = publish or bool(changed)
     return publish
+
+
+# --- Cancel one Séance (story 4.11) ---
+
+CANCEL_REASONS = {
+    "athlete": "Annulée par toi.",
+    "plan_stopped": "Plan arrêté.",
+}
+
+
+def cancellable(tx: Tx, clock: Clock, athlete_id: UUID, workout: StoredWorkout) -> bool:
+    """A Séance to come, of the active Plan, that no run holds (FR17)."""
+    plan = tx.plan(workout.plan_id)
+    if plan is None or plan.status is not PlanStatus.ACTIVE:
+        return False
+    if workout.status is not WorkoutStatus.PLANNED:
+        return False
+    if workout.day < today(tx, clock, athlete_id):
+        return False
+    return not any(
+        a.workout_id == workout.id
+        and a.status in (AttachmentStatus.PROPOSED, AttachmentStatus.CONFIRMED)
+        for a in tx.attachments(athlete_id)
+    )
+
+
+def cancel_workout(
+    store: Store, jobs: Jobs, clock: Clock, athlete_id: UUID, workout_id: UUID
+) -> StoredWorkout:
+    """« Annuler la séance »: cancelled with its reason, removed from intervals.icu.
+    A run that arrived for it in the meantime wins: the cancellation is refused."""
+    with store.transaction() as tx:
+        workout = tx.workout(workout_id)
+        if workout is None:
+            raise PlanError("WORKOUT_NOT_FOUND", "Séance introuvable.")
+        # Under the Plan lock (AD-4): the attachment cannot cross it.
+        tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
+        if workout.status is WorkoutStatus.CANCELLED:
+            return workout  # a double tap
+        if not cancellable(tx, clock, athlete_id, workout):
+            raise PlanError(
+                "WORKOUT_NOT_CANCELLABLE",
+                "Cette Séance ne peut plus être annulée : une Course lui est "
+                "peut-être déjà rattachée.",
+            )
+        cancelled = replace(
+            workout,
+            status=WorkoutStatus.CANCELLED,
+            snapshot={**workout.snapshot, "cancel_reason": "athlete"},
+        )
+        tx.save_workouts(workout.plan_id, [cancelled])
+        tx.enqueue_publication(athlete_id, workout.id, "delete", clock.now())
+    jobs.request_publication(athlete_id)
+    return cancelled
+
+
+def can_cancel(
+    store: Store, clock: Clock, athlete_id: UUID, workout: StoredWorkout
+) -> bool:
+    with store.transaction() as tx:
+        return cancellable(tx, clock, athlete_id, workout)
