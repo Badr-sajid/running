@@ -332,3 +332,28 @@ test('a new Objectif is an Épreuve by default, a target date stays possible', a
   fireEvent.click(screen.getByRole('radio', { name: 'Date cible' }))
   expect(screen.getByLabelText('Date cible', { selector: 'input[type="date"]' })).toBeDefined()
 })
+
+test('after the Épreuve without its run, the Accueil waits for it', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(
+      planState({
+        card: 'active',
+        active: {
+          plan_id: 'p1',
+          target_day: '2027-01-31',
+          days_to_goal: -1,
+          today: null,
+          next: null,
+          week_done: 0,
+          week_total: 1,
+          awaiting_race: true,
+        },
+      }),
+    ),
+  )
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'J’attends ta dernière course' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Rafraîchir' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Définir un objectif' })).toBeDefined()
+})

@@ -1862,6 +1862,11 @@
           "week_total": {
             "type": "integer",
             "title": "Week Total"
+          },
+          "awaiting_race": {
+            "type": "boolean",
+            "title": "Awaiting Race",
+            "default": false
           }
         },
         "type": "object",
@@ -2425,7 +2430,8 @@
               "average_pace",
               "average_hr",
               "hr_at_pace",
-              "decoupling"
+              "decoupling",
+              "chrono"
             ],
             "title": "Kind"
           },
@@ -4178,6 +4184,11 @@
           },
           "chart": {
             "$ref": "#/components/schemas/ChartOut"
+          },
+          "race": {
+            "type": "boolean",
+            "title": "Race",
+            "default": false
           }
         },
         "type": "object",

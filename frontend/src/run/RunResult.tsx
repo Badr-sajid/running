@@ -1,7 +1,7 @@
 import type { RunDetailOut } from '../api'
 import { readRun } from '../data/feelings'
 import { useResource } from '../data/useResource'
-import { bpm, km, pace, type Said } from '../format'
+import { bpm, km, pace, raceTime, type Said } from '../format'
 import { BLOCK_NAMES } from '../plan/names'
 import Spoken from '../ui/Spoken'
 import FeedbackPanel from './FeedbackPanel'
@@ -27,6 +27,7 @@ const FIGURE_NAMES: Record<Figure['kind'], string> = {
   average_hr: 'FC moyenne',
   hr_at_pace: 'FC à allure comparable',
   decoupling: 'Découplage allure / FC',
+  chrono: 'Chrono à ta montre',
 }
 // Trends of fond (story 4.18): shown with their word, never judged.
 const TRENDS: ReadonlySet<Figure['kind']> = new Set(['hr_at_pace', 'decoupling'])
@@ -53,6 +54,8 @@ function value(figure: Figure): Said {
     case 'time_in_zone':
     case 'decoupling':
       return { text: `${figure.value} %`, spoken: `${figure.value} pour cent` }
+    case 'chrono':
+      return raceTime(figure.value)
     case 'hr_at_pace':
       return figure.low !== null
         ? {
@@ -110,16 +113,19 @@ export default function RunResult({ runId }: { runId: string }) {
   const [main, ...secondary] = r.figures
   return (
     <>
-      <section className="section" aria-labelledby="state-of-day">
-        <h2 id="state-of-day" className="section-label">
-          État du jour
-        </h2>
-        <p className="body state-of-day">
-          <span aria-hidden="true">{FEELING_ICONS[r.state.feeling]} </span>
-          {r.state.label}
-        </p>
-      </section>
+      {!r.race && (
+        <section className="section" aria-labelledby="state-of-day">
+          <h2 id="state-of-day" className="section-label">
+            État du jour
+          </h2>
+          <p className="body state-of-day">
+            <span aria-hidden="true">{FEELING_ICONS[r.state.feeling]} </span>
+            {r.state.label}
+          </p>
+        </section>
+      )}
       <FeedbackPanel runId={runId} />
+      {!r.race && (
       <section className="section" aria-labelledby="compliance">
         <h2 id="compliance" className="section-label">
           Bloc par Bloc
@@ -145,6 +151,7 @@ export default function RunResult({ runId }: { runId: string }) {
           {r.raw_pace && ' · jugé sur l’allure brute, sans correction du dénivelé'}
         </p>
       </section>
+      )}
       <RunChart chart={r.chart} />
       {main && (
         <section className="section" aria-labelledby="your-data">
@@ -156,6 +163,12 @@ export default function RunResult({ runId }: { runId: string }) {
             <span className="figure-main__value">
               <Spoken said={value(main)} />
             </span>
+            {main.kind === 'chrono' && main.low !== null && (
+              <span className="list-row__sub">
+                {' visé '}
+                <Spoken said={raceTime(main.low)} />
+              </span>
+            )}
             {main.kind === 'pace_vs_target' && main.low !== null && main.high !== null && (
               <span className="list-row__sub">
                 {' cible '}

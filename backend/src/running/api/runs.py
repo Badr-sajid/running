@@ -146,6 +146,7 @@ class FigureOut(BaseModel):
         "average_hr",
         "hr_at_pace",
         "decoupling",
+        "chrono",
     ]
     value: int
     low: int | None
@@ -202,6 +203,7 @@ class RunDetailOut(BaseModel):
     state: StateOut
     intervals_url: str
     chart: ChartOut
+    race: bool = False  # the Épreuve: chrono aimed and done, no Conformité (FR13)
 
 
 @router.get("/runs/{icu_activity_id}", responses=problems(404, 409))
@@ -277,6 +279,7 @@ def get_run(icu_activity_id: str, s: S) -> RunDetailOut:
             hr_high=d.chart.hr_high,
             message=d.chart.message,
         ),
+        race=d.race,
     )
 
 

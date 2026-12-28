@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ApiError } from '../data/http'
 import { regeneratePlan, type PlanStateOut, type WorkoutSummary } from '../data/plans'
 import { km, minutes, weekdayDayMonth } from '../format'
+import { useSync } from '../data/sync'
 import { useNavigation } from '../shell/navigation'
 import PrimaryButton from '../ui/PrimaryButton'
 import SecondaryButton from '../ui/SecondaryButton'
@@ -13,6 +14,23 @@ function Figures({ workout }: { workout: WorkoutSummary }) {
     <p className="meta">
       {km(workout.distance_m)} · <Spoken said={minutes(workout.duration_s)} />
     </p>
+  )
+}
+
+// The Épreuve is past, its run not here yet: 3 days at most (story 5.3, UX-DR30).
+function AwaitingRace({ onGoal }: { onGoal: () => void }) {
+  const { running, refresh } = useSync()
+  return (
+    <section className="card" aria-labelledby="plan-card">
+      <h2 id="plan-card" className="card__title">
+        J’attends ta dernière course
+      </h2>
+      <p className="body">Dès que ta montre l’a envoyée, ton chrono s’affiche et ton Plan se termine.</p>
+      <SecondaryButton onPress={refresh} busy={running}>
+        {running ? 'Synchro…' : 'Rafraîchir'}
+      </SecondaryButton>
+      <PrimaryButton onPress={onGoal}>Définir un objectif</PrimaryButton>
+    </section>
   )
 }
 
@@ -87,6 +105,7 @@ export default function PlanCard({ state, onChange }: { state: PlanStateOut; onC
     case 'active': {
       const a = state.active!
       const today = a.today
+      if (a.awaiting_race) return <AwaitingRace onGoal={() => push('goal')} />
       return (
         <section className="card" aria-labelledby="plan-card">
           {today ? (

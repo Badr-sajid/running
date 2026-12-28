@@ -21,6 +21,8 @@ class FigureKind(StrEnum):
     # « tendance » (story 4.18), descriptive: value this run, low the weeks before
     HR_AT_PACE = "hr_at_pace"  # bpm
     DECOUPLING = "decoupling"  # %
+    # The Épreuve (story 5.3): the chrono « à ta montre », low = high = the one aimed
+    CHRONO = "chrono"  # s
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,7 @@ def figures(
     run: RunFacts,
     compliance: Compliance | None,
     trend: Figure | None = None,
+    goal_time_s: int | None = None,
 ) -> list[Figure]:
     """Main first. `kind` None is a Course libre. Without its trend, a footing or a
     long run shows the average pace in its place."""
@@ -78,6 +81,9 @@ def figures(
     distance = Figure(FigureKind.DISTANCE, run.distance_m)
     pace = _average_pace(run)
     hr = Figure(FigureKind.AVERAGE_HR, run.average_hr) if run.average_hr else None
+    if kind is SessionType.RACE:
+        chrono = Figure(FigureKind.CHRONO, run.moving_time_s, goal_time_s, goal_time_s)
+        return _present(chrono, distance, pace, hr)
     if kind in PACE_TYPES:
         fast = [(s, lap) for s, lap in paired if s.pace and s.kind is StepKind.ACTIVE]
         if fast:

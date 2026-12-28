@@ -39,6 +39,15 @@ def advance_calendar(store: Store, clock: Clock, athlete_id: UUID) -> int:
             tx.save_workouts(plan.id, missed)
             changed += len(missed)
         if workouts and _finished(workouts, day):
+            # 3 days without its run: the Épreuve is manquée (story 5.3).
+            unrun = [
+                replace(w, status=WorkoutStatus.MISSED)
+                for w in workouts
+                if w.kind is SessionType.RACE and w.status is WorkoutStatus.PLANNED
+            ]
+            if unrun:
+                tx.save_workouts(plan.id, unrun)
+                changed += len(unrun)
             tx.save_plan(
                 replace(plan, status=PlanStatus.FINISHED, ended_at=clock.now())
             )

@@ -756,6 +756,8 @@ class Overview:
     days_to_goal: int
     week_done: int = 0  # Séances réalisées this week (UX-DR29)
     week_total: int = 0  # Séances of this week, cancelled ones left out
+    # The Épreuve is past and its run not here yet: « J'attends ta dernière course »
+    awaiting_race: bool = False
 
 
 def overview(store: Store, clock: Clock, athlete_id: UUID) -> Overview | None:
@@ -778,7 +780,16 @@ def overview(store: Store, clock: Clock, athlete_id: UUID) -> Overview | None:
         next((w for w in workouts if w.day > day), None),
         (goal.goal.target_day - day).days,
         *_week_progress(workouts, day),
+        _awaiting_race(workouts, day),
     )
+
+
+def _awaiting_race(workouts: list[StoredWorkout], day: date) -> bool:
+    """Every day of the Plan is past but its Épreuve still waits for its run."""
+    return any(
+        w.kind is SessionType.RACE and w.status is WorkoutStatus.PLANNED and w.day < day
+        for w in workouts
+    ) and all(w.day < day for w in workouts)
 
 
 def _week_progress(workouts: list[StoredWorkout], day: date) -> tuple[int, int]:
@@ -895,14 +906,31 @@ def accept(
         if stale is not None:
             raise PlanError("PLAN_STALE", stale.message, reason=stale.code)
         active = tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
+        day = today(tx, clock, athlete_id)
         if active and not replace_active:
             raise PlanError(
                 "ACTIVE_PLAN_CONFIRM",
-                "Ton Plan actuel sera annulé et ses Séances à venir retirées.",
+                "Ton Plan actuel sera terminé : il attend seulement la course de "
+                "ton Épreuve."
+                if _awaiting_race(tx.workouts(active[0].id), day)
+                else "Ton Plan actuel sera annulé et ses Séances à venir retirées.",
             )
         now = clock.now()
-        day = today(tx, clock, athlete_id)
         for old in active:
+            old_workouts = tx.workouts(old.id)
+            if _awaiting_race(old_workouts, day):
+                # Its Épreuve is past: the old Plan went to its end (story 5.3).
+                tx.save_workouts(
+                    old.id,
+                    [
+                        replace(w, status=WorkoutStatus.MISSED)
+                        for w in old_workouts
+                        if w.kind is SessionType.RACE
+                        and w.status is WorkoutStatus.PLANNED
+                    ],
+                )
+                tx.save_plan(replace(old, status=PlanStatus.FINISHED, ended_at=now))
+                continue
             _cancel_from(tx, athlete_id, old, day + timedelta(days=1), now)
             tx.save_plan(replace(old, status=PlanStatus.CANCELLED, ended_at=now))
         plan = replace(plan, status=PlanStatus.ACTIVE, activated_at=now)

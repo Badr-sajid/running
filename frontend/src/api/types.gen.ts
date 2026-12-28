@@ -40,6 +40,10 @@ export type ActiveOut = {
      * Week Total
      */
     week_total: number;
+    /**
+     * Awaiting Race
+     */
+    awaiting_race?: boolean;
 };
 
 /**
@@ -332,7 +336,7 @@ export type FigureOut = {
     /**
      * Kind
      */
-    kind: 'pace_vs_target' | 'time_in_zone' | 'distance' | 'average_pace' | 'average_hr' | 'hr_at_pace' | 'decoupling';
+    kind: 'pace_vs_target' | 'time_in_zone' | 'distance' | 'average_pace' | 'average_hr' | 'hr_at_pace' | 'decoupling' | 'chrono';
     /**
      * Value
      */
@@ -1232,6 +1236,10 @@ export type RunDetailOut = {
      */
     intervals_url: string;
     chart: ChartOut;
+    /**
+     * Race
+     */
+    race?: boolean;
 };
 
 /**

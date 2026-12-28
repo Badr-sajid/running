@@ -14,6 +14,7 @@ from running.domain.compliance import (
     unplanned,
 )
 from running.domain.plan import StoredWorkout
+from running.domain.session import SessionType
 
 DECIDED = frozenset(
     {AttachmentStatus.CONFIRMED, AttachmentStatus.REJECTED, AttachmentStatus.UNPLANNED}
@@ -37,7 +38,10 @@ def evaluate_compliances(
             done = known.get(a.icu_activity_id)
             if done is not None and (done.workout_id == target or a.locked):
                 continue
-            todo.append((a, tx.workout(target) if target else None))
+            workout = tx.workout(target) if target else None
+            if workout is not None and workout.kind is SessionType.RACE:
+                continue  # an Épreuve: its chrono, never a Conformité (FR13)
+            todo.append((a, workout))
         if not todo:
             return 0
         parameter_set_id, parameters = current_parameters(tx, athlete_id, clock.now())

@@ -193,6 +193,7 @@ class ActiveOut(BaseModel):
     next: WorkoutSummary | None
     week_done: int  # progress of the week: réalisées over planned (UX-DR29)
     week_total: int
+    awaiting_race: bool = False  # « J'attends ta dernière course » (story 5.3)
 
 
 class PlanStateOut(BaseModel):
@@ -542,6 +543,7 @@ def get_plan_state(s: S) -> PlanStateOut:
             else None,
             week_done=active.week_done,
             week_total=active.week_total,
+            awaiting_race=active.awaiting_race,
         )
         if active
         else None,

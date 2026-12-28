@@ -68,6 +68,7 @@ class RunDetail:
     state: StateOfDay
     intervals_url: str
     chart: Chart
+    race: bool = False  # the Épreuve: its chrono, no Conformité nor État du jour
 
 
 def run_detail(
@@ -107,6 +108,11 @@ def run_detail(
             and attachment.workout_id is not None
             else None
         )
+        goal_time_s = None
+        if workout is not None and workout.kind is SessionType.RACE:
+            plan = tx.plan(workout.plan_id)
+            goal = tx.goal(plan.goal_id) if plan is not None else None
+            goal_time_s = goal.goal.time_s if goal is not None else None
         waiting = hidden(tx, athlete_id).activity_ids
         p = tx.current_parameters(athlete_id)
     parameters = p[1] if p is not None else Parameters()
@@ -146,6 +152,7 @@ def run_detail(
             ),
             compliance,
             trend,
+            goal_time_s,
         ),
         state=state_of_day(given.value, compliance),
         intervals_url=INTERVALS_ACTIVITY_URL.format(icu_activity_id),
@@ -155,6 +162,7 @@ def run_detail(
             compliance,
             series,
         ),
+        race=workout is not None and workout.kind is SessionType.RACE,
     )
 
 
