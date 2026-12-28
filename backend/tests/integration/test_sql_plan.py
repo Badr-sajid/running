@@ -1,0 +1,264 @@
+"""The Objectif, the Plan, its Séances and Blocs, the outbox and the LLM calls."""
+
+import uuid
+from dataclasses import replace
+from datetime import date, datetime, timedelta
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from support.fake_athletes import NOW
+
+from running.adapters.persistence.athletes import SqlAthletes
+from running.adapters.persistence.store import SqlStore
+from running.bootstrap.jobs import jobs as procrastinate_jobs
+from running.domain.hr_zones import to_five
+from running.domain.intensity import IntensityRef, PaceBand, goal_pace
+from running.domain.pace_threshold import Origin, ThresholdStatus, ThresholdVersion
+from running.domain.parameters import Parameters
+from running.domain.plan import (
+    GoalRecord,
+    LlmCallRecord,
+    PlanRecord,
+    PlanStatus,
+    PublicationStatus,
+    StoredWorkout,
+    WorkoutStatus,
+)
+from running.domain.plan_generation import Goal
+from running.domain.session import (
+    SessionType,
+    Settings,
+    Volume,
+    VolumeUnit,
+    build,
+    planned_distance_m,
+    planned_duration_s,
+)
+
+pytestmark = pytest.mark.integration
+P = Parameters()
+SETTINGS = Settings(
+    265, P, to_five((130, 145, 158, 170, 185)), goal_pace(12600, 42195, P)
+)
+
+
+@pytest.fixture
+def world(empty_app):
+    athlete_id = SqlAthletes(empty_app).the_only_one(NOW)
+    store = SqlStore(empty_app)
+    threshold = ThresholdVersion(
+        uuid.uuid7(),
+        265,
+        Origin.INITIAL,
+        ThresholdStatus.CONFIRMED,
+        "raison",
+        date(2026, 12, 27),
+        date(2026, 12, 27),
+        NOW,
+    )
+    with store.transaction() as tx:
+        parameters = tx.add_parameters(athlete_id, 1, P, NOW)
+        tx.add_threshold(athlete_id, threshold, parameters, NOW)
+        goal = GoalRecord(
+            uuid.uuid7(), Goal(42195, 12600, date(2027, 4, 11), 4, ("finir",)), NOW
+        )
+        tx.add_goal(athlete_id, goal)
+    return store, athlete_id, goal, threshold.id, parameters
+
+
+def plan(goal, threshold_id, parameters, status=PlanStatus.GENERATING, at=NOW):
+    return PlanRecord(
+        id=uuid.uuid7(),
+        goal_id=goal.id,
+        status=status,
+        version=1,
+        pace_threshold_id=threshold_id,
+        parameter_set_id=parameters,
+        goal_pace=PaceBand(296.0, 302.0),
+        hr_zones=(130, 145, 158, 170, 185),
+        created_at=at,
+    )
+
+
+def workout(plan_id, day, kind, volume, ref) -> StoredWorkout:
+    blocks = build(kind, volume, ref, SETTINGS)
+    return StoredWorkout(
+        id=uuid.uuid7(),
+        plan_id=plan_id,
+        day=day,
+        kind=kind,
+        ref=ref,
+        volume=volume,
+        purpose="but",
+        justification="pourquoi",
+        distance_m=planned_distance_m(blocks, SETTINGS),
+        duration_s=planned_duration_s(blocks, SETTINGS),
+        status=WorkoutStatus.PLANNED,
+        blocks=blocks,
+        snapshot={"name": "séance"},
+    )
+
+
+def test_a_goal_is_read_back(world) -> None:
+    store, athlete_id, goal, _, _ = world
+    with store.transaction() as tx:
+        assert tx.goal(goal.id) == goal
+        assert tx.latest_goal(athlete_id) == goal
+
+
+def test_a_plan_moves_through_its_states(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    generating = plan(goal, threshold_id, parameters)
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, generating)
+    proposed = replace(
+        generating,
+        status=PlanStatus.PROPOSED,
+        method="daniels",
+        rationale="un Plan",
+        instructions=("moins de seuil",),
+        step="verify",
+        proposed_at=NOW,
+    )
+    with store.transaction() as tx:
+        tx.save_plan(proposed)
+    with store.transaction() as tx:
+        assert tx.plan(generating.id, for_update=True) == proposed
+        assert tx.plans(athlete_id, frozenset({PlanStatus.PROPOSED})) == [proposed]
+        assert tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE})) == []
+
+
+def test_only_one_proposed_plan_at_a_time(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    with store.transaction() as tx:
+        tx.add_plan(
+            athlete_id, plan(goal, threshold_id, parameters, PlanStatus.PROPOSED)
+        )
+    with pytest.raises(IntegrityError), store.transaction() as tx:
+        tx.add_plan(
+            athlete_id,
+            plan(
+                goal, threshold_id, parameters, PlanStatus.PROPOSED, NOW + timedelta(1)
+            ),
+        )
+
+
+@pytest.mark.parametrize(
+    ("kind", "volume", "ref"),
+    [
+        (SessionType.EASY, Volume(10000, VolumeUnit.METRES), IntensityRef.Z2),
+        (SessionType.INTERVAL, Volume(5000, VolumeUnit.METRES), IntensityRef.I),
+        (SessionType.RACE_PACE, Volume(1800, VolumeUnit.SECONDS), IntensityRef.GOAL),
+    ],
+)
+def test_a_workout_keeps_its_blocks(world, kind, volume, ref) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters)
+    w = workout(p.id, date(2027, 1, 5), kind, volume, ref)
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_workouts(p.id, [w])
+    with store.transaction() as tx:
+        assert tx.workouts(p.id) == [w]
+        assert tx.workout(w.id) == w
+
+    cancelled = replace(w, status=WorkoutStatus.CANCELLED)
+    with store.transaction() as tx:
+        tx.save_workouts(p.id, [cancelled])
+    with store.transaction() as tx:
+        assert tx.workout(w.id) == cancelled
+
+
+def test_the_outbox_and_the_publication_status(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters)
+    w = workout(
+        p.id,
+        date(2027, 1, 5),
+        SessionType.EASY,
+        Volume(8000, VolumeUnit.METRES),
+        IntensityRef.Z2,
+    )
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_workouts(p.id, [w])
+        tx.enqueue_publication(athlete_id, w.id, "upsert", NOW)
+        assert tx.publication_status(athlete_id) == PublicationStatus(
+            None, None, None, None
+        )
+    with store.transaction() as tx:
+        (pending,) = tx.pending_publications(athlete_id, 10)
+        tx.publication_failed(pending.id, "INTERVALS_UNREACHABLE")
+    with store.transaction() as tx:
+        (pending,) = tx.pending_publications(athlete_id, 10)
+        assert pending.attempts == 1
+        tx.publication_done(pending.id, NOW)
+        status = PublicationStatus(True, None, NOW, w.id)
+        tx.save_publication_status(athlete_id, status, NOW)
+    with store.transaction() as tx:
+        assert tx.pending_publications(athlete_id, 10) == []
+        assert tx.publication_status(athlete_id) == status
+
+
+def test_llm_calls_are_kept(world) -> None:
+    store, athlete_id, _, _, _ = world
+    call = LlmCallRecord(
+        "plan",
+        "claude-opus-5-5",
+        "medium",
+        1,
+        9000,
+        6000,
+        0.1404,
+        61.5,
+        "ok",
+        None,
+        NOW,
+    )
+    with store.transaction() as tx:
+        tx.add_llm_call(athlete_id, call)
+    with store.transaction() as tx:
+        assert tx.llm_calls_since(athlete_id, NOW - timedelta(days=1)) == [call]
+        assert (
+            tx.llm_calls_since(athlete_id, datetime.max.replace(tzinfo=NOW.tzinfo))
+            == []
+        )
+
+
+def test_a_publication_state_before_any_sync_leaves_reception_unknown(world) -> None:
+    store, athlete_id, _, _, _ = world
+    with store.transaction() as tx:
+        tx.save_publication_status(
+            athlete_id, PublicationStatus(None, "PUBLICATION_DISABLED", None, None), NOW
+        )
+    with store.transaction() as tx:
+        assert tx.sync_status(athlete_id) is None
+        assert tx.publication_status(athlete_id).code == "PUBLICATION_DISABLED"
+
+
+def test_generation_and_publication_jobs_are_queued(world, empty_app) -> None:
+    _, athlete_id, _, _, _ = world
+    jobs = procrastinate_jobs(empty_app)
+    try:
+        plan_id = uuid.uuid7()
+        job = jobs.enqueue_generation(athlete_id, plan_id)
+        assert jobs.state(job).kind == "generate_plan"
+        first = jobs.request_publication(athlete_id)
+        assert jobs.state(first).kind == "publish"
+        second = jobs.request_publication(athlete_id)
+        # One queued at a time. In CI the stack's worker may take the first job
+        # between the two calls: a running job does not hold the queueing lock,
+        # so a new one is queued to send the rows written since.
+        if second != first:
+            assert jobs.state(first).status != "queued"
+            assert jobs.state(second).kind == "publish"
+    finally:
+        with empty_app.begin() as connection:
+            connection.execute(
+                text(
+                    "DELETE FROM procrastinate_jobs WHERE args ->> 'athlete_id' = :a"
+                    " AND status <> 'doing'"
+                ),
+                {"a": str(athlete_id)},
+            )

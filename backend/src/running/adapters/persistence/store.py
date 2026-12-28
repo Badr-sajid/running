@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import date, datetime
 from uuid import UUID
 
@@ -12,9 +13,30 @@ from sqlalchemy.dialects.postgresql import insert as upsert
 from running.adapters.persistence import tables as t
 from running.application.ports.store import SyncStatus
 from running.domain.history import Batch, BatchStatus, HistoryImport
+from running.domain.intensity import HrBand, IntensityRef, PaceBand
 from running.domain.pace_threshold import Origin, ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
+from running.domain.plan import (
+    GoalRecord,
+    LlmCallRecord,
+    PlanRecord,
+    PlanStatus,
+    Publication,
+    PublicationStatus,
+    StoredWorkout,
+    WorkoutStatus,
+)
+from running.domain.plan_generation import Goal
 from running.domain.runner_profile import RunnerProfile, Unavailability
+from running.domain.session import (
+    PlannedBlock,
+    PlannedRepeat,
+    PlannedStep,
+    SessionType,
+    Volume,
+    VolumeUnit,
+)
+from running.domain.workout import StepKind
 
 
 class SqlStore:
@@ -55,6 +77,14 @@ class SqlTx:
             )
         )
         return new_id
+
+    def parameters(self, parameter_set_id: UUID) -> Parameters | None:
+        row = self._c.execute(
+            select(t.parameter_set.c["values"]).where(
+                t.parameter_set.c.id == parameter_set_id
+            )
+        ).one_or_none()
+        return Parameters.from_json(row.values) if row else None
 
     # history_import
     def history(
@@ -263,8 +293,8 @@ class SqlTx:
         row = self._c.execute(
             select(t.sync_status).where(t.sync_status.c.athlete_id == athlete_id)
         ).one_or_none()
-        if row is None:
-            return None
+        if row is None or row.reception_ok is None:
+            return None  # no sync yet
         return SyncStatus(row.reception_ok, row.reception_code, row.last_sync_at)
 
     def save_sync_status(
@@ -306,3 +336,365 @@ class SqlTx:
             .values(job_id=job_id, athlete_id=athlete_id, kind=kind, **values)
             .on_conflict_do_update(index_elements=["job_id"], set_=values)
         )
+
+    # goal
+    def add_goal(self, athlete_id: UUID, goal: GoalRecord) -> None:
+        g = goal.goal
+        self._c.execute(
+            insert(t.goal).values(
+                id=goal.id,
+                athlete_id=athlete_id,
+                distance_m=g.distance_m,
+                time_s=g.time_s,
+                target_on=g.target_day,
+                max_sessions_per_week=g.max_sessions_per_week,
+                secondary=list(g.secondary),
+                created_at=goal.created_at,
+            )
+        )
+
+    def goal(self, goal_id: UUID) -> GoalRecord | None:
+        row = self._c.execute(
+            select(t.goal).where(t.goal.c.id == goal_id)
+        ).one_or_none()
+        return _goal(row) if row else None
+
+    def latest_goal(self, athlete_id: UUID) -> GoalRecord | None:
+        row = self._c.execute(
+            select(t.goal)
+            .where(t.goal.c.athlete_id == athlete_id)
+            .order_by(t.goal.c.created_at.desc())
+            .limit(1)
+        ).one_or_none()
+        return _goal(row) if row else None
+
+    # plan
+    def add_plan(self, athlete_id: UUID, plan: PlanRecord) -> None:
+        self._c.execute(insert(t.plan).values(athlete_id=athlete_id, **_plan_row(plan)))
+
+    def plan(self, plan_id: UUID, *, for_update: bool = False) -> PlanRecord | None:
+        query = select(t.plan).where(t.plan.c.id == plan_id)
+        row = self._c.execute(
+            query.with_for_update() if for_update else query
+        ).one_or_none()
+        return _plan(row) if row else None
+
+    def plans(
+        self,
+        athlete_id: UUID,
+        statuses: frozenset[PlanStatus],
+        *,
+        for_update: bool = False,
+    ) -> list[PlanRecord]:
+        query = (
+            select(t.plan)
+            .where(
+                t.plan.c.athlete_id == athlete_id,
+                t.plan.c.status.in_([s.value for s in statuses]),
+            )
+            .order_by(t.plan.c.created_at.desc())
+        )
+        rows = self._c.execute(query.with_for_update() if for_update else query)
+        return [_plan(row) for row in rows]
+
+    def save_plan(self, plan: PlanRecord) -> None:
+        values = _plan_row(plan)
+        values.pop("id")
+        self._c.execute(update(t.plan).where(t.plan.c.id == plan.id).values(**values))
+
+    # workout and step
+    def save_workouts(self, plan_id: UUID, workouts: list[StoredWorkout]) -> None:
+        for w in workouts:
+            row = {
+                "plan_id": plan_id,
+                "day": w.day,
+                "kind": w.kind.value,
+                "intensity_ref": w.ref.value,
+                "volume_amount": w.volume.amount,
+                "volume_unit": w.volume.unit.value,
+                "purpose": w.purpose,
+                "justification": w.justification,
+                "distance_m": w.distance_m,
+                "duration_s": w.duration_s,
+                "status": w.status.value,
+                "snapshot": w.snapshot,
+            }
+            self._c.execute(
+                upsert(t.workout)
+                .values(id=w.id, **row)
+                .on_conflict_do_update(index_elements=["id"], set_=row)
+            )
+            self._c.execute(delete(t.step).where(t.step.c.workout_id == w.id))
+            self._c.execute(insert(t.step), _step_rows(w.id, w.blocks))
+
+    def workouts(self, plan_id: UUID) -> list[StoredWorkout]:
+        rows = self._c.execute(
+            select(t.workout)
+            .where(t.workout.c.plan_id == plan_id)
+            .order_by(t.workout.c.day)
+        ).all()
+        return self._with_steps(rows)
+
+    def workout(self, workout_id: UUID) -> StoredWorkout | None:
+        rows = self._c.execute(
+            select(t.workout).where(t.workout.c.id == workout_id)
+        ).all()
+        found = self._with_steps(rows)
+        return found[0] if found else None
+
+    def _with_steps(self, rows) -> list[StoredWorkout]:
+        if not rows:
+            return []
+        steps = self._c.execute(
+            select(t.step)
+            .where(t.step.c.workout_id.in_([r.id for r in rows]))
+            .order_by(t.step.c.workout_id, t.step.c.seq)
+        ).all()
+        by: dict[UUID, list] = {}
+        for s in steps:
+            by.setdefault(s.workout_id, []).append(s)
+        return [_workout(r, _blocks(by.get(r.id, []))) for r in rows]
+
+    # publication_outbox
+    def enqueue_publication(
+        self, athlete_id: UUID, workout_id: UUID, operation: str, at: datetime
+    ) -> None:
+        self._c.execute(
+            insert(t.publication_outbox).values(
+                athlete_id=athlete_id,
+                workout_id=workout_id,
+                operation=operation,
+                created_at=at,
+            )
+        )
+
+    def pending_publications(self, athlete_id: UUID, limit: int) -> list[Publication]:
+        o = t.publication_outbox
+        rows = self._c.execute(
+            select(o.c.id, o.c.workout_id, o.c.operation, o.c.attempts)
+            .where(o.c.athlete_id == athlete_id, o.c.sent_at.is_(None))
+            .order_by(o.c.id)
+            .limit(limit)
+        ).all()
+        return [Publication(*row) for row in rows]
+
+    def publication_done(self, publication_id: int, at: datetime) -> None:
+        o = t.publication_outbox
+        self._c.execute(
+            update(o)
+            .where(o.c.id == publication_id)
+            .values(sent_at=at, error_code=None)
+        )
+
+    def publication_failed(self, publication_id: int, code: str) -> None:
+        o = t.publication_outbox
+        self._c.execute(
+            update(o)
+            .where(o.c.id == publication_id)
+            .values(attempts=o.c.attempts + 1, error_code=code)
+        )
+
+    def publication_status(self, athlete_id: UUID) -> PublicationStatus:
+        s = t.sync_status
+        row = self._c.execute(
+            select(
+                s.c.publication_ok,
+                s.c.publication_code,
+                s.c.last_published_at,
+                s.c.last_published_workout,
+            ).where(s.c.athlete_id == athlete_id)
+        ).one_or_none()
+        return (
+            PublicationStatus(*row)
+            if row
+            else PublicationStatus(None, None, None, None)
+        )
+
+    def save_publication_status(
+        self, athlete_id: UUID, status: PublicationStatus, at: datetime
+    ) -> None:
+        values = {
+            "publication_ok": status.ok,
+            "publication_code": status.code,
+            "last_published_at": status.last_published_at,
+            "last_published_workout": status.last_published_workout,
+            "updated_at": at,
+        }
+        self._c.execute(
+            upsert(t.sync_status)
+            .values(athlete_id=athlete_id, **values)
+            .on_conflict_do_update(index_elements=["athlete_id"], set_=values)
+        )
+
+    # llm_call
+    def add_llm_call(self, athlete_id: UUID, call: LlmCallRecord) -> None:
+        self._c.execute(
+            insert(t.llm_call).values(athlete_id=athlete_id, **asdict(call))
+        )
+
+    def llm_calls_since(self, athlete_id: UUID, since: datetime) -> list[LlmCallRecord]:
+        c = t.llm_call
+        rows = self._c.execute(
+            select(
+                c.c.usage,
+                c.c.model,
+                c.c.effort,
+                c.c.attempt,
+                c.c.input_tokens,
+                c.c.output_tokens,
+                c.c.cost_eur,
+                c.c.duration_s,
+                c.c.outcome,
+                c.c.job_id,
+                c.c.created_at,
+            )
+            .where(c.c.athlete_id == athlete_id, c.c.created_at >= since)
+            .order_by(c.c.created_at)
+        ).all()
+        return [LlmCallRecord(*row[:6], float(row.cost_eur), *row[7:]) for row in rows]
+
+
+def _goal(row) -> GoalRecord:
+    return GoalRecord(
+        row.id,
+        Goal(
+            row.distance_m,
+            row.time_s,
+            row.target_on,
+            row.max_sessions_per_week,
+            tuple(row.secondary),
+        ),
+        row.created_at,
+    )
+
+
+def _plan_row(plan: PlanRecord) -> dict:
+    return {
+        "id": plan.id,
+        "goal_id": plan.goal_id,
+        "status": plan.status.value,
+        "version": plan.version,
+        "method": plan.method,
+        "method_reason": plan.method_reason,
+        "rationale": plan.rationale,
+        "pace_threshold_id": plan.pace_threshold_id,
+        "parameter_set_id": plan.parameter_set_id,
+        "goal_pace_low": plan.goal_pace.low,
+        "goal_pace_high": plan.goal_pace.high,
+        "realistic_time_s": plan.realistic_time_s,
+        "hr_zones": list(plan.hr_zones),
+        "instructions": list(plan.instructions),
+        "job_id": plan.job_id,
+        "step": plan.step,
+        "error_code": plan.error_code,
+        "error_message": plan.error_message,
+        "replaces_id": plan.replaces_id,
+        "created_at": plan.created_at,
+        "proposed_at": plan.proposed_at,
+        "activated_at": plan.activated_at,
+        "ended_at": plan.ended_at,
+    }
+
+
+def _plan(row) -> PlanRecord:
+    return PlanRecord(
+        id=row.id,
+        goal_id=row.goal_id,
+        status=PlanStatus(row.status),
+        version=row.version,
+        pace_threshold_id=row.pace_threshold_id,
+        parameter_set_id=row.parameter_set_id,
+        goal_pace=PaceBand(row.goal_pace_low, row.goal_pace_high),
+        hr_zones=tuple(row.hr_zones),
+        created_at=row.created_at,
+        method=row.method,
+        method_reason=row.method_reason,
+        rationale=row.rationale,
+        realistic_time_s=row.realistic_time_s,
+        instructions=tuple(row.instructions),
+        job_id=row.job_id,
+        step=row.step,
+        error_code=row.error_code,
+        error_message=row.error_message,
+        replaces_id=row.replaces_id,
+        proposed_at=row.proposed_at,
+        activated_at=row.activated_at,
+        ended_at=row.ended_at,
+    )
+
+
+def _step_rows(workout_id: UUID, blocks: tuple[PlannedBlock, ...]) -> list[dict]:
+    rows = []
+    seq = 0
+    for group, block in enumerate(blocks):
+        steps = block.steps if isinstance(block, PlannedRepeat) else (block,)
+        for step in steps:
+            rows.append(
+                {
+                    "workout_id": workout_id,
+                    "seq": seq,
+                    "repeat_group": group if isinstance(block, PlannedRepeat) else None,
+                    "repeat_count": block.count
+                    if isinstance(block, PlannedRepeat)
+                    else None,
+                    "kind": step.kind.value,
+                    "intensity_ref": step.ref.value,
+                    "pace_low": step.pace.low if step.pace else None,
+                    "pace_high": step.pace.high if step.pace else None,
+                    "hr_low": step.hr.low if step.hr else None,
+                    "hr_high": step.hr.high if step.hr else None,
+                    "hr_first_zone": step.hr.first_zone if step.hr else None,
+                    "hr_last_zone": step.hr.last_zone if step.hr else None,
+                    "duration_s": step.duration_s,
+                    "distance_m": step.distance_m,
+                }
+            )
+            seq += 1
+    return rows
+
+
+def _blocks(rows) -> tuple[PlannedBlock, ...]:
+    out: list[PlannedBlock] = []
+    group: list[PlannedStep] = []
+    current: tuple[int, int] | None = None
+    for r in rows:
+        step = PlannedStep(
+            kind=StepKind(r.kind),
+            ref=IntensityRef(r.intensity_ref),
+            pace=PaceBand(r.pace_low, r.pace_high) if r.pace_low is not None else None,
+            hr=HrBand(r.hr_low, r.hr_high, r.hr_first_zone, r.hr_last_zone)
+            if r.hr_low is not None
+            else None,
+            duration_s=r.duration_s,
+            distance_m=r.distance_m,
+        )
+        key = (r.repeat_group, r.repeat_count) if r.repeat_group is not None else None
+        if current is not None and key != current:
+            out.append(PlannedRepeat(current[1], tuple(group)))
+            group, current = [], None
+        if key is None:
+            out.append(step)
+        else:
+            group.append(step)
+            current = key
+    if current is not None:
+        out.append(PlannedRepeat(current[1], tuple(group)))
+    return tuple(out)
+
+
+def _workout(row, blocks: tuple[PlannedBlock, ...]) -> StoredWorkout:
+    return StoredWorkout(
+        id=row.id,
+        plan_id=row.plan_id,
+        day=row.day,
+        kind=SessionType(row.kind),
+        ref=IntensityRef(row.intensity_ref),
+        volume=Volume(row.volume_amount, VolumeUnit(row.volume_unit)),
+        purpose=row.purpose,
+        justification=row.justification,
+        distance_m=row.distance_m,
+        duration_s=row.duration_s,
+        status=WorkoutStatus(row.status),
+        blocks=blocks,
+        snapshot=row.snapshot,
+    )

@@ -8,6 +8,7 @@ import ScreenTitle from '../ui/ScreenTitle'
 import SecondaryButton from '../ui/SecondaryButton'
 import SyncIndicator from '../ui/SyncIndicator'
 import { usePullToRefresh } from '../usePullToRefresh'
+import Publication from './Publication'
 
 // The state of the sync, no log (FR-10, UX-DR40, UX-DR42).
 export default function Sync() {
@@ -58,12 +59,7 @@ export default function Sync() {
         <p className="meta">Ouvre HealthFit pour envoyer tes séances et remonter tes courses.</p>
       </section>
 
-      <section className="section" aria-labelledby="publication">
-        <h2 id="publication" className="section-label">
-          Publication
-        </h2>
-        <p className="body">Publication désactivée : tes séances ne partent pas encore vers ta montre.</p>
-      </section>
+      <Publication />
     </>
   )
 }

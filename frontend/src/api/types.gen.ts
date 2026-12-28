@@ -5,6 +5,121 @@ export type ClientOptions = {
 };
 
 /**
+ * Acceptance
+ */
+export type Acceptance = {
+    /**
+     * Replace Active
+     */
+    replace_active?: boolean;
+};
+
+/**
+ * ActiveOut
+ */
+export type ActiveOut = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Target Day
+     */
+    target_day: string;
+    /**
+     * Days To Goal
+     */
+    days_to_goal: number;
+    today: WorkoutSummary | null;
+    next: WorkoutSummary | null;
+};
+
+/**
+ * AiCostOut
+ */
+export type AiCostOut = {
+    /**
+     * Month Eur
+     */
+    month_eur: number;
+    /**
+     * Budget Eur
+     */
+    budget_eur: number;
+    /**
+     * Alert
+     */
+    alert: boolean;
+    /**
+     * Calls
+     */
+    calls: number;
+};
+
+/**
+ * BlockOut
+ */
+export type BlockOut = {
+    /**
+     * Repeat
+     */
+    repeat: number | null;
+    /**
+     * Steps
+     */
+    steps: Array<StepOut>;
+};
+
+/**
+ * ChronoIn
+ */
+export type ChronoIn = {
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Time S
+     */
+    time_s: number;
+    /**
+     * Target Day
+     */
+    target_day: string;
+};
+
+/**
+ * ChronoOut
+ */
+export type ChronoOut = {
+    /**
+     * Alert
+     */
+    alert: boolean;
+    /**
+     * Realistic Time S
+     */
+    realistic_time_s: number | null;
+    /**
+     * Required Vdot
+     */
+    required_vdot: number;
+    /**
+     * Current Vdot
+     */
+    current_vdot: number | null;
+    record: EffortOut | null;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Limits
+     */
+    limits: string;
+};
+
+/**
  * Correction
  */
 export type Correction = {
@@ -15,6 +130,50 @@ export type Correction = {
 };
 
 /**
+ * EffortOut
+ */
+export type EffortOut = {
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Time S
+     */
+    time_s: number;
+    /**
+     * Day
+     */
+    day: string;
+};
+
+/**
+ * FailedOut
+ */
+export type FailedOut = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Goal Id
+     */
+    goal_id: string;
+    /**
+     * Code
+     */
+    code: string | null;
+    /**
+     * Message
+     */
+    message: string | null;
+    /**
+     * Guard
+     */
+    guard: boolean;
+};
+
+/**
  * FirstName
  */
 export type FirstName = {
@@ -22,6 +181,121 @@ export type FirstName = {
      * First Name
      */
     first_name: string;
+};
+
+/**
+ * Generation
+ */
+export type Generation = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Job Id
+     */
+    job_id: number | null;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
+ * GoalCreated
+ */
+export type GoalCreated = {
+    goal: GoalOut;
+    /**
+     * Profile Changed
+     */
+    profile_changed: boolean;
+};
+
+/**
+ * GoalForm
+ */
+export type GoalForm = {
+    /**
+     * Profile Validated
+     */
+    profile_validated: boolean;
+    /**
+     * First Possible Day
+     */
+    first_possible_day: string;
+    /**
+     * Available Days
+     */
+    available_days: Array<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'>;
+    /**
+     * Long Run Day
+     */
+    long_run_day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun' | null;
+};
+
+/**
+ * GoalIn
+ */
+export type GoalIn = {
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Time S
+     */
+    time_s: number;
+    /**
+     * Target Day
+     */
+    target_day: string;
+    /**
+     * Max Sessions Per Week
+     */
+    max_sessions_per_week: number;
+    /**
+     * Secondary
+     */
+    secondary?: Array<string>;
+    /**
+     * Available Days
+     */
+    available_days?: Array<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'> | null;
+    /**
+     * Long Run Day
+     */
+    long_run_day?: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun' | null;
+};
+
+/**
+ * GoalOut
+ */
+export type GoalOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Time S
+     */
+    time_s: number;
+    /**
+     * Target Day
+     */
+    target_day: string;
+    /**
+     * Max Sessions Per Week
+     */
+    max_sessions_per_week: number;
+    /**
+     * Secondary
+     */
+    secondary: Array<string>;
 };
 
 /**
@@ -90,6 +364,16 @@ export type HrZonesOut = {
      * Too Few
      */
     too_few: boolean;
+};
+
+/**
+ * Instruction
+ */
+export type Instruction = {
+    /**
+     * Instruction
+     */
+    instruction: string;
 };
 
 /**
@@ -169,6 +453,138 @@ export type Me = {
 };
 
 /**
+ * PaceOut
+ */
+export type PaceOut = {
+    /**
+     * Low S Per Km
+     */
+    low_s_per_km: number;
+    /**
+     * High S Per Km
+     */
+    high_s_per_km: number;
+    /**
+     * Display S Per Km
+     */
+    display_s_per_km: number;
+};
+
+/**
+ * PlanOut
+ */
+export type PlanOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Step
+     */
+    step: string | null;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Error Message
+     */
+    error_message: string | null;
+    /**
+     * Method
+     */
+    method: string | null;
+    /**
+     * Method Reason
+     */
+    method_reason: string | null;
+    /**
+     * Rationale
+     */
+    rationale: string | null;
+    goal: GoalOut;
+    goal_pace: PaceOut;
+    /**
+     * Realistic Time S
+     */
+    realistic_time_s: number | null;
+    /**
+     * Instructions
+     */
+    instructions: Array<string>;
+    /**
+     * Threshold S Per Km
+     */
+    threshold_s_per_km: number;
+    /**
+     * Weeks
+     */
+    weeks: Array<WeekOut>;
+    stale: StaleOut | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Activated At
+     */
+    activated_at: string | null;
+};
+
+/**
+ * PlanRef
+ */
+export type PlanRef = {
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Job Id
+     */
+    job_id: number | null;
+    /**
+     * Step
+     */
+    step: string | null;
+};
+
+/**
+ * PlanStateOut
+ *
+ * The card the Accueil and the Plan hub show, decided here (AR38).
+ */
+export type PlanStateOut = {
+    /**
+     * Card
+     */
+    card: 'none' | 'generating' | 'failed' | 'proposed' | 'active' | 'stopped';
+    generating: PlanRef | null;
+    failed: FailedOut | null;
+    /**
+     * Proposed Plan Id
+     */
+    proposed_plan_id: string | null;
+    active: ActiveOut | null;
+    /**
+     * Stopped Plan Id
+     */
+    stopped_plan_id: string | null;
+    /**
+     * Goal Id
+     */
+    goal_id: string | null;
+};
+
+/**
  * Problem
  */
 export type Problem = {
@@ -192,6 +608,12 @@ export type Problem = {
      * Detail
      */
     detail?: string | null;
+    /**
+     * Data
+     */
+    data?: {
+        [key: string]: string;
+    } | null;
 };
 
 /**
@@ -306,6 +728,37 @@ export type ProposalOut = {
 };
 
 /**
+ * PublicationOut
+ */
+export type PublicationOut = {
+    /**
+     * Ok
+     */
+    ok: boolean | null;
+    /**
+     * Code
+     */
+    code: string | null;
+    /**
+     * Disabled
+     */
+    disabled: boolean;
+    /**
+     * Last Published At
+     */
+    last_published_at: string | null;
+    last_published_workout: WorkoutSummary | null;
+    /**
+     * Pending
+     */
+    pending: number;
+    /**
+     * Hr Zones Changed
+     */
+    hr_zones_changed: boolean;
+};
+
+/**
  * RecordOut
  */
 export type RecordOut = {
@@ -339,6 +792,61 @@ export type RecordsOut = {
      * Efforts
      */
     efforts: Array<RecordOut>;
+};
+
+/**
+ * SessionType
+ */
+export type SessionType = 'easy' | 'long' | 'recovery' | 'tempo' | 'threshold' | 'interval' | 'race_pace' | 'race';
+
+/**
+ * StaleOut
+ */
+export type StaleOut = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * StepOut
+ */
+export type StepOut = {
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Duration S
+     */
+    duration_s: number | null;
+    /**
+     * Distance M
+     */
+    distance_m: number | null;
+    pace: PaceOut | null;
+    /**
+     * Hr First Zone
+     */
+    hr_first_zone: number | null;
+    /**
+     * Hr Last Zone
+     */
+    hr_last_zone: number | null;
+    /**
+     * Hr Low Bpm
+     */
+    hr_low_bpm: number | null;
+    /**
+     * Hr High Bpm
+     */
+    hr_high_bpm: number | null;
+    approx_pace: PaceOut | null;
 };
 
 /**
@@ -481,6 +989,138 @@ export type ValidationError = {
     ctx?: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * WeekOut
+ */
+export type WeekOut = {
+    /**
+     * Monday
+     */
+    monday: string;
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Duration S
+     */
+    duration_s: number;
+    /**
+     * Light
+     */
+    light: boolean;
+    /**
+     * Current
+     */
+    current: boolean;
+    /**
+     * Workouts
+     */
+    workouts: Array<WorkoutSummary>;
+};
+
+/**
+ * WorkoutOut
+ */
+export type WorkoutOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Day
+     */
+    day: string;
+    kind: SessionType;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Purpose
+     */
+    purpose: string;
+    /**
+     * Intensity Ref
+     */
+    intensity_ref: string;
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Duration S
+     */
+    duration_s: number;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Sensations
+     */
+    sensations: string;
+    /**
+     * Justification
+     */
+    justification: string | null;
+    /**
+     * Blocks
+     */
+    blocks: Array<BlockOut>;
+    /**
+     * Is Today
+     */
+    is_today: boolean;
+    /**
+     * Is Past
+     */
+    is_past: boolean;
+};
+
+/**
+ * WorkoutSummary
+ */
+export type WorkoutSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Day
+     */
+    day: string;
+    kind: SessionType;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Purpose
+     */
+    purpose: string;
+    /**
+     * Intensity Ref
+     */
+    intensity_ref: string;
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Duration S
+     */
+    duration_s: number;
+    /**
+     * Status
+     */
+    status: string;
 };
 
 export type GetHealthData = {
@@ -765,3 +1405,426 @@ export type PostPaceThresholdCorrectionResponses = {
 };
 
 export type PostPaceThresholdCorrectionResponse = PostPaceThresholdCorrectionResponses[keyof PostPaceThresholdCorrectionResponses];
+
+export type GetGoalFormData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/goal-form';
+};
+
+export type GetGoalFormResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoalForm;
+};
+
+export type GetGoalFormResponse = GetGoalFormResponses[keyof GetGoalFormResponses];
+
+export type PostGoalData = {
+    body: GoalIn;
+    path?: never;
+    query?: never;
+    url: '/goals';
+};
+
+export type PostGoalErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostGoalError = PostGoalErrors[keyof PostGoalErrors];
+
+export type PostGoalResponses = {
+    /**
+     * Successful Response
+     */
+    201: GoalCreated;
+};
+
+export type PostGoalResponse = PostGoalResponses[keyof PostGoalResponses];
+
+export type PostChronoCheckData = {
+    body: ChronoIn;
+    path?: never;
+    query?: never;
+    url: '/chrono-check';
+};
+
+export type PostChronoCheckErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostChronoCheckError = PostChronoCheckErrors[keyof PostChronoCheckErrors];
+
+export type PostChronoCheckResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChronoOut;
+};
+
+export type PostChronoCheckResponse = PostChronoCheckResponses[keyof PostChronoCheckResponses];
+
+export type PostGenerationData = {
+    body?: never;
+    path: {
+        /**
+         * Goal Id
+         */
+        goal_id: string;
+    };
+    query?: never;
+    url: '/goals/{goal_id}/plans';
+};
+
+export type PostGenerationErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostGenerationError = PostGenerationErrors[keyof PostGenerationErrors];
+
+export type PostGenerationResponses = {
+    /**
+     * Successful Response
+     */
+    202: Generation;
+};
+
+export type PostGenerationResponse = PostGenerationResponses[keyof PostGenerationResponses];
+
+export type GetPlanStateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/plan-state';
+};
+
+export type GetPlanStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanStateOut;
+};
+
+export type GetPlanStateResponse = GetPlanStateResponses[keyof GetPlanStateResponses];
+
+export type GetPlanData = {
+    body?: never;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/plans/{plan_id}';
+};
+
+export type GetPlanErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPlanError = GetPlanErrors[keyof GetPlanErrors];
+
+export type GetPlanResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanOut;
+};
+
+export type GetPlanResponse = GetPlanResponses[keyof GetPlanResponses];
+
+export type PostRefusalData = {
+    body: Instruction;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/plans/{plan_id}/refusals';
+};
+
+export type PostRefusalErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostRefusalError = PostRefusalErrors[keyof PostRefusalErrors];
+
+export type PostRefusalResponses = {
+    /**
+     * Successful Response
+     */
+    202: Generation;
+};
+
+export type PostRefusalResponse = PostRefusalResponses[keyof PostRefusalResponses];
+
+export type PostRegenerationData = {
+    body?: never;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/plans/{plan_id}/regenerations';
+};
+
+export type PostRegenerationErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostRegenerationError = PostRegenerationErrors[keyof PostRegenerationErrors];
+
+export type PostRegenerationResponses = {
+    /**
+     * Successful Response
+     */
+    202: Generation;
+};
+
+export type PostRegenerationResponse = PostRegenerationResponses[keyof PostRegenerationResponses];
+
+export type PostAbandonData = {
+    body?: never;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/plans/{plan_id}/abandon';
+};
+
+export type PostAbandonErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostAbandonError = PostAbandonErrors[keyof PostAbandonErrors];
+
+export type PostAbandonResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PostAbandonResponse = PostAbandonResponses[keyof PostAbandonResponses];
+
+export type PostAcceptanceData = {
+    body: Acceptance;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/plans/{plan_id}/acceptance';
+};
+
+export type PostAcceptanceErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostAcceptanceError = PostAcceptanceErrors[keyof PostAcceptanceErrors];
+
+export type PostAcceptanceResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanOut;
+};
+
+export type PostAcceptanceResponse = PostAcceptanceResponses[keyof PostAcceptanceResponses];
+
+export type PostStopData = {
+    body?: never;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/plans/{plan_id}/stop';
+};
+
+export type PostStopErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostStopError = PostStopErrors[keyof PostStopErrors];
+
+export type PostStopResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanOut;
+};
+
+export type PostStopResponse = PostStopResponses[keyof PostStopResponses];
+
+export type GetWorkoutData = {
+    body?: never;
+    path: {
+        /**
+         * Workout Id
+         */
+        workout_id: string;
+    };
+    query?: never;
+    url: '/workouts/{workout_id}';
+};
+
+export type GetWorkoutErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkoutError = GetWorkoutErrors[keyof GetWorkoutErrors];
+
+export type GetWorkoutResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkoutOut;
+};
+
+export type GetWorkoutResponse = GetWorkoutResponses[keyof GetWorkoutResponses];
+
+export type GetAiCostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/ai-cost';
+};
+
+export type GetAiCostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AiCostOut;
+};
+
+export type GetAiCostResponse = GetAiCostResponses[keyof GetAiCostResponses];
+
+export type GetPublicationData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/publication';
+};
+
+export type GetPublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicationOut;
+};
+
+export type GetPublicationResponse = GetPublicationResponses[keyof GetPublicationResponses];
+
+export type PostResyncData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/publication/resync';
+};
+
+export type PostResyncErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+};
+
+export type PostResyncError = PostResyncErrors[keyof PostResyncErrors];
+
+export type PostResyncResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type PostResyncResponse = PostResyncResponses[keyof PostResyncResponses];

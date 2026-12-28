@@ -8,3 +8,8 @@ LAKE_QUEUE = "lake"
 LAKE_LOCK = "lake"  # one lake writer at a time
 SYNC_PRIORITY = 10  # a new run before old batches (higher first)
 BATCH_PRIORITY = 0
+
+GENERATE_PLAN = f"{NAMESPACE}:generate_plan"
+PUBLISH = f"{NAMESPACE}:publish"
+INTERACTIVE_QUEUE = "interactive"  # never waits behind a lake job (AD-6)
+PUBLISH_LOCK = "publish"  # one writer to intervals.icu at a time (AD-5)

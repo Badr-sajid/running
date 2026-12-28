@@ -1,0 +1,162 @@
+"""From a validated skeleton to a candidate Plan, and its checks (AD-7, AD-9, AD-12).
+
+The domain gives the LLM the Méthode, the guard limits and the intensity budget; it
+builds the Blocs from the skeleton, then runs every guard. A violation is never shown:
+it starts a new attempt.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from running.domain.guards import (
+    SAFETY,
+    DoneRun,
+    Guard,
+    PlannedSession,
+    Preferences,
+    Violation,
+    check,
+)
+from running.domain.intensity import IntensityRef
+from running.domain.llm_output import RejectedOutput, Skeleton
+from running.domain.method import (
+    MethodChoice,
+    bands,
+    light_week_rhythm,
+)
+from running.domain.session import (
+    PURPOSES,
+    InvalidSkeleton,
+    PlannedBlock,
+    SessionType,
+    Settings,
+    Volume,
+    build,
+    planned_distance_m,
+    planned_duration_s,
+    time_by_ref,
+)
+
+MIN_PLAN_WEEKS = 4
+
+
+@dataclass(frozen=True)
+class Goal:
+    """The Objectif (FR-4). A target date only in v1 epic 3: no Épreuve, no taper."""
+
+    distance_m: int
+    time_s: int
+    target_day: date
+    max_sessions_per_week: int
+    secondary: tuple[str, ...] = ()
+
+    def first_possible_day(self, today: date) -> date:
+        return today + timedelta(weeks=MIN_PLAN_WEEKS)
+
+
+@dataclass(frozen=True)
+class GenerationInput:
+    today: date
+    goal: Goal
+    preferences: Preferences
+    done: tuple[DoneRun, ...]
+    settings: Settings  # pinned threshold, parameters, HR zones and race pace
+    method: MethodChoice
+    injuries_current: str = ""
+    injuries_past: str = ""
+    instructions: tuple[str, ...] = ()  # the Consignes of earlier refusals (FR-6)
+    realistic_time_s: int | None = None  # when the chrono alert is active (AD-13)
+
+    @property
+    def first_day(self) -> date:
+        return self.today + timedelta(days=1)
+
+
+@dataclass(frozen=True)
+class BuiltSession:
+    day: date
+    kind: SessionType
+    ref: IntensityRef
+    volume: Volume
+    blocks: tuple[PlannedBlock, ...]
+    distance_m: int
+    duration_s: int
+    purpose: str
+    justification: str | None
+
+
+@dataclass(frozen=True)
+class Candidate:
+    rationale: str
+    sessions: tuple[BuiltSession, ...]
+    violations: tuple[Violation, ...] = field(default=())
+
+    @property
+    def safety_violations(self) -> tuple[Violation, ...]:
+        return tuple(v for v in self.violations if v.guard in SAFETY)
+
+
+def build_candidate(skeleton: Skeleton, inp: GenerationInput) -> Candidate:
+    sessions = []
+    for s in skeleton.sessions:
+        try:
+            blocks = build(s.kind, s.volume, s.ref, inp.settings)
+        except InvalidSkeleton as error:
+            raise RejectedOutput("BAD_REF", str(error)) from error
+        sessions.append(
+            BuiltSession(
+                day=s.day,
+                kind=s.kind,
+                ref=s.ref,
+                volume=s.volume,
+                blocks=blocks,
+                distance_m=planned_distance_m(blocks, inp.settings),
+                duration_s=planned_duration_s(blocks, inp.settings),
+                purpose=s.justification or PURPOSES[s.kind],
+                justification=s.justification,
+            )
+        )
+    sessions.sort(key=lambda s: s.day)
+    candidate = Candidate(skeleton.rationale, tuple(sessions))
+    return Candidate(
+        candidate.rationale, candidate.sessions, tuple(verify(candidate, inp))
+    )
+
+
+def as_planned(sessions: Sequence[BuiltSession], settings: Settings):
+    return [
+        PlannedSession(
+            day=s.day,
+            kind=s.kind,
+            distance_m=s.distance_m,
+            duration_s=s.duration_s,
+            intensity_s={
+                ref.value: secs for ref, secs in time_by_ref(s.blocks, settings).items()
+            },
+        )
+        for s in sessions
+    ]
+
+
+def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
+    """Every guard, the Méthode's band and the light-week rhythm (stories 3.2, 3.3)."""
+    planned = as_planned(candidate.sessions, inp.settings)
+    p = inp.settings.parameters
+    goal = inp.settings.goal
+    out = check(list(inp.done), planned, inp.preferences, p)
+    out += bands(
+        planned,
+        inp.method.method,
+        inp.settings.threshold_s_per_km,
+        p,
+        goal_pace=goal.middle if goal else None,
+    )
+    out += light_week_rhythm(list(inp.done), planned, p)
+    if any(s.day > inp.goal.target_day for s in candidate.sessions):
+        out.append(
+            Violation(
+                Guard.RACE_DAY, "Séance après la date cible.", inp.goal.target_day
+            )
+        )
+    return out

@@ -5,7 +5,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from running.application.plans import PlanError
 from running.application.ports.source import SourceFailure
+from running.application.publication import PublicationDisabled
 from running.application.runner_profile import (
     ProfileAlreadyValidated,
     ProfileNotValidated,
@@ -24,6 +26,8 @@ class Problem(BaseModel):
     status: int
     code: str
     detail: str | None = None
+    # Values the screen needs with the refusal, such as the first possible day.
+    data: dict[str, str] | None = None
 
 
 # `model` registers the schema; the problem media type is the one actually sent.
@@ -48,13 +52,29 @@ _REFUSALS: list[tuple[type[Exception], int, str]] = [
     (ProfileNotValidated, 409, "Runner profile not validated yet"),
     (ThresholdBeforeProfile, 409, "Runner profile not validated yet"),
     (SourceFailure, 502, "intervals.icu could not be read"),
+    (PublicationDisabled, 409, "Publication disabled"),
 ]
+
+# PlanError codes that are not a 409 conflict with the current state.
+_PLAN_STATUS = {
+    "GOAL_INVALID": 422,
+    "GOAL_TOO_SOON": 422,
+    "INSTRUCTION_EMPTY": 422,
+    "INSTRUCTION_TOO_LONG": 422,
+    "GOAL_NOT_FOUND": 404,
+    "PLAN_NOT_FOUND": 404,
+    "WORKOUT_NOT_FOUND": 404,
+}
 
 
 def problem(
-    status: int, code: str, title: str, detail: str | None = None
+    status: int,
+    code: str,
+    title: str,
+    detail: str | None = None,
+    data: dict[str, str] | None = None,
 ) -> JSONResponse:
-    body = Problem(title=title, status=status, code=code, detail=detail)
+    body = Problem(title=title, status=status, code=code, detail=detail, data=data)
     return JSONResponse(body.model_dump(), status_code=status, media_type=MEDIA_TYPE)
 
 
@@ -73,3 +93,12 @@ def add_problem_handlers(app: FastAPI) -> None:
             return problem(status, getattr(error, "code"), title)
 
         app.add_exception_handler(kind, refused)
+
+    @app.exception_handler(PlanError)
+    def plan_refused(_: Request, error: PlanError) -> JSONResponse:
+        # The message is written for the athlete, in French: shown as is.
+        status = _PLAN_STATUS.get(error.code, 409)
+        data = {k: str(v) for k, v in error.detail.items() if v is not None}
+        return problem(
+            status, error.code, "Plan refused", error.message or None, data or None
+        )

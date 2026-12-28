@@ -7,7 +7,13 @@ from typing import Any
 
 import duckdb
 
-from running.application.ports.facts import BestEffort, LoadDay, ReceivedRun, RestDay
+from running.application.ports.facts import (
+    BestEffort,
+    LoadDay,
+    ReceivedRun,
+    RestDay,
+    RunDay,
+)
 
 GOLD = "lake.gold"
 
@@ -68,6 +74,14 @@ class LakeFacts:
             " ORDER BY started_at DESC LIMIT 1"
         )
         return ReceivedRun(*rows[0]) if rows else None
+
+    def runs(self, since: date) -> list[RunDay]:
+        rows = self._rows(
+            f"SELECT day, distance_m FROM {GOLD}.gold_run"
+            " WHERE day >= ? AND NOT source_deleted ORDER BY day",
+            since,
+        )
+        return [RunDay(day, int(distance or 0)) for day, distance in rows]
 
     def activity_ids(self, oldest: date, newest: date) -> set[str]:
         rows = self._rows(

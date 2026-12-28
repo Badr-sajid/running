@@ -22,7 +22,14 @@ EXCLUDED = re.compile(
     r"|sleep_?quality|sleep_?stage|threshold_pace|pace_zone",
     re.IGNORECASE,
 )
-DECISION_USE_CASES = ["threshold.py", "history_import.py", "sync.py"]
+DECISION_USE_CASES = [
+    "threshold.py",
+    "history_import.py",
+    "sync.py",
+    "plans.py",
+    "plan_generation.py",
+    "publication.py",
+]
 
 
 def gold_models() -> list[Path]:

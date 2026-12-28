@@ -7,7 +7,14 @@ from running.domain.workout import Workout
 
 
 class CalendarUnavailable(Exception):
-    """The calendar could not be reached, or kept failing after the retries."""
+    """The calendar could not be reached, or kept failing after the retries.
+
+    `code` is stable, shown in Synchro: the same codes as the source's failures.
+    """
+
+    def __init__(self, message: str, code: str = "INTERVALS_UNAVAILABLE") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class Calendar(Protocol):

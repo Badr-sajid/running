@@ -12,8 +12,9 @@ export const TABS: { id: TabId; label: string }[] = [
 export type Navigation = {
   push: (screen: string) => void
   back: () => void
+  replace: (screen: string) => void
 }
 
-export const NavigationContext = createContext<Navigation>({ push: () => {}, back: () => {} })
+export const NavigationContext = createContext<Navigation>({ push: () => {}, back: () => {}, replace: () => {} })
 
 export const useNavigation = () => useContext(NavigationContext)

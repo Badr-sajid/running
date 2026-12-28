@@ -97,7 +97,12 @@ class IntervalsCalendar:
         try:
             return self._client.request(method, self._client.athlete(path), **kwargs)
         except IntervalsUnavailable as error:
-            raise CalendarUnavailable(str(error)) from error
+            code = "INTERVALS_UNAVAILABLE"
+            if error.status in (401, 403):
+                code = "INTERVALS_KEY_REFUSED"
+            elif error.status == 429:
+                code = "INTERVALS_QUOTA"
+            raise CalendarUnavailable(str(error), code) from error
 
 
 def _event(workout: Workout) -> dict[str, str]:

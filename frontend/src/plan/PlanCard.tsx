@@ -1,0 +1,141 @@
+import { useState } from 'react'
+import { ApiError } from '../data/http'
+import { regeneratePlan, type PlanStateOut, type WorkoutSummary } from '../data/plans'
+import { km, minutes, weekdayDayMonth } from '../format'
+import { useNavigation } from '../shell/navigation'
+import PrimaryButton from '../ui/PrimaryButton'
+import SecondaryButton from '../ui/SecondaryButton'
+import Spoken from '../ui/Spoken'
+import { KIND_NAMES, STEP_NAMES } from './names'
+
+function Figures({ workout }: { workout: WorkoutSummary }) {
+  return (
+    <p className="meta">
+      {km(workout.distance_m)} · <Spoken said={minutes(workout.duration_s)} />
+    </p>
+  )
+}
+
+// The one card of the Accueil and of the Plan hub, chosen by the server (AR38, UX-DR30).
+export default function PlanCard({ state, onChange }: { state: PlanStateOut; onChange: () => void }) {
+  const { push } = useNavigation()
+  const [error, setError] = useState<string | null>(null)
+
+  async function retry(planId: string) {
+    setError(null)
+    try {
+      const started = await regeneratePlan(planId)
+      onChange()
+      push(`generating:${started.plan_id}`)
+    } catch (e) {
+      setError(e instanceof ApiError && e.detail ? e.detail : 'Rien n’a démarré : réessaie dans un instant.')
+    }
+  }
+
+  switch (state.card) {
+    case 'generating': {
+      const g = state.generating!
+      return (
+        <section className="card" aria-labelledby="plan-card">
+          <h2 id="plan-card" className="card__title">
+            Plan en préparation
+          </h2>
+          <p className="body">{g.step ? `${STEP_NAMES[g.step]} ✓` : 'Lecture de ton Profil…'}</p>
+          <SecondaryButton onPress={() => push(`generating:${g.plan_id}`)}>Voir l’avancement</SecondaryButton>
+        </section>
+      )
+    }
+    case 'failed': {
+      const f = state.failed!
+      return (
+        <section className="card" aria-labelledby="plan-card">
+          <h2 id="plan-card" className="card__title">
+            {f.guard ? 'Plan impossible' : 'Le Plan n’a pas pu être créé'}
+          </h2>
+          <p className="body">{f.message}</p>
+          {error && <p className="field__error">{error}</p>}
+          {f.guard ? (
+            <PrimaryButton onPress={() => push('goal')}>Modifier l’objectif</PrimaryButton>
+          ) : (
+            <PrimaryButton onPress={() => retry(f.plan_id)}>Réessayer</PrimaryButton>
+          )}
+        </section>
+      )
+    }
+    case 'proposed':
+      return (
+        <section className="card" aria-labelledby="plan-card">
+          <h2 id="plan-card" className="card__title">
+            Plan proposé à relire
+          </h2>
+          <p className="body">Ton Plan est prêt : relis-le avant de le valider.</p>
+          <PrimaryButton onPress={() => push(`plan-view:${state.proposed_plan_id}`)}>Relire le plan</PrimaryButton>
+        </section>
+      )
+    case 'active': {
+      const a = state.active!
+      const today = a.today
+      return (
+        <section className="card" aria-labelledby="plan-card">
+          {today ? (
+            <>
+              <p className="section-label">Aujourd’hui · {KIND_NAMES[today.kind]}</p>
+              <h2 id="plan-card" className="card__title">
+                {today.name}
+              </h2>
+              <p className="body">{today.purpose}</p>
+              <Figures workout={today} />
+              <p className="meta">En attente de la course</p>
+              <PrimaryButton onPress={() => push(`workout:${today.id}`)}>Voir la séance</PrimaryButton>
+            </>
+          ) : (
+            <>
+              <h2 id="plan-card" className="card__title">
+                Repos
+              </h2>
+              {a.next ? (
+                <button type="button" className="list-row" onClick={() => push(`workout:${a.next!.id}`)}>
+                  <span className="list-row__label">
+                    Prochaine séance : {a.next.name}
+                    <span className="list-row__sub">{weekdayDayMonth(a.next.day)}</span>
+                  </span>
+                  <span className="list-row__chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
+              ) : (
+                <p className="body">Plus de séance prévue.</p>
+              )}
+            </>
+          )}
+          <p className="meta">
+            {a.days_to_goal > 0 ? `J-${a.days_to_goal} avant ton objectif` : 'C’est le jour de ton objectif'}
+          </p>
+          <SecondaryButton onPress={() => push(`plan-view:${a.plan_id}`)}>
+            <span aria-hidden="true">📅 </span>Plan actuel
+          </SecondaryButton>
+        </section>
+      )
+    }
+    case 'stopped':
+      return (
+        <section className="card" aria-labelledby="plan-card">
+          <h2 id="plan-card" className="card__title">
+            Plan arrêté
+          </h2>
+          <p className="body">Ton calendrier ne garde aucune séance de ce Plan.</p>
+          <PrimaryButton onPress={() => push('goal')}>Définir un objectif</PrimaryButton>
+        </section>
+      )
+    default:
+      return (
+        <section className="card" aria-labelledby="plan-card">
+          <h2 id="plan-card" className="card__title">
+            Pas encore de plan
+          </h2>
+          <p className="body">Donne ta distance, ton chrono et ta date : le Plan est construit depuis ton Profil.</p>
+          <PrimaryButton onPress={() => push('goal')}>Définir un objectif</PrimaryButton>
+        </section>
+      )
+  }
+}

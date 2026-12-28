@@ -11,18 +11,21 @@ import procrastinate
 
 from running.adapters.clock.system import SystemClock
 from running.adapters.credentials.env import EnvCredentials
+from running.adapters.intervals.calendar import IntervalsCalendar
 from running.adapters.intervals.client import IntervalsClient
 from running.adapters.intervals.source import IntervalsSource
 from running.adapters.lake.bronze import LakeBronze
 from running.adapters.lake.connection import open_lake
 from running.adapters.lake.dbt import DbtTransformer
 from running.adapters.lake.facts import LakeFacts
+from running.adapters.llm.anthropic_llm import AnthropicLlm
 from running.adapters.persistence.athletes import SqlAthletes
 from running.adapters.persistence.database import create_app_engine
 from running.adapters.persistence.store import SqlStore
 from running.application.history_import import Reader
+from running.application.publication import mark_disabled, mark_enabled
 from running.bootstrap.jobs import jobs
-from running.bootstrap.settings import conninfo, database, lake_env
+from running.bootstrap.settings import conninfo, database, lake_env, publication
 from running.worker import tasks
 
 # Leave room for the interactive queue while a lake job runs (AD-6).
@@ -51,13 +54,29 @@ def main() -> None:
     def current_athlete() -> UUID:
         return athletes.the_only_one(clock.now())
 
+    @cache
+    def llm() -> AnthropicLlm:
+        return AnthropicLlm()  # ANTHROPIC_API_KEY from the environment, on first use
+
+    @cache
+    def calendar(athlete_id: UUID) -> IntervalsCalendar:
+        # One client for the worker's life, with its own rate limiter.
+        return IntervalsCalendar(credentials.intervals_api_key(athlete_id))
+
+    store = SqlStore(engine)
+    enabled = publication().publication_enabled
+    (mark_enabled if enabled else mark_disabled)(store, clock, current_athlete())
     tasks.configure(
         tasks.WorkerServices(
-            store=SqlStore(engine),
+            store=store,
             jobs=jobs(engine),
             clock=clock,
             reader=reader,
             current_athlete=current_athlete,
+            facts=facts,
+            llm=llm,
+            calendar=calendar,
+            publication_enabled=enabled,
         )
     )
     app = procrastinate.App(

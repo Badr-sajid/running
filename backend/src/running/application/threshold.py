@@ -11,6 +11,7 @@ from uuid import UUID
 
 from running.application.calendar_day import today
 from running.application.parameters import current_parameters
+from running.application.plans import reresolve
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
 from running.application.ports.store import Store, Tx
@@ -147,13 +148,15 @@ def confirm_in(
 
 def correct_threshold(
     store: Store, clock: Clock, athlete_id: UUID, s_per_km: int
-) -> None:
-    """« Corriger » : in force at once, without a proposal (FR-23)."""
+) -> bool:
+    """« Corriger » : in force at once, without a proposal (FR-23). The Plans take the
+    new paces in the same transaction (AR53); True if a publication is to be sent."""
     with store.transaction() as tx:
         if tx.profile(athlete_id) is None:
             # Before validation, the profile form confirms the first threshold.
             raise ThresholdBeforeProfile()
-        confirm_in(tx, clock, athlete_id, s_per_km, onboarding=False)
+        manual = confirm_in(tx, clock, athlete_id, s_per_km, onboarding=False)
+        return reresolve(tx, clock, athlete_id, manual)
 
 
 @dataclass(frozen=True)

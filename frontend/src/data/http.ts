@@ -2,11 +2,16 @@
 export class ApiError extends Error {
   readonly code: string | null
   readonly network: boolean
+  // A refusal written for the athlete, and the values that go with it (AD-18).
+  readonly detail: string | null
+  readonly data: Record<string, string>
 
-  constructor(code: string | null, network: boolean) {
+  constructor(code: string | null, network: boolean, detail: string | null = null, data: Record<string, string> = {}) {
     super(code ?? 'NETWORK')
     this.code = code
     this.network = network
+    this.detail = detail
+    this.data = data
   }
 }
 
@@ -22,6 +27,6 @@ export async function send<T>(request: (signal: AbortSignal) => Promise<Answer<T
     throw new ApiError(null, true)
   }
   if (answer.data !== undefined) return answer.data
-  const code = (answer.error as { code?: string } | undefined)?.code
-  throw new ApiError(code ?? 'UNKNOWN', false)
+  const problem = answer.error as { code?: string; detail?: string | null; data?: Record<string, string> | null } | undefined
+  throw new ApiError(problem?.code ?? 'UNKNOWN', false, problem?.detail ?? null, problem?.data ?? {})
 }

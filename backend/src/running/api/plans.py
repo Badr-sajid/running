@@ -1,0 +1,621 @@
+"""Objectif, Plan, Séance, publication and AI cost endpoints (epic 3)."""
+
+from datetime import date, datetime, timedelta
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Response, status
+from pydantic import BaseModel, Field
+
+from running.api.problems import problems
+from running.api.services import S
+from running.application import ai_cost, plans, publication
+from running.domain.hr_zones import to_five
+from running.domain.intensity import approx_pace
+from running.domain.parameters import Parameters
+from running.domain.plan import PlanRecord, StoredWorkout
+from running.domain.session import (
+    SENSATIONS,
+    PlannedRepeat,
+    PlannedStep,
+    SessionType,
+)
+from running.domain.vdot import LIMITS
+
+router = APIRouter()
+Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+Card = Literal["none", "generating", "failed", "proposed", "active", "stopped"]
+
+
+# --- models ---
+
+
+class GoalForm(BaseModel):
+    profile_validated: bool
+    first_possible_day: date
+    available_days: list[Day]
+    long_run_day: Day | None
+
+
+class GoalIn(BaseModel):
+    distance_m: int = Field(gt=0, le=250_000)
+    time_s: int = Field(gt=0, le=48 * 3600)
+    target_day: date
+    max_sessions_per_week: int = Field(ge=1, le=7)
+    secondary: list[str] = Field(default=[], max_length=5)
+    # Shown from the Profil; sent back only when changed here (story 3.5).
+    available_days: list[Day] | None = None
+    long_run_day: Day | None = None
+
+
+class GoalOut(BaseModel):
+    id: UUID
+    distance_m: int
+    time_s: int
+    target_day: date
+    max_sessions_per_week: int
+    secondary: list[str]
+
+
+class GoalCreated(BaseModel):
+    goal: GoalOut
+    profile_changed: bool
+
+
+class ChronoIn(BaseModel):
+    distance_m: int = Field(gt=0, le=250_000)
+    time_s: int = Field(gt=0, le=48 * 3600)
+    target_day: date
+
+
+class EffortOut(BaseModel):
+    distance_m: int
+    time_s: int
+    day: date
+
+
+class ChronoOut(BaseModel):
+    alert: bool
+    realistic_time_s: int | None
+    required_vdot: float
+    current_vdot: float | None
+    record: EffortOut | None
+    reason: str | None
+    limits: str
+
+
+class Generation(BaseModel):
+    plan_id: UUID
+    job_id: int | None
+    status: str
+
+
+class Instruction(BaseModel):
+    instruction: str = Field(max_length=plans.MAX_INSTRUCTION_LENGTH)
+
+
+class Acceptance(BaseModel):
+    # True once the athlete has confirmed that the active Plan will be cancelled.
+    replace_active: bool = False
+
+
+class WorkoutSummary(BaseModel):
+    id: UUID
+    day: date
+    kind: SessionType
+    name: str
+    purpose: str
+    intensity_ref: str
+    distance_m: int
+    duration_s: int
+    status: str
+
+
+class WeekOut(BaseModel):
+    monday: date
+    distance_m: int
+    duration_s: int
+    light: bool
+    current: bool
+    workouts: list[WorkoutSummary]
+
+
+class PaceOut(BaseModel):
+    low_s_per_km: float
+    high_s_per_km: float
+    display_s_per_km: int  # the middle, rounded to 5 s
+
+
+class StaleOut(BaseModel):
+    code: str
+    message: str
+
+
+class PlanOut(BaseModel):
+    id: UUID
+    status: str
+    version: int
+    step: str | None
+    error_code: str | None
+    error_message: str | None
+    method: str | None
+    method_reason: str | None
+    rationale: str | None
+    goal: GoalOut
+    goal_pace: PaceOut
+    # The race pace comes from the realistic chrono when the alert was on (FR-9).
+    realistic_time_s: int | None
+    instructions: list[str]
+    threshold_s_per_km: int
+    weeks: list[WeekOut]
+    stale: StaleOut | None
+    created_at: datetime
+    activated_at: datetime | None
+
+
+class PlanRef(BaseModel):
+    plan_id: UUID
+    job_id: int | None
+    step: str | None
+
+
+class FailedOut(BaseModel):
+    plan_id: UUID
+    goal_id: UUID
+    code: str | None
+    message: str | None
+    guard: bool  # « Plan impossible » + « Modifier l'objectif », else « Réessayer »
+
+
+class ActiveOut(BaseModel):
+    plan_id: UUID
+    target_day: date
+    days_to_goal: int
+    today: WorkoutSummary | None
+    next: WorkoutSummary | None
+
+
+class PlanStateOut(BaseModel):
+    """The card the Accueil and the Plan hub show, decided here (AR38)."""
+
+    card: Card
+    generating: PlanRef | None
+    failed: FailedOut | None
+    proposed_plan_id: UUID | None
+    active: ActiveOut | None
+    stopped_plan_id: UUID | None
+    goal_id: UUID | None
+
+
+class StepOut(BaseModel):
+    kind: str  # warmup, active, recovery, cooldown
+    duration_s: int | None
+    distance_m: int | None
+    pace: PaceOut | None
+    hr_first_zone: int | None
+    hr_last_zone: int | None
+    hr_low_bpm: int | None
+    hr_high_bpm: int | None
+    # A heart-rate Bloc: the indicative pace, shown with « ≈ » (story 3.14).
+    approx_pace: PaceOut | None
+
+
+class BlockOut(BaseModel):
+    repeat: int | None  # None: one step
+    steps: list[StepOut]
+
+
+class WorkoutOut(WorkoutSummary):
+    plan_id: UUID
+    sensations: str
+    justification: str | None
+    blocks: list[BlockOut]
+    is_today: bool
+    is_past: bool
+
+
+class AiCostOut(BaseModel):
+    month_eur: float
+    budget_eur: float
+    alert: bool
+    calls: int
+
+
+class PublicationOut(BaseModel):
+    # None: nothing published yet. With code PUBLICATION_DISABLED: an information.
+    ok: bool | None
+    code: str | None
+    disabled: bool
+    last_published_at: datetime | None
+    last_published_workout: WorkoutSummary | None
+    pending: int
+    # The HR zones of intervals.icu differ from the active Plan's: said, no alert;
+    # the Séances keep their targets (story 3.16).
+    hr_zones_changed: bool
+
+
+class JobAccepted(BaseModel):
+    job_id: int
+
+
+# --- conversions ---
+
+
+def _pace(low: float, high: float) -> PaceOut:
+    middle = (low + high) / 2
+    return PaceOut(
+        low_s_per_km=low,
+        high_s_per_km=high,
+        display_s_per_km=int(5 * round(middle / 5)),
+    )
+
+
+def _goal(record) -> GoalOut:
+    g = record.goal
+    return GoalOut(
+        id=record.id,
+        distance_m=g.distance_m,
+        time_s=g.time_s,
+        target_day=g.target_day,
+        max_sessions_per_week=g.max_sessions_per_week,
+        secondary=list(g.secondary),
+    )
+
+
+def _summary(w: StoredWorkout) -> WorkoutSummary:
+    return WorkoutSummary(
+        id=w.id,
+        day=w.day,
+        kind=w.kind,
+        name=str(w.snapshot.get("name", "")),
+        purpose=w.purpose,
+        intensity_ref=w.ref.value,
+        distance_m=w.distance_m,
+        duration_s=w.duration_s,
+        status=w.status.value,
+    )
+
+
+def _step(step: PlannedStep, threshold: int, p: Parameters) -> StepOut:
+    approx = None
+    if step.hr is not None:
+        band = approx_pace(step.hr.last_zone, threshold, p)
+        approx = _pace(band.low, band.high)
+    return StepOut(
+        kind=step.kind.value,
+        duration_s=step.duration_s,
+        distance_m=step.distance_m,
+        pace=_pace(step.pace.low, step.pace.high) if step.pace else None,
+        hr_first_zone=step.hr.first_zone if step.hr else None,
+        hr_last_zone=step.hr.last_zone if step.hr else None,
+        hr_low_bpm=step.hr.low if step.hr else None,
+        hr_high_bpm=step.hr.high if step.hr else None,
+        approx_pace=approx,
+    )
+
+
+def _plan_out(detail: plans.PlanDetail) -> PlanOut:
+    plan: PlanRecord = detail.plan
+    current = detail.today
+    return PlanOut(
+        id=plan.id,
+        status=plan.status.value,
+        version=plan.version,
+        step=plan.step,
+        error_code=plan.error_code,
+        error_message=plan.error_message,
+        method=plan.method,
+        method_reason=plan.method_reason,
+        rationale=plan.rationale,
+        goal=_goal(detail.goal),
+        goal_pace=_pace(plan.goal_pace.low, plan.goal_pace.high),
+        realistic_time_s=plan.realistic_time_s,
+        instructions=list(plan.instructions),
+        threshold_s_per_km=detail.threshold_s_per_km,
+        weeks=[
+            WeekOut(
+                monday=w.monday,
+                distance_m=w.distance_m,
+                duration_s=w.duration_s,
+                light=w.light,
+                current=w.monday <= current < w.monday + timedelta(days=7),
+                workouts=[_summary(x) for x in w.workouts],
+            )
+            for w in detail.weeks
+        ],
+        stale=StaleOut(code=detail.stale.code, message=detail.stale.message)
+        if detail.stale
+        else None,
+        created_at=plan.created_at,
+        activated_at=plan.activated_at,
+    )
+
+
+def _generation(plan: PlanRecord) -> Generation:
+    return Generation(plan_id=plan.id, job_id=plan.job_id, status=plan.status.value)
+
+
+def _detail(s: S, plan_id: UUID) -> PlanOut:
+    return _plan_out(
+        plans.plan_detail(
+            s.store, s.decision_facts, s.clock, s.current_athlete(), plan_id
+        )
+    )
+
+
+# --- endpoints ---
+
+
+@router.get("/goal-form")
+def get_goal_form(s: S) -> GoalForm:
+    """What « Nouvel Objectif » starts from: the Profil and the first possible day."""
+    athlete_id = s.current_athlete()
+    with s.store.transaction() as tx:
+        profile = tx.profile(athlete_id)
+    return GoalForm(
+        profile_validated=profile is not None,
+        first_possible_day=plans.first_possible_day(s.store, s.clock, athlete_id),
+        available_days=sorted(profile.available_days) if profile else [],  # type: ignore[arg-type]
+        long_run_day=profile.long_run_day if profile else None,  # type: ignore[arg-type]
+    )
+
+
+@router.post(
+    "/goals", status_code=status.HTTP_201_CREATED, responses=problems(409, 422)
+)
+def post_goal(body: GoalIn, s: S) -> GoalCreated:
+    """« Nouvel Objectif » (FR-4): at least 4 weeks ahead; days changed here change
+    the Profil."""
+    created = plans.create_goal(
+        s.store,
+        s.clock,
+        s.current_athlete(),
+        plans.GoalInput(
+            distance_m=body.distance_m,
+            time_s=body.time_s,
+            target_day=body.target_day,
+            max_sessions_per_week=body.max_sessions_per_week,
+            secondary=tuple(body.secondary),
+            available_days=frozenset(body.available_days)
+            if body.available_days
+            else None,
+            long_run_day=body.long_run_day,
+        ),
+    )
+    return GoalCreated(
+        goal=_goal(created.goal), profile_changed=created.profile_changed
+    )
+
+
+@router.post("/chrono-check")
+def post_chrono_check(body: ChronoIn, s: S) -> ChronoOut:
+    """Is the chrono realistic (FR-4, AR37)? An alert never blocks the Objectif."""
+    check = plans.chrono_check(
+        s.store,
+        s.decision_facts,
+        s.clock,
+        s.current_athlete(),
+        body.distance_m,
+        body.time_s,
+        body.target_day,
+    )
+    return ChronoOut(
+        alert=check.alert,
+        realistic_time_s=check.realistic_s,
+        required_vdot=round(check.required, 1),
+        current_vdot=round(check.current, 1) if check.current is not None else None,
+        record=EffortOut(
+            distance_m=check.record.distance_m,
+            time_s=check.record.time_s,
+            day=check.record.day,
+        )
+        if check.record
+        else None,
+        reason=check.reason,
+        limits=LIMITS,
+    )
+
+
+@router.post(
+    "/goals/{goal_id}/plans",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=problems(404, 409, 422),
+)
+def post_generation(goal_id: UUID, s: S) -> Generation:
+    """« Créer mon plan » (FR-5): refused before the LLM after a stop (FR-24)."""
+    return _generation(
+        plans.request_generation(
+            s.store, s.decision_facts, s.jobs(), s.clock, s.current_athlete(), goal_id
+        )
+    )
+
+
+@router.get("/plan-state")
+def get_plan_state(s: S) -> PlanStateOut:
+    athlete_id = s.current_athlete()
+    state = plans.plan_state(s.store, athlete_id)
+    active = plans.overview(s.store, s.clock, athlete_id) if state.active else None
+    if state.generating:
+        card: Card = "generating"
+    elif state.proposed:
+        card = "proposed"
+    elif state.failed and not state.active:
+        card = "failed"
+    elif active:
+        card = "active"
+    elif state.stopped:
+        card = "stopped"
+    else:
+        card = "none"
+    failed = state.failed
+    return PlanStateOut(
+        card=card,
+        generating=PlanRef(
+            plan_id=state.generating.id,
+            job_id=state.generating.job_id,
+            step=state.generating.step,
+        )
+        if state.generating
+        else None,
+        failed=FailedOut(
+            plan_id=failed.id,
+            goal_id=failed.goal_id,
+            code=failed.error_code,
+            message=failed.error_message,
+            guard=(failed.error_code or "").startswith("GUARD_"),
+        )
+        if failed
+        else None,
+        proposed_plan_id=state.proposed.id if state.proposed else None,
+        active=ActiveOut(
+            plan_id=active.plan.id,
+            target_day=active.goal.goal.target_day,
+            days_to_goal=active.days_to_goal,
+            today=_summary(active.today_workout) if active.today_workout else None,
+            next=_summary(active.next_workout) if active.next_workout else None,
+        )
+        if active
+        else None,
+        stopped_plan_id=state.stopped.id if state.stopped else None,
+        goal_id=state.goal.id if state.goal else None,
+    )
+
+
+@router.get("/plans/{plan_id}", responses=problems(404))
+def get_plan(plan_id: UUID, s: S) -> PlanOut:
+    """The whole Plan, and why it is no longer up to date if it is not (UX-DR19)."""
+    return _detail(s, plan_id)
+
+
+@router.post(
+    "/plans/{plan_id}/refusals",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=problems(409, 422),
+)
+def post_refusal(plan_id: UUID, body: Instruction, s: S) -> Generation:
+    """« Régénérer » with a Consigne (FR-6)."""
+    return _generation(
+        plans.refuse(
+            s.store,
+            s.decision_facts,
+            s.jobs(),
+            s.clock,
+            s.current_athlete(),
+            plan_id,
+            body.instruction,
+        )
+    )
+
+
+@router.post(
+    "/plans/{plan_id}/regenerations",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=problems(404, 409, 422),
+)
+def post_regeneration(plan_id: UUID, s: S) -> Generation:
+    """« Réessayer » after a failure, « Régénérer » on a Plan no longer up to date."""
+    return _generation(
+        plans.regenerate(
+            s.store, s.decision_facts, s.jobs(), s.clock, s.current_athlete(), plan_id
+        )
+    )
+
+
+@router.post(
+    "/plans/{plan_id}/abandon",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problems(409),
+)
+def post_abandon(plan_id: UUID, s: S) -> Response:
+    """« Abandonner ce plan »: the active Plan does not change."""
+    plans.abandon(s.store, s.clock, s.current_athlete(), plan_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/plans/{plan_id}/acceptance", responses=problems(409))
+def post_acceptance(plan_id: UUID, body: Acceptance, s: S) -> PlanOut:
+    """« Valider le plan » (FR-7): ACTIVE_PLAN_CONFIRM until the athlete confirms."""
+    plans.accept(
+        s.store,
+        s.decision_facts,
+        s.jobs(),
+        s.clock,
+        s.current_athlete(),
+        plan_id,
+        body.replace_active,
+    )
+    return _detail(s, plan_id)
+
+
+@router.post("/plans/{plan_id}/stop", responses=problems(409))
+def post_stop(plan_id: UUID, s: S) -> PlanOut:
+    """« Arrêter le plan »: the last runs first, then the Séances to come go."""
+    plans.stop_plan(s.store, s.jobs(), s.clock, s.current_athlete(), plan_id)
+    return _detail(s, plan_id)
+
+
+@router.get("/workouts/{workout_id}", responses=problems(404))
+def get_workout(workout_id: UUID, s: S) -> WorkoutOut:
+    """A Séance before it is run: purpose, sensations, Blocs (FR-21)."""
+    athlete_id = s.current_athlete()
+    workout, plan, threshold, p = plans.workout_detail(s.store, athlete_id, workout_id)
+    today = plans.local_today(s.store, s.clock, athlete_id)
+    blocks = [
+        BlockOut(repeat=b.count, steps=[_step(x, threshold, p) for x in b.steps])
+        if isinstance(b, PlannedRepeat)
+        else BlockOut(repeat=None, steps=[_step(b, threshold, p)])
+        for b in workout.blocks
+    ]
+    return WorkoutOut(
+        **_summary(workout).model_dump(),
+        plan_id=plan.id,
+        sensations=SENSATIONS[workout.ref],
+        justification=workout.justification,
+        blocks=blocks,
+        is_today=workout.day == today,
+        is_past=workout.day < today,
+    )
+
+
+@router.get("/ai-cost")
+def get_ai_cost(s: S) -> AiCostOut:
+    """This month's LLM cost against the budget (NFR4): a warning, never a block."""
+    cost = ai_cost.ai_cost(s.store, s.clock, s.current_athlete())
+    return AiCostOut(**cost.__dict__)
+
+
+@router.get("/publication")
+def get_publication(s: S) -> PublicationOut:
+    """The publication side of Synchro (FR-10, AD-5)."""
+    athlete_id = s.current_athlete()
+    view = publication.publication_view(s.store, athlete_id)
+    last = None
+    if view.status.last_published_workout:
+        with s.store.transaction() as tx:
+            found = tx.workout(view.status.last_published_workout)
+        last = _summary(found) if found else None
+    active = plans.plan_state(s.store, athlete_id).active
+    zones = to_five(s.decision_facts.hr_zone_bounds()).bounds
+    return PublicationOut(
+        hr_zones_changed=active is not None
+        and bool(zones)
+        and zones != active.hr_zones,
+        ok=view.status.ok,
+        code=view.status.code,
+        disabled=view.disabled,
+        last_published_at=view.status.last_published_at,
+        last_published_workout=last,
+        pending=view.pending,
+    )
+
+
+@router.post(
+    "/publication/resync",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=problems(409),
+)
+def post_resync(s: S) -> JobAccepted:
+    """« Resynchroniser »: no Séance twice; refused while publication is off."""
+    return JobAccepted(
+        job_id=publication.resync(s.store, s.jobs(), s.clock, s.current_athlete())
+    )

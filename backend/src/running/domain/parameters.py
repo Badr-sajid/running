@@ -27,6 +27,49 @@ class Parameters:
     # profile (FR-2, FR-3)
     hr_zone_count: int = 5
     trend_days: int = 28
+    # pace tables, in % of the threshold speed (ADR 0005, AD-8, AD-11)
+    pace_zone_pct: tuple[tuple[float, float], ...] = (
+        (65.0, 78.0),
+        (78.0, 88.0),
+        (88.0, 95.0),
+        (95.0, 101.0),
+        (101.0, 115.0),
+    )
+    daniels_e_pct: tuple[float, float] = (74.0, 81.0)
+    daniels_m_pct: tuple[float, float] = (92.0, 95.0)
+    daniels_t_pct: tuple[float, float] = (98.0, 102.0)
+    daniels_i_pct: tuple[float, float] = (106.0, 109.0)
+    daniels_r_pct: tuple[float, float] = (114.0, 118.0)
+    goal_pace_width_s: int = 3  # GOAL range: race pace ± this (AR35)
+    # guards (FR-5, AD-12, AR36)
+    run_cap_pct: int = 110  # of the longest run of the window
+    run_cap_window_days: int = 30
+    weekly_cap_pct: int = 110  # of the last week that was not light
+    light_week_pct: int = 75  # a light week is at most this of the last normal one
+    light_week_every: tuple[int, int] = (3, 4)  # a light week every 3 or 4 weeks
+    # Méthode (FR-5, story 3.3)
+    method_weeks: int = 8  # mean of the last 8 weeks that were not light
+    method_lookback_weeks: int = 12
+    polarized_above_km: int = 70
+    daniels_t_max_pct: int = 10
+    daniels_i_max_pct: int = 8
+    daniels_r_max_pct: int = 5
+    polarized_easy_min_pct: int = 75
+    polarized_z3_max_pct: int = 10
+    polarized_hard_min_pct: int = 10
+    # chrono (AD-13, story 3.6) and stop (FR-24, story 3.8)
+    chrono_record_days: int = 183  # records of the last 6 months
+    chrono_weeks_per_point: int = 5
+    chrono_max_gain: int = 4
+    stop_days: int = 14
+    # LLM (AD-7, NFR4)
+    llm_plan_model: str = "claude-opus-5-5"
+    llm_plan_effort: str = "medium"
+    llm_attempts: int = 3
+    llm_plan_cycle_s: int = 300  # 5 min for a whole Plan cycle
+    llm_budget_eur: float = 10.0
+    llm_budget_alert_pct: int = 80
+    eur_per_usd: float = 0.9
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
@@ -37,5 +80,12 @@ class Parameters:
         kept = {k: v for k, v in values.items() if k in known}
         for name, value in kept.items():
             if isinstance(getattr(cls(), name), tuple):
-                kept[name] = tuple(value)
+                kept[name] = _tuples(value)
         return cls(**kept)
+
+
+def _tuples(value: Any) -> Any:
+    """JSON lists back to the tuples of the defaults, nested ones included."""
+    if isinstance(value, list):
+        return tuple(_tuples(item) for item in value)
+    return value

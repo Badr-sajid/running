@@ -57,24 +57,24 @@ development_status:
   2-10-consulter-l-application-hors-ligne: review
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-obtenir-des-séances-aux-allures-justes: backlog
-  3-2-être-protégé-des-hausses-trop-fortes: backlog
-  3-3-suivre-une-méthode-adaptée-à-mon-volume: backlog
-  3-4-vérifier-que-l-ia-sait-produire-un-plan-conforme: backlog
-  3-5-saisir-mon-objectif: backlog
-  3-6-savoir-si-mon-chrono-est-réaliste: backlog
-  3-7-générer-mon-plan: backlog
-  3-8-ne-pas-repartir-trop-fort-après-un-arrêt: backlog
-  3-9-relire-le-plan-proposé: backlog
-  3-10-refuser-un-plan-avec-une-consigne: backlog
-  3-11-accepter-mon-plan: backlog
-  3-12-retrouver-mon-plan-dans-intervals-icu: backlog
-  3-13-voir-ma-séance-du-jour-et-mon-plan-actuel: backlog
-  3-14-comprendre-une-séance-avant-de-la-courir: backlog
-  3-15-remplacer-ou-arrêter-mon-plan: backlog
-  3-16-garder-un-plan-cohérent-avec-mon-profil: backlog
-  3-17-suivre-le-coût-de-l-ia: backlog
+  epic-3: in-progress
+  3-1-obtenir-des-séances-aux-allures-justes: review
+  3-2-être-protégé-des-hausses-trop-fortes: review
+  3-3-suivre-une-méthode-adaptée-à-mon-volume: in-progress
+  3-4-vérifier-que-l-ia-sait-produire-un-plan-conforme: review
+  3-5-saisir-mon-objectif: review
+  3-6-savoir-si-mon-chrono-est-réaliste: review
+  3-7-générer-mon-plan: review
+  3-8-ne-pas-repartir-trop-fort-après-un-arrêt: review
+  3-9-relire-le-plan-proposé: review
+  3-10-refuser-un-plan-avec-une-consigne: review
+  3-11-accepter-mon-plan: in-progress
+  3-12-retrouver-mon-plan-dans-intervals-icu: in-progress
+  3-13-voir-ma-séance-du-jour-et-mon-plan-actuel: review
+  3-14-comprendre-une-séance-avant-de-la-courir: review
+  3-15-remplacer-ou-arrêter-mon-plan: review
+  3-16-garder-un-plan-cohérent-avec-mon-profil: review
+  3-17-suivre-le-coût-de-l-ia: review
   3-18-juger-la-crédibilité-du-plan: backlog
   epic-3-retrospective: optional
 

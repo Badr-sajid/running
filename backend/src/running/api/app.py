@@ -1,51 +1,25 @@
 """The HTTP API. It knows only ports: running.bootstrap plugs adapters in (ADR 0002)."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Annotated, Literal
-from uuid import UUID
+from typing import Literal
 
-from fastapi import Depends, FastAPI, Request, status
+from fastapi import FastAPI, status
 from pydantic import BaseModel, Field
 
+from running.api.plans import router as plans_router
 from running.api.problems import (
     PROBLEM_RESPONSES,
     add_problem_handlers,
     problem,
     problems,
 )
+from running.api.services import S, Services
 from running.application import history_import, me, runner_profile, sync, threshold
-from running.application.ports.athletes import Athletes
-from running.application.ports.clock import Clock
-from running.application.ports.facts import DecisionFacts, DescriptiveFacts
-from running.application.ports.jobs import Jobs
-from running.application.ports.source import Source
-from running.application.ports.store import Store
 from running.domain.athlete import Athlete
 from running.domain.pace_threshold import ThresholdVersion
 from running.domain.runner_profile import DAYS, RunnerProfile, Unavailability
 from running.domain.trends import Trend
 
-
-@dataclass(frozen=True)
-class Services:
-    athletes: Athletes
-    clock: Clock
-    # The single athlete of v1 (AD-16), resolved on first use, never written in code.
-    current_athlete: Callable[[], UUID]
-    store: Store
-    jobs: Callable[[], Jobs]
-    source: Callable[[], Source]
-    decision_facts: DecisionFacts
-    descriptive_facts: DescriptiveFacts
-
-
-def _services(request: Request) -> Services:
-    return request.app.state.services
-
-
-S = Annotated[Services, Depends(_services)]
 Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 assert set(Day.__args__) == set(DAYS)
 
@@ -409,9 +383,11 @@ def create_app(services: Services) -> FastAPI:
     @app.post("/pace-threshold/corrections", responses=problems(409, 422))
     def post_pace_threshold_correction(body: Correction, s: S) -> ThresholdOut:
         """« Corriger » : in force at once, reason « Corrigé par toi » (FR-23)."""
-        threshold.correct_threshold(
-            s.store, s.clock, s.current_athlete(), body.s_per_km
-        )
+        athlete_id = s.current_athlete()
+        if threshold.correct_threshold(s.store, s.clock, athlete_id, body.s_per_km):
+            # The active Plan's Séances from tomorrow take the new paces (AR53).
+            s.jobs().request_publication(athlete_id)
         return _threshold_out(s)
 
+    app.include_router(plans_router)
     return app

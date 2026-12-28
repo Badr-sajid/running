@@ -1,0 +1,180 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
+import { getPlan, getPlanState, getWorkout, postAcceptance, postRefusal } from '../api'
+import App from '../App'
+import type { PlanOut, WorkoutOut, WorkoutSummary } from '../api'
+import { approxPace } from '../format'
+import { answered, planState, serve } from '../test/api'
+
+const today: WorkoutSummary = {
+  id: 'w1',
+  day: '2026-12-29',
+  kind: 'easy',
+  name: 'Footing 8 km',
+  purpose: 'Footing facile.',
+  intensity_ref: 'Z2',
+  distance_m: 8000,
+  duration_s: 2760,
+  status: 'planned',
+}
+
+const plan = (changes: Partial<PlanOut> = {}): PlanOut => ({
+  id: 'p1',
+  status: 'proposed',
+  version: 1,
+  step: 'guards',
+  error_code: null,
+  error_message: null,
+  method: 'daniels',
+  method_reason: '35 km par semaine : Daniels.',
+  rationale: 'Progression douce.',
+  goal: {
+    id: 'g1',
+    distance_m: 10000,
+    time_s: 2700,
+    target_day: '2027-01-31',
+    max_sessions_per_week: 4,
+    secondary: [],
+  },
+  goal_pace: { low_s_per_km: 267, high_s_per_km: 273, display_s_per_km: 270 },
+  realistic_time_s: null,
+  instructions: [],
+  threshold_s_per_km: 265,
+  weeks: [
+    { monday: '2026-12-28', distance_m: 35000, duration_s: 11000, light: false, current: true, workouts: [today] },
+    { monday: '2027-01-04', distance_m: 21000, duration_s: 7000, light: true, current: false, workouts: [] },
+  ],
+  stale: null,
+  created_at: '2026-12-27T18:00:00Z',
+  activated_at: null,
+  ...changes,
+})
+
+async function openTab(name: string) {
+  render(<App />)
+  const tabs = within(await screen.findByRole('navigation', { name: 'Onglets' }))
+  fireEvent.click(tabs.getByRole('button', { name: new RegExp(`^${name}`) }))
+}
+
+test('the approximate pace is read « environ … par kilomètre »', () => {
+  expect(approxPace(340)).toEqual({ text: '≈ 5:40 /km', spoken: 'environ 5 minutes 40 par kilomètre' })
+})
+
+test('without a Plan, the Accueil offers « Définir un objectif »', async () => {
+  serve('done')
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Pas encore de plan' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Définir un objectif' })).toBeDefined()
+})
+
+test('an active Plan shows today’s Séance and the countdown', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(
+      planState({
+        card: 'active',
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null },
+      }),
+    ),
+  )
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Footing 8 km' })).toBeDefined()
+  expect(screen.getByText('En attente de la course')).toBeDefined()
+  expect(screen.getByText('J-35 avant ton objectif')).toBeDefined()
+})
+
+test('a proposed Plan is reviewed week by week, then accepted', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan()))
+  vi.mocked(postAcceptance).mockResolvedValue(answered(plan({ status: 'active' })))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+
+  expect(await screen.findByRole('heading', { name: 'Plan proposé' })).toBeDefined()
+  const week = screen.getByRole('button', { name: /Semaine du 28 déc\./ })
+  expect(week.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.getByText(/allégée/)).toBeDefined()
+  fireEvent.click(week)
+  expect(screen.getByRole('button', { name: /Footing 8 km/ })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Valider le plan' })).toBeDefined() // still in reach
+
+  fireEvent.click(screen.getByRole('button', { name: 'Valider le plan' }))
+  expect(await screen.findByRole('heading', { name: 'Plan actuel' })).toBeDefined()
+  expect(postAcceptance).toHaveBeenCalledWith(expect.objectContaining({ body: { replace_active: false } }))
+})
+
+test('a Plan no longer up to date says why and offers « Régénérer » only', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
+  vi.mocked(getPlan).mockResolvedValue(
+    answered(plan({ stale: { code: 'PAST_SESSION', message: 'Sa première Séance est passée.' } })),
+  )
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  expect(await screen.findByText('Sa première Séance est passée.')).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Régénérer' })).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Valider le plan' })).toBeNull()
+})
+
+test('the Consigne sheet keeps « Régénérer » disabled while empty', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan()))
+  vi.mocked(postRefusal).mockResolvedValue(answered({ plan_id: 'p2', job_id: 3, status: 'generating' }))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Refuser' }))
+
+  const regenerate = screen.getByRole('button', { name: 'Régénérer' })
+  expect(regenerate.getAttribute('aria-disabled')).toBe('true')
+  fireEvent.change(screen.getByLabelText('Ta consigne'), { target: { value: 'moins de volume en semaine 3' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Régénérer' }))
+  expect(postRefusal).toHaveBeenCalledWith(
+    expect.objectContaining({ body: { instruction: 'moins de volume en semaine 3' } }),
+  )
+})
+
+test('a heart-rate Bloc shows its approximate pace with « ≈ »', async () => {
+  serve('done')
+  const detail: WorkoutOut = {
+    ...today,
+    plan_id: 'p1',
+    sensations: 'Facile : tu dois pouvoir parler en phrases complètes.',
+    justification: null,
+    is_today: false,
+    is_past: false,
+    blocks: [
+      {
+        repeat: null,
+        steps: [
+          {
+            kind: 'active',
+            duration_s: null,
+            distance_m: 8000,
+            pace: null,
+            hr_first_zone: 1,
+            hr_last_zone: 2,
+            hr_low_bpm: 0,
+            hr_high_bpm: 150,
+            approx_pace: { low_s_per_km: 330, high_s_per_km: 350, display_s_per_km: 340 },
+          },
+        ],
+      },
+    ],
+  }
+  vi.mocked(getPlanState).mockResolvedValue(
+    answered(
+      planState({
+        card: 'active',
+        active: { plan_id: 'p1', target_day: '2027-01-31', days_to_goal: 35, today, next: null },
+      }),
+    ),
+  )
+  vi.mocked(getWorkout).mockResolvedValue(answered(detail))
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir la séance' }))
+  expect(await screen.findByText('environ 5 minutes 40 par kilomètre')).toBeDefined()
+  expect(screen.getByText('≈ 5:40 /km')).toBeDefined()
+  expect(screen.queryByText(/Mes notes/)).toBeNull()
+})

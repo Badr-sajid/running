@@ -22,6 +22,16 @@ class LakeEnv(BaseSettings):
         )
 
 
+class PublicationEnv(BaseSettings):
+    # False by default: true on the Mac with the test account, false on the VPS until
+    # the launch (AD-5, AD-19).
+    publication_enabled: bool = False
+
+
+def publication() -> PublicationEnv:
+    return PublicationEnv()
+
+
 def database() -> DatabaseSettings:
     return DatabaseSettings()  # type: ignore[call-arg]
 

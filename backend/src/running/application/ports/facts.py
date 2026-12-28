@@ -38,6 +38,14 @@ class LoadDay:
 
 
 @dataclass(frozen=True)
+class RunDay:
+    """A run already done, for the guards and the stop check (AD-12, FR-24)."""
+
+    day: date
+    distance_m: int
+
+
+@dataclass(frozen=True)
 class ReceivedRun:
     icu_activity_id: str
     started_at: datetime  # local wall time of the run, as intervals.icu gives it
@@ -59,6 +67,10 @@ class DecisionFacts(Protocol):
         ...
 
     def latest_run(self) -> ReceivedRun | None: ...
+
+    def runs(self, since: date) -> list[RunDay]:
+        """Runs from `since` on, deleted ones left out, oldest first."""
+        ...
 
     def activity_ids(self, oldest: date, newest: date) -> set[str]:
         """Ids of the activities of these days still present in intervals.icu."""

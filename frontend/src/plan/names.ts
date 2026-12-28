@@ -1,0 +1,40 @@
+import type { SessionType } from '../api'
+
+export const KIND_NAMES: Record<SessionType, string> = {
+  easy: 'Footing',
+  long: 'Sortie longue',
+  recovery: 'Récupération',
+  tempo: 'Tempo',
+  threshold: 'Seuil',
+  interval: 'Fractionné',
+  race_pace: 'Allure de course',
+  race: 'Épreuve',
+}
+
+// The three steps of a generation, as the waiting screen shows them (UX-DR16).
+export const STEPS = ['profile', 'method', 'guards'] as const
+export const STEP_NAMES: Record<string, string> = {
+  profile: 'Profil lu',
+  method: 'Méthode choisie',
+  guards: 'Garde-fous vérifiés',
+}
+
+export const METHOD_NAMES: Record<string, string> = {
+  daniels: 'Daniels',
+  polarized: 'Polarisée',
+}
+
+export const BLOCK_NAMES: Record<string, string> = {
+  warmup: 'Échauffement',
+  active: 'Corps de séance',
+  recovery: 'Récupération',
+  cooldown: 'Retour au calme',
+}
+
+// Distances offered in « Nouvel Objectif »; any other in metres.
+export const GOAL_DISTANCES = [
+  { metres: 5000, label: '5 km' },
+  { metres: 10000, label: '10 km' },
+  { metres: 21097, label: 'Semi-marathon' },
+  { metres: 42195, label: 'Marathon' },
+]
