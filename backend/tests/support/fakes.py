@@ -66,6 +66,7 @@ class Memory:
     feelings: dict[tuple[UUID, str], GivenFeeling] = field(default_factory=dict)
     compliances: dict[tuple[UUID, str], StoredCompliance] = field(default_factory=dict)
     feedbacks: dict[tuple[UUID, str], Feedback] = field(default_factory=dict)
+    notes: dict[tuple[UUID, str], str] = field(default_factory=dict)
 
 
 class FakeTx:
@@ -209,6 +210,14 @@ class FakeTx:
             key=lambda a: a.started_at,
         )
 
+    def note(self, athlete_id, icu_activity_id):
+        return self.m.notes.get((athlete_id, icu_activity_id))
+
+    def save_note(self, athlete_id, icu_activity_id, text, at):
+        assert (athlete_id, icu_activity_id) in self.m.attachments
+        assert len(text) <= 2000
+        self.m.notes[(athlete_id, icu_activity_id)] = text
+
     def feedback(self, athlete_id, icu_activity_id):
         return self.m.feedbacks.get((athlete_id, icu_activity_id))
 
@@ -262,6 +271,7 @@ class FakeTx:
         self.m.feedbacks = {
             k: v for k, v in self.m.feedbacks.items() if k[0] != athlete_id
         }
+        self.m.notes = {k: v for k, v in self.m.notes.items() if k[0] != athlete_id}
         self.m.outbox = [o for o in self.m.outbox if o.get("athlete_id") != athlete_id]
         self.m.workouts = {
             i: w for i, w in self.m.workouts.items() if w.plan_id not in plans

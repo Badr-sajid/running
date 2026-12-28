@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { getFeedback, getPlanState, getRun, getWorkout, postFeedbackRelaunch, postFeedbackStop } from '../api'
+import { getFeedback, getNote, getPlanState, getRun, getWorkout, postFeedbackRelaunch, postFeedbackStop, putNote } from '../api'
 import type { FeedbackOut, RunDetailOut, WorkoutOut, WorkoutSummary } from '../api'
 import App from '../App'
 import { answered, planState, refused, serve } from '../test/api'
@@ -174,4 +174,25 @@ test('without relaunch left, only Arrêter l’analyse, then avis indisponible',
   vi.mocked(postFeedbackStop).mockResolvedValue(answered({ ...failed, status: 'stopped' }))
   fireEvent.click(screen.getByRole('button', { name: 'Arrêter l’analyse' }))
   expect(postFeedbackStop).toHaveBeenCalled()
+})
+
+test('a note is saved when the field is left; a failure keeps the text to retry', async () => {
+  vi.mocked(getRun).mockResolvedValue(answered(run()))
+  vi.mocked(getFeedback).mockResolvedValue(answered(feedback()))
+  vi.mocked(getNote).mockResolvedValue(answered({ text: '' }))
+  await openDone()
+
+  const field = await screen.findByLabelText('Ce que les chiffres ne disent pas')
+  vi.mocked(putNote).mockResolvedValue({ data: undefined, error: { code: 'UNKNOWN' } } as never)
+  fireEvent.change(field, { target: { value: 'Jambes lourdes au 3e km' } })
+  fireEvent.blur(field)
+  expect(await screen.findByText(/Note non enregistrée/)).toBeDefined()
+  expect((field as HTMLTextAreaElement).value).toBe('Jambes lourdes au 3e km')
+
+  vi.mocked(putNote).mockResolvedValue(answered({ text: 'Jambes lourdes au 3e km' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+  expect(await screen.findByText('Note enregistrée.')).toBeDefined()
+  expect(putNote).toHaveBeenLastCalledWith(
+    expect.objectContaining({ path: { icu_activity_id: 'i70' }, body: { text: 'Jambes lourdes au 3e km' } }),
+  )
 })

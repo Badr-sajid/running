@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAiCostData, GetAiCostResponses, GetFeedbackData, GetFeedbackErrors, GetFeedbackResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPendingActionsData, GetPendingActionsResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetRunData, GetRunErrors, GetRunnerProfileData, GetRunnerProfileResponses, GetRunResponses, GetRunsData, GetRunsResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostAttachmentAnswerData, PostAttachmentAnswerErrors, PostAttachmentAnswerResponses, PostCancellationData, PostCancellationErrors, PostCancellationResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostFeedbackRelaunchData, PostFeedbackRelaunchErrors, PostFeedbackRelaunchResponses, PostFeedbackStopData, PostFeedbackStopErrors, PostFeedbackStopResponses, PostFeelingData, PostFeelingErrors, PostFeelingResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
+import type { GetAiCostData, GetAiCostResponses, GetFeedbackData, GetFeedbackErrors, GetFeedbackResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetNoteData, GetNoteErrors, GetNoteResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPendingActionsData, GetPendingActionsResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetRunData, GetRunErrors, GetRunnerProfileData, GetRunnerProfileResponses, GetRunResponses, GetRunsData, GetRunsResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostAttachmentAnswerData, PostAttachmentAnswerErrors, PostAttachmentAnswerResponses, PostCancellationData, PostCancellationErrors, PostCancellationResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostFeedbackRelaunchData, PostFeedbackRelaunchErrors, PostFeedbackRelaunchResponses, PostFeedbackStopData, PostFeedbackStopErrors, PostFeedbackStopResponses, PostFeelingData, PostFeelingErrors, PostFeelingResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutNoteData, PutNoteErrors, PutNoteResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -323,3 +323,20 @@ export const postFeedbackStop = <ThrowOnError extends boolean = false>(options: 
  * Get Runs
  */
 export const getRuns = <ThrowOnError extends boolean = false>(options?: Options<GetRunsData, ThrowOnError>): RequestResult<GetRunsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetRunsResponses, unknown, ThrowOnError>({ url: '/runs', ...options });
+
+/**
+ * Get Note
+ */
+export const getNote = <ThrowOnError extends boolean = false>(options: Options<GetNoteData, ThrowOnError>): RequestResult<GetNoteResponses, GetNoteErrors, ThrowOnError> => (options.client ?? client).get<GetNoteResponses, GetNoteErrors, ThrowOnError>({ url: '/runs/{icu_activity_id}/note', ...options });
+
+/**
+ * Put Note
+ */
+export const putNote = <ThrowOnError extends boolean = false>(options: Options<PutNoteData, ThrowOnError>): RequestResult<PutNoteResponses, PutNoteErrors, ThrowOnError> => (options.client ?? client).put<PutNoteResponses, PutNoteErrors, ThrowOnError>({
+    url: '/runs/{icu_activity_id}/note',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

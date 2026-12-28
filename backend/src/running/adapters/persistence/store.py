@@ -591,6 +591,32 @@ class SqlTx:
                 )
             )
 
+    def note(self, athlete_id: UUID, icu_activity_id: str) -> str | None:
+        n = t.run_note
+        return self._c.execute(
+            select(n.c.text).where(
+                n.c.athlete_id == athlete_id, n.c.icu_activity_id == icu_activity_id
+            )
+        ).scalar_one_or_none()
+
+    def save_note(
+        self, athlete_id: UUID, icu_activity_id: str, text: str, at: datetime
+    ) -> None:
+        n = t.run_note
+        self._c.execute(
+            upsert(n)
+            .values(
+                athlete_id=athlete_id,
+                icu_activity_id=icu_activity_id,
+                text=text,
+                updated_at=at,
+            )
+            .on_conflict_do_update(
+                index_elements=[n.c.athlete_id, n.c.icu_activity_id],
+                set_={"text": text, "updated_at": at},
+            )
+        )
+
     def feedback(self, athlete_id: UUID, icu_activity_id: str) -> Feedback | None:
         f = t.feedback
         r = self._c.execute(
@@ -724,6 +750,7 @@ class SqlTx:
         plans = select(t.plan.c.id).where(t.plan.c.athlete_id == athlete_id)
         workouts = select(t.workout.c.id).where(t.workout.c.plan_id.in_(plans))
         for statement in (
+            delete(t.run_note).where(t.run_note.c.athlete_id == athlete_id),
             delete(t.feedback).where(t.feedback.c.athlete_id == athlete_id),
             delete(t.compliance).where(t.compliance.c.athlete_id == athlete_id),
             delete(t.feeling).where(t.feeling.c.athlete_id == athlete_id),

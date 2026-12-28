@@ -3,6 +3,8 @@ import {
   getPendingActions,
   getRun,
   getRuns,
+  getNote,
+  putNote,
   postAttachmentAnswer,
   postFeedbackRelaunch,
   postFeedbackStop,
@@ -53,3 +55,9 @@ export const stopFeedback = (icuActivityId: string) =>
 // « Dernier feedback » and the latest runs (story 4.12).
 export type { RunsOut, RunItemOut }
 export const readRuns = () => send((signal) => getRuns({ signal }))
+
+// « Mes notes » (story 4.19): saved when the field is left.
+export const readNote = (icuActivityId: string) =>
+  send((signal) => getNote({ path: { icu_activity_id: icuActivityId }, signal }))
+export const writeNote = (icuActivityId: string, text: string) =>
+  send((signal) => putNote({ path: { icu_activity_id: icuActivityId }, body: { text }, signal }))

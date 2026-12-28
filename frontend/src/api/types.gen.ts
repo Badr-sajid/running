@@ -603,6 +603,18 @@ export type Me = {
 };
 
 /**
+ * NoteIO
+ *
+ * « Mes notes »: saved when the field is left (UX-DR38).
+ */
+export type NoteIo = {
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
  * PaceOut
  */
 export type PaceOut = {
@@ -2529,3 +2541,71 @@ export type GetRunsResponses = {
 };
 
 export type GetRunsResponse = GetRunsResponses[keyof GetRunsResponses];
+
+export type GetNoteData = {
+    body?: never;
+    path: {
+        /**
+         * Icu Activity Id
+         */
+        icu_activity_id: string;
+    };
+    query?: never;
+    url: '/runs/{icu_activity_id}/note';
+};
+
+export type GetNoteErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetNoteError = GetNoteErrors[keyof GetNoteErrors];
+
+export type GetNoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteIo;
+};
+
+export type GetNoteResponse = GetNoteResponses[keyof GetNoteResponses];
+
+export type PutNoteData = {
+    body: NoteIo;
+    path: {
+        /**
+         * Icu Activity Id
+         */
+        icu_activity_id: string;
+    };
+    query?: never;
+    url: '/runs/{icu_activity_id}/note';
+};
+
+export type PutNoteErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PutNoteError = PutNoteErrors[keyof PutNoteErrors];
+
+export type PutNoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteIo;
+};
+
+export type PutNoteResponse = PutNoteResponses[keyof PutNoteResponses];

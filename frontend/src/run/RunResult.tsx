@@ -5,6 +5,7 @@ import { bpm, km, pace, type Said } from '../format'
 import { BLOCK_NAMES } from '../plan/names'
 import Spoken from '../ui/Spoken'
 import FeedbackPanel from './FeedbackPanel'
+import RunNote from './RunNote'
 
 type Block = RunDetailOut['blocks'][number]
 type Figure = RunDetailOut['figures'][number]
@@ -86,9 +87,12 @@ export default function RunResult({ runId }: { runId: string }) {
   const r = run.data.run
   if (!r)
     return (
-      <section className="section">
-        <p className="meta">Donne d’abord ton Ressenti : tes chiffres s’affichent ensuite.</p>
-      </section>
+      <>
+        <section className="section">
+          <p className="meta">Donne d’abord ton Ressenti : tes chiffres s’affichent ensuite.</p>
+        </section>
+        <RunNote runId={runId} />
+      </>
     )
   const [main, ...secondary] = r.figures
   return (
@@ -160,6 +164,7 @@ export default function RunResult({ runId }: { runId: string }) {
           </a>
         </section>
       )}
+      <RunNote runId={runId} />
     </>
   )
 }

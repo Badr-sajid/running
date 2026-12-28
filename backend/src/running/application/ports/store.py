@@ -182,6 +182,13 @@ class Tx(Protocol):
 
     def set_workout_status(self, workout_id: UUID, status: WorkoutStatus) -> None: ...
 
+    # « Mes notes » (story 4.19): never read by a prompt nor written to a log
+    def note(self, athlete_id: UUID, icu_activity_id: str) -> str | None: ...
+
+    def save_note(
+        self, athlete_id: UUID, icu_activity_id: str, text: str, at: datetime
+    ) -> None: ...
+
     # Feedback (AD-7, AD-23): one per run, created with its Ressenti
     def feedback(self, athlete_id: UUID, icu_activity_id: str) -> Feedback | None: ...
 

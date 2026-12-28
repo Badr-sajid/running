@@ -7,9 +7,10 @@ type Props = {
   help?: string
   maxLength?: number
   disabled?: boolean
+  onBlur?: () => void
 }
 
-export default function TextArea({ label, value, onChange, help, maxLength, disabled }: Props) {
+export default function TextArea({ label, value, onChange, help, maxLength, disabled, onBlur }: Props) {
   const id = useId()
   const helpId = useId()
   return (
@@ -25,6 +26,7 @@ export default function TextArea({ label, value, onChange, help, maxLength, disa
         disabled={disabled}
         aria-describedby={help ? helpId : undefined}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
       />
       {help && (
         <p id={helpId} className="field__help">

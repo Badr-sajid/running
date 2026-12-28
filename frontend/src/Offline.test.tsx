@@ -11,7 +11,7 @@ function cachedThenSilent(online: boolean) {
   writeCache('me', { first_name: 'Badr', onboarding: 'done' }, at)
   writeCache('runner-profile', validated(), at)
   writeCache('last-contact', true, at)
-  for (const name of ['getMe', 'getRunnerProfile', 'getSyncStatus', 'getPaceThreshold', 'getHistoryImport', 'getPlanState', 'getPublication', 'getAiCost', 'getGoalForm', 'getPendingActions', 'getRuns'] as const) {
+  for (const name of ['getMe', 'getRunnerProfile', 'getSyncStatus', 'getPaceThreshold', 'getHistoryImport', 'getPlanState', 'getPublication', 'getAiCost', 'getGoalForm', 'getPendingActions', 'getRuns', 'getNote'] as const) {
     vi.mocked(api[name]).mockRejectedValue(new TypeError('Failed to fetch'))
   }
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)

@@ -457,3 +457,29 @@ def test_a_feedback_is_kept_with_its_texts_once_ready(world) -> None:
         tx.erase_trial_state(athlete_id)
     with store.transaction() as tx:
         assert tx.feedback(athlete_id, "a") is None
+
+
+def test_a_note_is_kept_replaced_and_erased_with_the_trial(world) -> None:
+    store, athlete_id, goal, threshold_id, parameters = world
+    p = plan(goal, threshold_id, parameters, PlanStatus.ACTIVE)
+    w = workout(
+        p.id,
+        date(2027, 1, 5),
+        SessionType.EASY,
+        Volume(10000, VolumeUnit.METRES),
+        IntensityRef.Z2,
+    )
+    with store.transaction() as tx:
+        tx.add_plan(athlete_id, p)
+        tx.save_workouts(p.id, [w])
+        tx.save_attachments(
+            athlete_id, [_attached("a", w, AttachmentStatus.CONFIRMED)], NOW
+        )
+        tx.save_note(athlete_id, "a", "premier jet", NOW)
+        tx.save_note(athlete_id, "a", "relu", NOW)
+    with store.transaction() as tx:
+        assert tx.note(athlete_id, "a") == "relu"
+        assert tx.note(athlete_id, "b") is None
+        tx.erase_trial_state(athlete_id)
+    with store.transaction() as tx:
+        assert tx.note(athlete_id, "a") is None

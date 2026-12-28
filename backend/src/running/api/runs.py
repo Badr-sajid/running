@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from running.api.problems import problems
 from running.api.services import S
-from running.application import feedback, feelings
+from running.application import feedback, feelings, notes
 from running.application.compliance import evaluate_compliances
 from running.application.run_detail import run_detail
 from running.application.run_list import last_feedback, recent_runs
@@ -313,3 +313,22 @@ def get_runs(s: S) -> RunsOut:
         last_feedback=_item(last) if last else None,
         runs=[_item(r) for r in recent_runs(s.store, athlete)],
     )
+
+
+class NoteIO(BaseModel):
+    """« Mes notes »: saved when the field is left (UX-DR38)."""
+
+    text: str
+
+
+@router.get("/runs/{icu_activity_id}/note", responses=problems(404))
+def get_note(icu_activity_id: str, s: S) -> NoteIO:
+    return NoteIO(text=notes.read_note(s.store, s.current_athlete(), icu_activity_id))
+
+
+@router.put("/runs/{icu_activity_id}/note", responses=problems(404, 422))
+def put_note(icu_activity_id: str, body: NoteIO, s: S) -> NoteIO:
+    kept = notes.save_note(
+        s.store, s.clock, s.current_athlete(), icu_activity_id, body.text
+    )
+    return NoteIO(text=kept)

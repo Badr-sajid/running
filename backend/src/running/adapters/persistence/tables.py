@@ -306,3 +306,16 @@ feedback = Table(
         ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
     ),
 )
+
+run_note = Table(
+    "run_note",
+    metadata,
+    Column("athlete_id", Uuid, primary_key=True),
+    Column("icu_activity_id", Text, primary_key=True),
+    Column("text", Text, nullable=False),
+    Column("updated_at", TS, nullable=False),
+    ForeignKeyConstraint(
+        ["athlete_id", "icu_activity_id"],
+        ["run_attachment.athlete_id", "run_attachment.icu_activity_id"],
+    ),
+)
