@@ -140,8 +140,11 @@ test('the analysis shows above the data, then its three parts', async () => {
   expect(screen.getByText('Bloc par Bloc')).toBeDefined() // the data stay readable
 
   vi.mocked(getFeedback).mockResolvedValue(answered(feedback()))
-  await act(async () => vi.advanceTimersByTime(POLL_MS))
-  expect(await screen.findByText('Point fort')).toBeDefined()
+  // The poll starts once the first answer is in: step until the next one shows.
+  await vi.waitFor(async () => {
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+    expect(screen.getByText('Point fort')).toBeDefined()
+  })
   expect(screen.getByText(/Jeudi, le seuil/)).toBeDefined()
 })
 
