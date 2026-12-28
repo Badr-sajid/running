@@ -783,3 +783,862 @@ fieldset.field {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
 }
+
+/* --- DESIGN.md § Components, aligned on the key mockups (UX review, v0.4.1) --- */
+.card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  margin-block: 0;
+}
+
+/* The Séance du jour and its siblings: the most important card is the roundest */
+.card--hero {
+  gap: 0;
+  border-radius: var(--radius-2xl);
+}
+
+.card--hero .card__title {
+  margin: var(--space-3) 0 6px;
+  font: var(--type-title-lg);
+  letter-spacing: var(--letter-tight);
+}
+
+.card--hero .card__title:first-child {
+  margin-top: 0;
+}
+
+.card--hero > .button-block,
+.card--hero > .button {
+  margin-top: var(--space-5);
+}
+
+.card--hero > .button + .button,
+.card--hero > .button-block + .button-block {
+  margin-top: var(--space-2);
+}
+
+.date-line {
+  font: var(--type-meta);
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+}
+
+.home-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-ink);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-background);
+  color: var(--color-ink-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
+.card .badge,
+.list .badge {
+  background: var(--color-background);
+}
+
+.badge--ok {
+  background: var(--color-success-soft) !important;
+  color: var(--color-success);
+}
+
+.badge--ko {
+  background: var(--color-warning-soft) !important;
+  color: var(--color-warning);
+}
+
+.stat-group {
+  display: flex;
+  gap: 26px;
+  margin: 18px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-group > div {
+  display: flex;
+  flex-direction: column;
+  font: var(--type-caption);
+  color: var(--color-ink-secondary);
+}
+
+.stat-group dt {
+  order: 2;
+}
+
+.stat-group dd {
+  margin: 0;
+  font: var(--type-metric-md);
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+}
+
+.why-line {
+  margin-top: var(--space-4);
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  font: var(--type-body-sm);
+  color: var(--color-ink-secondary);
+}
+
+.why-line b,
+.expected-feel b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.expected-feel {
+  font: var(--type-body-sm);
+  color: var(--color-ink-secondary);
+}
+
+.next-up {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.next-up .chip-type {
+  align-self: flex-start;
+}
+
+.name-sm {
+  font: var(--type-name-sm);
+  color: var(--color-ink);
+}
+
+.next-up .stat-group {
+  margin-top: var(--space-1);
+}
+
+.icon-button--calendar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+/* « Cette semaine · 2 / 4 séances » and the countdown */
+.week-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  font: var(--type-meta);
+  color: var(--color-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-card b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.week-progress {
+  gap: var(--space-2);
+}
+
+.week-progress__segment {
+  border-radius: var(--radius-full);
+}
+
+.week-progress__segment--done {
+  background: var(--color-primary);
+}
+
+.stack-10 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pending-row__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+}
+
+.list-row__value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sheets (DESIGN.md § Sheets): white, handle, title then content, scrolling inside */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+  padding: var(--space-6) var(--space-6) calc(env(safe-area-inset-bottom) + var(--space-7));
+  overflow-y: auto;
+  background: var(--color-surface);
+}
+
+.sheet:not([open]) {
+  display: none;
+}
+
+.sheet__handle {
+  flex: none;
+  align-self: center;
+  width: 38px;
+  height: 5px;
+  margin: -12px 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.sheet__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.sheet__subtitle {
+  font: var(--type-body-sm);
+  color: var(--color-ink-secondary);
+}
+
+.sheet .back-link {
+  margin: -8px 0 -4px;
+  background: none;
+  border: 0;
+  font: var(--type-link);
+  color: var(--color-primary-ink);
+  cursor: pointer;
+}
+
+/* A choice with its sub-label (Empêchement, Modifier) */
+.choice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: none;
+  text-align: left;
+  font: var(--type-body);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.choice-row__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choice-row__sub {
+  font: var(--type-body-sm);
+  color: var(--color-ink-secondary);
+}
+
+.choice-row__chevron {
+  color: var(--color-ink-secondary);
+  font-size: 18px;
+}
+
+.button-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--type-button);
+  color: var(--color-primary-ink);
+  cursor: pointer;
+}
+
+.button-pair {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.button-pair > * {
+  flex: 1;
+}
+
+.field__input--static {
+  display: block;
+  color: var(--color-ink);
+}
+
+/* Days to move to (chip-choice): round, weekday + date, one active */
+.day-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.day-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: var(--type-caption);
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.day-chip[aria-disabled='true'] {
+  opacity: 0.6;
+  border-color: var(--color-border);
+  background: var(--color-background);
+  color: var(--color-ink-secondary);
+  cursor: default;
+}
+
+.day-chip--current {
+  border-style: dashed;
+}
+
+.day-chip--on {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-ink);
+}
+
+.day-chip--on > span:first-child::before {
+  content: '✓ ';
+}
+
+/* Section de semaine (DESIGN.md § Plan et Bilan) */
+.week-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-section {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.week-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.week-section__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-label);
+  color: var(--color-ink);
+}
+
+.week-section__title small {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+}
+
+.week-section__volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-body-sm);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.week-section__volume b {
+  font-weight: 600;
+}
+
+.caret {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  border-right: 2px solid var(--color-ink-secondary);
+  border-bottom: 2px solid var(--color-ink-secondary);
+  transform: rotate(-45deg);
+}
+
+.caret--open {
+  margin-top: -4px;
+  transform: rotate(45deg);
+}
+
+.week-section__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 10px var(--space-4);
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.session-row__day {
+  flex: none;
+  width: 40px;
+  font: var(--type-caption);
+  color: var(--color-ink-secondary);
+  line-height: 1.25;
+}
+
+.session-row__day b {
+  display: block;
+  font: var(--type-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.session-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font: var(--type-body);
+  color: var(--color-ink);
+  line-height: 1.3;
+}
+
+.session-row__main small {
+  font: var(--type-detail);
+  color: var(--color-ink-secondary);
+}
+
+/* Barre d'action fixe: white, a hairline on top, no shadow */
+.action-bar {
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding: var(--space-4) var(--page-gutter);
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-surface);
+  box-shadow: none;
+}
+
+.button-text--center {
+  align-self: center;
+}
+
+.stack-10 > .button-text {
+  align-self: center;
+}
+
+.body-sm {
+  font: var(--type-body-sm);
+  color: var(--color-ink-secondary);
+}
+
+.button-text--start {
+  align-self: flex-start;
+}
+
+/* Blocs (bloc-row) in one card */
+.bloc-card {
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.bloc-card ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bloc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--color-border);
+  font: var(--type-body-sm);
+  color: var(--color-ink);
+}
+
+.bloc-card > li:first-child,
+.bloc-card > li:first-child > .bloc-row,
+.bloc-repeat > ol > li:first-child {
+  border-top: 0;
+}
+
+.bloc-row__name small,
+.bloc-row__target small {
+  display: block;
+  font: var(--type-detail);
+  color: var(--color-ink-secondary);
+}
+
+.bloc-row__target {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bloc-row__target strong {
+  font-weight: 600;
+}
+
+.bloc-repeat {
+  padding: 11px 0 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.bloc-repeat__count {
+  font: var(--type-label);
+  color: var(--color-ink-secondary);
+}
+
+.bloc-repeat > ol {
+  padding-left: var(--space-3);
+}
+
+.screen-header .badge {
+  background: var(--color-skeleton);
+}
+
+.section-label--ink {
+  color: var(--color-ink);
+}
+
+/* Séances touchées (change-list) */
+.change-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+}
+
+.change-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change-row {
+  display: flex;
+  gap: var(--space-3);
+  padding: 6px 0;
+  font: var(--type-body-sm);
+  color: var(--color-ink);
+}
+
+.change-row__day {
+  flex: none;
+  width: 3.2rem;
+  color: var(--color-ink-secondary);
+  font-weight: 600;
+}
+
+.change-row__before {
+  color: var(--color-ink-secondary);
+}
+
+.change-row b {
+  font-weight: 600;
+}
+
+.sheet > .button-text {
+  align-self: center;
+}
+
+.day-chip--wide {
+  padding-inline: var(--space-4);
+}
+
+/* « Mon avis (IA) » (ai-card) */
+.ai-card {
+  gap: var(--space-2);
+}
+
+.ai-card__title {
+  font: var(--type-caption);
+  color: var(--color-ink-secondary);
+}
+
+.ai-card .feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-card .feedback > div {
+  font: var(--type-body);
+  color: var(--color-ink-body);
+}
+
+.ai-card .feedback dt {
+  display: inline;
+  margin: 0;
+  font: var(--type-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ai-card .feedback dt::after {
+  content: ' — ';
+  font-weight: 400;
+  color: var(--color-ink-body);
+}
+
+.ai-card .feedback dd {
+  display: inline;
+}
+
+.ai-card__pending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-body);
+  color: var(--color-ink-body);
+}
+
+.pulse-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.skeleton-line {
+  display: block;
+  height: 10px;
+  margin-top: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--color-skeleton);
+}
+
+.skeleton-line--short {
+  width: 60%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot,
+  .steps__dot {
+    animation: none;
+  }
+}
+
+/* « Tes données »: 2 tiles under the main figure */
+.metric-tiles {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.metric-tile {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--tile-padding);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font: var(--type-micro);
+  color: var(--color-ink-secondary);
+}
+
+.metric-tile strong {
+  font: var(--type-metric-sm);
+  color: var(--color-ink);
+}
+
+.bloc-row__target .verdict {
+  display: block;
+  font: var(--type-caption);
+}
+
+/* large text: the tiles go one per line */
+.metric-tiles {
+  flex-wrap: wrap;
+}
+
+.metric-tile {
+  min-width: 8rem;
+}
+
+a.button-text {
+  text-decoration: none;
+}
+
+/* day chips of the forms: the check sits above the day, as on the mockups */
+.chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.chip__check {
+  font-size: 10px;
+}
+
+/* selects look like the other fields (no native chrome) */
+select.field__input {
+  appearance: none;
+  -webkit-appearance: none;
+  color: var(--color-ink);
+}
+
+.disabled-reason {
+  text-align: center;
+}
+
+/* Bilan: tiles carry a small unit, Ressentis in three columns */
+.metric-tile small,
+.metric-xl small {
+  font: var(--type-caption);
+  font-weight: 400;
+  color: var(--color-ink-secondary);
+}
+
+.feelings-card {
+  flex-direction: row;
+  justify-content: space-around;
+  margin: 0;
+  list-style: none;
+}
+
+.feelings-card li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font: var(--type-caption);
+  color: var(--color-ink-secondary);
+}
+
+.feelings-card strong {
+  font: var(--type-metric-sm);
+  color: var(--color-ink);
+}
+
+/* Plan proposé: no tab bar (EXPERIENCE: « Partout sauf … Plan proposé ») */
+.screen:has(.no-tabs) ~ .tab-bar {
+  display: none;
+}
+
+.screen:has(.no-tabs) .action-bar {
+  bottom: env(safe-area-inset-bottom);
+}
+
+.screen--tabbed:has(.no-tabs) {
+  padding-bottom: var(--space-6);
+}
+
+.method-card__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.method-card .why-line {
+  margin-top: var(--space-2);
+}
+
+.method-card__name span {
+  font: var(--type-caption);
+  color: var(--color-ink-secondary);
+}
+
+.method-card__name strong {
+  font: var(--type-title-md);
+  color: var(--color-ink);
+}

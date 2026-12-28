@@ -3,9 +3,13 @@ import { moveWorkout, readMoveOptions, type DayOptionOut, type WorkoutOut } from
 import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
 import { useResource } from '../data/useResource'
-import { dayMonth, weekdayDayMonth } from '../format'
+import { dayMonth, fullDay, weekdayDayMonth } from '../format'
 import PrimaryButton from '../ui/PrimaryButton'
 import SecondaryButton from '../ui/SecondaryButton'
+import Sheet from '../ui/Sheet'
+
+const shortWeekday = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short' })
 
 type Props = { workout: WorkoutOut; onMoved: (next: WorkoutOut, notes: string[]) => void; onClose: () => void }
 
@@ -44,12 +48,15 @@ export default function MoveSheet({ workout, onMoved, onClose }: Props) {
     )
   }
   const blocking = chosen?.judged.blocking[0]
-  const disabledReason = !chosen ? 'Choisis un jour.' : blocking ? `Plafond de sécurité : ${blocking}` : offlineReason(reach)
+  const disabledReason = !chosen ? 'Choisis un jour.' : blocking ? 'Choisis un autre jour pour enregistrer.' : offlineReason(reach)
   return (
-    <section className="section" aria-labelledby="move-title">
-      <h2 id="move-title" className="section-label">
-        Déplacer « {workout.name} »
-      </h2>
+    <Sheet title="Déplacer une séance" onClose={onClose}>
+      <p className="field">
+        <span className="field__label">Quelle séance ?</span>
+        <span className="field__input field__input--static">
+          {workout.name} · {weekdayDayMonth(workout.day)}
+        </span>
+      </p>
       {o && (
         <>
           <div className="week-nav">
@@ -62,7 +69,7 @@ export default function MoveSheet({ workout, onMoved, onClose }: Props) {
             >
               ‹
             </button>
-            <span className="body">Semaine du {dayMonth(o.week)}</span>
+            <span className="field__label">Nouveau jour · semaine du {dayMonth(o.week)}</span>
             <button
               type="button"
               className="icon-button"
@@ -73,34 +80,48 @@ export default function MoveSheet({ workout, onMoved, onClose }: Props) {
               ›
             </button>
           </div>
-          <ul className="list" aria-label="Jours possibles">
-            {o.days.map((d) => (
-              <li key={d.day}>
+          <div className="day-chips" role="radiogroup" aria-label="Nouveau jour">
+            {o.days.map((d) => {
+              const chosenHere = chosen?.day === d.day
+              const why = d.state === 'current' ? 'jour actuel' : d.reason
+              return (
                 <button
+                  key={d.day}
                   type="button"
-                  className={`list-row day-option${chosen?.day === d.day ? ' day-option--chosen' : ''}`}
-                  aria-pressed={chosen?.day === d.day}
-                  disabled={d.state !== 'possible'}
-                  onClick={() => setChosen(d)}
+                  role="radio"
+                  aria-checked={chosenHere}
+                  aria-disabled={d.state !== 'possible' ? 'true' : undefined}
+                  aria-label={`${fullDay(d.day)}${d.state !== 'possible' && why ? `, ${why}` : ''}`}
+                  className={`day-chip${chosenHere ? ' day-chip--on' : ''}${d.state === 'current' ? ' day-chip--current' : ''}`}
+                  onClick={() => d.state === 'possible' && setChosen(d)}
                 >
-                  <span className="list-row__label">{weekdayDayMonth(d.day)}</span>
-                  <span className="list-row__sub">
-                    {d.state === 'current' ? 'Jour actuel' : d.reason}
-                    {d.judged.blocking.length > 0 && '⛔ plafond de sécurité'}
-                    {d.judged.blocking.length === 0 && d.judged.warnings.length > 0 && '⚠️ volume de la semaine'}
-                  </span>
+                  <span>{shortWeekday(d.day)}</span>
+                  <span>{Number(d.day.slice(8, 10))}</span>
                 </button>
-              </li>
-            ))}
-          </ul>
+              )
+            })}
+          </div>
+          <p className="sheet__subtitle">Grisé : jour déjà occupé ou passé.</p>
         </>
       )}
       {chosen &&
-        [...chosen.judged.warnings, ...chosen.judged.infos].map((note) => (
-          <p key={note} className="meta" role="note">
+        chosen.judged.warnings.map((note) => (
+          <p key={note} className="banner banner--warning" role="status">
+            <span aria-hidden="true">⚠️ </span>
             {note}
           </p>
         ))}
+      {chosen &&
+        chosen.judged.infos.map((note) => (
+          <p key={note} className="sheet__subtitle" role="status">
+            {note}
+          </p>
+        ))}
+      {blocking && (
+        <p role="alert" className="banner banner--warning">
+          <b>⚠️ {blocking}</b>
+        </p>
+      )}
       {refusal && (
         <p role="alert" className="banner banner--warning">
           {refusal}
@@ -109,7 +130,7 @@ export default function MoveSheet({ workout, onMoved, onClose }: Props) {
       <PrimaryButton onPress={save} busy={busy} disabledReason={disabledReason}>
         Enregistrer
       </PrimaryButton>
-      <SecondaryButton onPress={onClose}>Fermer</SecondaryButton>
-    </section>
+      <SecondaryButton onPress={onClose}>Annuler</SecondaryButton>
+    </Sheet>
   )
 }

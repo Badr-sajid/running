@@ -21,6 +21,7 @@ from running.application import (
 from running.application.cap_warning import plan_cap_warnings
 from running.application.run_detail import run_of_workout
 from running.application.run_list import RunItem, free_runs_by_week
+from running.domain.compliance import flatten
 from running.domain.hr_zones import to_five
 from running.domain.intensity import IntensityRef, approx_pace
 from running.domain.parameters import Parameters
@@ -34,6 +35,7 @@ from running.domain.session import (
     VolumeUnit,
 )
 from running.domain.vdot import LIMITS
+from running.domain.workout import StepKind
 
 router = APIRouter()
 Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -128,6 +130,12 @@ class WorkoutSummary(BaseModel):
     status: str
     # ⚠️ grown past the per-run cap after a missed Séance (story 4.10), one line
     cap_warning: str | None = None
+    # The card's « Pourquoi cette séance » and its main target (UX-DR card-seance):
+    # the pace of the first fast Bloc, else the heart rate of the main Bloc.
+    why: str | None = None
+    target_pace: "PaceOut | None" = None
+    target_hr_low: int | None = None
+    target_hr_high: int | None = None
 
 
 class FreeRunOut(BaseModel):
@@ -218,6 +226,9 @@ class ActiveOut(BaseModel):
     next: WorkoutSummary | None
     week_done: int  # progress of the week: réalisées over planned (UX-DR29)
     week_total: int
+    # The countdown « 10 km · 31 janvier · J-33 » (UX-DR countdown)
+    goal_distance_m: int = 0
+    goal_race: bool = False
     awaiting_race: bool = False  # « J'attends ta dernière course » (story 5.3)
 
 
@@ -344,7 +355,23 @@ def _summary(
         duration_s=w.duration_s,
         status=w.status.value,
         cap_warning=(warnings or {}).get(w.id),
+        why=w.justification,
+        **_main_target(w),
     )
+
+
+def _main_target(w: StoredWorkout) -> dict:
+    """The one target the card shows: the work Blocs, the fast one first."""
+    steps = flatten(w.blocks)
+    work = [x for x in steps if x.kind is StepKind.ACTIVE] or steps
+    paced = [x for x in work if x.pace is not None]
+    if paced:
+        fast = min(paced, key=lambda x: x.pace.low)  # type: ignore[union-attr]
+        return {"target_pace": _pace(fast.pace.low, fast.pace.high)}  # type: ignore[union-attr]
+    longest = max(work, key=lambda x: x.duration_s or x.distance_m or 0, default=None)
+    if longest is None or longest.hr is None:
+        return {}
+    return {"target_hr_low": longest.hr.low, "target_hr_high": longest.hr.high}
 
 
 def _step(step: PlannedStep, threshold: int, p: Parameters) -> StepOut:
@@ -590,6 +617,8 @@ def get_plan_state(s: S) -> PlanStateOut:
             else None,
             week_done=active.week_done,
             week_total=active.week_total,
+            goal_distance_m=active.goal.goal.distance_m,
+            goal_race=active.goal.goal.race,
             awaiting_race=active.awaiting_race,
         )
         if active
@@ -994,6 +1023,7 @@ class RecordOut(BaseModel):
     distance_m: int
     time_s: int
     day: date
+    previous_s: int | None = None  # the record it beat
 
 
 class FreeRunLine(BaseModel):
@@ -1029,6 +1059,7 @@ class ReviewOut(BaseModel):
     feelings: dict[str, int]
     free_runs: list[FreeRunLine]
     partial: bool  # intervals.icu did not answer: the runs received only
+    respected: int | None = None  # None on a Bilan frozen before it was counted
 
 
 @router.get("/plans/{plan_id}/review", responses=problems(404, 409))
@@ -1074,6 +1105,7 @@ def get_review(plan_id: UUID, s: S) -> ReviewOut:
             for f in r.free_runs
         ],
         partial=r.partial,
+        respected=r.respected,
     )
 
 

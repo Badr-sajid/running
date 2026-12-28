@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
 import {
@@ -13,9 +13,9 @@ import {
   type ProposalOut,
   type SickOut,
 } from '../data/proposals'
-import { fullDay } from '../format'
-import PrimaryButton from '../ui/PrimaryButton'
+import { fullDay, todayIso } from '../format'
 import SecondaryButton from '../ui/SecondaryButton'
+import Sheet from '../ui/Sheet'
 import ProposalSheet from './ProposalSheet'
 
 // onStop: « Autre › Arrêter le plan », where the Plan can be stopped.
@@ -94,6 +94,7 @@ export default function Impediment({ onChanged, onStop }: Props) {
     request().then(
       (next) => {
         setBusy(false)
+        setStep('closed') // one sheet at a time: the proposal takes its place
         setProposal(next)
       },
       (error: unknown) => {
@@ -109,89 +110,101 @@ export default function Impediment({ onChanged, onStop }: Props) {
     onChanged()
   }
   const w = target?.workout
+  const shut = () => setStep('closed')
+  const back = () => setStep('menu')
+  const note = message && (
+    <p className="banner banner--warning" role="alert">
+      {message}
+    </p>
+  )
   return (
-    <section className="section" aria-label="Empêchement">
-      {message && (
+    <>
+      {message && step === 'closed' && (
         <p className="meta" role="status">
           {message}
         </p>
       )}
-      {step === 'closed' && <SecondaryButton onPress={() => setStep('menu')}>Empêchement</SecondaryButton>}
+      <SecondaryButton onPress={() => setStep('menu')}>Empêchement</SecondaryButton>
       {step === 'menu' && (
-        <div className="action-bar">
-          <SecondaryButton onPress={lastMinute} busy={busy}>
-            Dernière minute
-          </SecondaryButton>
-          <SecondaryButton onPress={sickQuestion} busy={busy}>
-            Malade
-          </SecondaryButton>
-          <SecondaryButton onPress={injuryQuestion} busy={busy}>
-            Blessé
-          </SecondaryButton>
-          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
-        </div>
+        <Sheet title="Qu’est-ce qui t’empêche ?" onClose={shut}>
+          <ul className="list">
+            <Choice label="Dernière minute" sub="Annuler ou déplacer la séance" onPress={lastMinute} busy={busy} />
+            <Choice label="Malade" sub="Adapter les prochains jours" onPress={sickQuestion} busy={busy} />
+            <Choice label="Blessé" sub="Adapter ou mettre le plan en pause" onPress={injuryQuestion} busy={busy} />
+          </ul>
+          <SecondaryButton onPress={shut}>Annuler</SecondaryButton>
+          {note}
+        </Sheet>
       )}
       {step === 'question' && (
-        <div className="action-bar">
+        <Sheet
+          title={w ? `${w.name} ${w.day === todayIso() ? 'd’aujourd’hui' : `du ${fullDay(w.day)}`} : annuler ou déplacer ?` : 'Dernière minute'}
+          onClose={shut}
+          onBack={back}
+        >
           {w ? (
             <>
-              <p className="body">
-                « {w.name} » du {fullDay(w.day)} : l’annuler ou la déplacer ?
-              </p>
-              <PrimaryButton onPress={() => answer('cancel')} busy={busy} disabledReason={offlineReason(reach)}>
-                L’annuler
-              </PrimaryButton>
-              <SecondaryButton onPress={() => answer('move')}>La déplacer</SecondaryButton>
+              <SecondaryButton onPress={() => answer('cancel')} busy={busy} disabledReason={offlineReason(reach)}>
+                Annuler
+              </SecondaryButton>
+              <SecondaryButton onPress={() => answer('move')} busy={busy}>
+                Déplacer
+              </SecondaryButton>
             </>
           ) : (
             <p className="body">{target?.none_reason}</p>
           )}
-          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
-        </div>
+          {note}
+        </Sheet>
       )}
       {step === 'sick' && sick && (
-        <div className="action-bar">
+        <Sheet
+          title="Fièvre ou symptômes sous le cou ?"
+          subtitle="Toux grasse ou poitrine encombrée, courbatures généralisées, troubles digestifs."
+          onClose={shut}
+          onBack={back}
+        >
           <p className="banner banner--warning" role="note">
+            <span aria-hidden="true">⚠️ </span>
             {sick.alarm_signs}
           </p>
-          <p className="body">As-tu de la fièvre, ou des symptômes sous le cou (toux, courbatures, ventre) ?</p>
-          <PrimaryButton onPress={() => declare(true, null)} busy={busy} disabledReason={offlineReason(reach)}>
+          <SecondaryButton onPress={() => declare(true, null)} busy={busy} disabledReason={offlineReason(reach)}>
             Oui
-          </PrimaryButton>
-          <SecondaryButton onPress={() => declare(false, null)}>Non</SecondaryButton>
-          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
-        </div>
+          </SecondaryButton>
+          <SecondaryButton onPress={() => declare(false, null)} busy={busy}>
+            Non
+          </SecondaryButton>
+          {note}
+        </Sheet>
       )}
       {step === 'sick-today' && sick?.today && (
-        <div className="action-bar">
-          <p className="body">« {sick.today.name} » aujourd’hui : la raccourcir d’un tiers en footing, ou l’annuler ?</p>
-          <PrimaryButton onPress={() => declare(false, 'shorten')} busy={busy} disabledReason={offlineReason(reach)}>
+        <Sheet title={`${sick.today.name} d’aujourd’hui : la raccourcir ou l’annuler ?`} onClose={shut} onBack={() => setStep('sick')}>
+          <p className="sheet__subtitle">Raccourcie d’un tiers, en footing.</p>
+          <SecondaryButton onPress={() => declare(false, 'shorten')} busy={busy} disabledReason={offlineReason(reach)}>
             La raccourcir
-          </PrimaryButton>
-          <SecondaryButton onPress={() => declare(false, 'cancel')}>L’annuler</SecondaryButton>
-          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
-        </div>
+          </SecondaryButton>
+          <SecondaryButton onPress={() => declare(false, 'cancel')} busy={busy}>
+            L’annuler
+          </SecondaryButton>
+          {note}
+        </Sheet>
       )}
       {step === 'injury' && injury && (
-        <fieldset className="action-bar">
-          <legend className="body">Ta douleur est…</legend>
-          {injury.levels.map((level) => (
-            <div key={level.value} className="field">
-              <SecondaryButton onPress={() => hurt(level.value)} busy={busy}>
-                {level.label}
-              </SecondaryButton>
-              <p className="meta">{level.criteria}</p>
-            </div>
-          ))}
-          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
-        </fieldset>
+        <Sheet title="Comment est la douleur ?" onClose={shut} onBack={back}>
+          <ul className="list">
+            {injury.levels.map((level) => (
+              <Choice key={level.value} label={level.label} sub={level.criteria} onPress={() => hurt(level.value)} busy={busy} />
+            ))}
+          </ul>
+          <SecondaryButton onPress={shut}>Annuler</SecondaryButton>
+          {note}
+        </Sheet>
       )}
       {step === 'injury-other' && (
-        <div className="action-bar">
-          <p className="body">Mettre ton Plan en pause, ou l’arrêter ?</p>
-          <PrimaryButton onPress={() => propose(() => proposeInjury('suspend'))} busy={busy} disabledReason={offlineReason(reach)}>
-            Mettre en pause
-          </PrimaryButton>
+        <Sheet title="Suspendre ou annuler le plan ?" onClose={shut} onBack={() => setStep('injury')}>
+          <SecondaryButton onPress={() => propose(() => proposeInjury('suspend'))} busy={busy} disabledReason={offlineReason(reach)}>
+            Suspendre le plan
+          </SecondaryButton>
           {onStop ? (
             <SecondaryButton
               onPress={() => {
@@ -199,13 +212,13 @@ export default function Impediment({ onChanged, onStop }: Props) {
                 onStop()
               }}
             >
-              Arrêter le plan
+              Annuler le plan
             </SecondaryButton>
           ) : (
-            <p className="meta">Pour l’arrêter : Plan › Arrêter le plan.</p>
+            <p className="meta">Pour l’annuler : Plan actuel › Arrêter le plan.</p>
           )}
-          <SecondaryButton onPress={() => setStep('closed')}>Fermer</SecondaryButton>
-        </div>
+          {note}
+        </Sheet>
       )}
       {proposal && (
         <ProposalSheet
@@ -214,6 +227,32 @@ export default function Impediment({ onChanged, onStop }: Props) {
           onLater={() => close('Proposition en attente : retrouve-la sur l’Accueil jusqu’à minuit.')}
         />
       )}
-    </section>
+    </>
+  )
+}
+
+function Choice({ label, sub, onPress, busy }: { label: string; sub: string; onPress: () => void; busy?: boolean }) {
+  const subId = useId()
+  return (
+    <li>
+      <button
+        type="button"
+        className="choice-row"
+        aria-label={label}
+        aria-describedby={subId}
+        aria-disabled={busy ? 'true' : undefined}
+        onClick={() => !busy && onPress()}
+      >
+        <span className="choice-row__text">
+          <span>{label}</span>
+          <span id={subId} className="choice-row__sub">
+            {sub}
+          </span>
+        </span>
+        <span className="choice-row__chevron" aria-hidden="true">
+          ›
+        </span>
+      </button>
+    </li>
   )
 }

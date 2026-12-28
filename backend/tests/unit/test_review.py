@@ -104,6 +104,20 @@ def test_the_bilan_counts_volume_seances_feelings_and_free_runs() -> None:
     assert [f.icu_activity_id for f in r.free_runs] == ["free"]
     assert (r.ctl_start, r.ctl_end) == (31.5, 34.0)
     assert r.chrono_s is None  # a target date without effort on the distance
+    assert r.respected == 0  # no Conformité computed in this world
+
+
+def test_a_bilan_frozen_before_the_respected_count_still_reads() -> None:
+    from running.domain.review import Review
+
+    world, _ = ended_world()
+    for rid in ("r1", "r2", "free"):
+        give(world, rid)
+    raw = bilan(world).to_json()
+    del raw["respected"]
+    for e in raw["records"]:
+        e.pop("previous_s", None)
+    assert Review.from_json(raw).respected is None
 
 
 def test_the_bilan_is_frozen_once() -> None:
@@ -152,6 +166,7 @@ def test_a_race_shows_its_chrono_and_records_are_kept() -> None:
     r = bilan(world)
     assert r.chrono_s == 2650
     assert [(e.distance_m, e.time_s) for e in r.records] == [(5000, 1250)]
+    assert r.records[0].previous_s == 1300  # the record it beat, for « contre »
 
 
 def test_the_history_lists_closed_plans_newest_first() -> None:

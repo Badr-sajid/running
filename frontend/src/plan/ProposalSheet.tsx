@@ -15,19 +15,31 @@ type Props = {
   onLater: () => void
 }
 
+const short = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00`)
+  return `${d.toLocaleDateString('fr-FR', { weekday: 'short' })} ${d.getDate()}`
+}
+
+// « jeu. 14 · Footing 8 km → annulée » (change-list): before in grey, after in ink.
 function Change({ change }: { change: ProposalOut['changes'][number] }) {
-  const before = `${change.name} · ${fullDay(change.day)} · ${km(change.distance_m)}`
   const after =
     change.after_day === null
-      ? 'Annulée'
-      : `${change.after_name ?? change.name} · ${fullDay(change.after_day)} · ${km(change.after_distance_m ?? change.distance_m)}`
+      ? 'annulée'
+      : change.after_day !== change.day
+        ? `${short(change.after_day)} · ${change.after_name ?? change.name}`
+        : (change.after_name ?? km(change.after_distance_m ?? change.distance_m))
   return (
-    <li className="proposal-change">
-      <span className="list-row__sub">Avant : {before}</span>
-      <span className="list-row__label">Après : {after}</span>
+    <li className="change-row">
+      <span className="change-row__day">{short(change.day)}</span>
+      <span>
+        <span className="change-row__before">{change.name}</span> <span aria-hidden="true">→</span>
+        <span className="visually-hidden">devient</span> <b>{after}</b>
+      </span>
     </li>
   )
 }
+
+const VISIBLE = 5
 
 // A proposal (FR19, UX-DR26): its why and the Séances touched, before and after,
 // then « Confirmer », « Refuser » or « Décider plus tard ». Nothing changes before
@@ -39,6 +51,7 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
   const [shown, setShown] = useState(proposal)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
   const { push } = useNavigation()
   // The advice to revise the Plan (story 7.9, UX-DR27): « Revoir le plan » or
   // « Fermer »; a swipe or a tap on the veil closes it too.
@@ -115,24 +128,35 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
         if (advice && event.target === dialog.current) close()
       }}
     >
+      <span className="sheet__handle" aria-hidden="true" />
       <h2 id="proposal-title" ref={title} tabIndex={-1} className="title-md">
         {shown.subject}
       </h2>
-      <p className="body">{shown.why}</p>
+      <p className="expected-feel">
+        <b>Pourquoi</b> — {shown.why}
+      </p>
       {shown.ends_on && <p className="meta">Jusqu’au {fullDay(shown.ends_on)}.</p>}
+      {shown.expires_on && <p className="section-label section-label--ink">À décider aujourd’hui</p>}
       {paces && (
         <p className="body">
           Seuil d’allure : <Spoken said={pace(shown.threshold_from_s_per_km!)} /> → <Spoken said={pace(shown.threshold_to_s_per_km!)} />
         </p>
       )}
       {shown.changes.length > 0 && (
-        <ul className="list" aria-label="Séances touchées">
-          {shown.changes.map((c) => (
-            <Change key={c.workout_id} change={c} />
-          ))}
-        </ul>
+        <div className="change-list">
+          <ul aria-label="Séances touchées">
+            {(all ? shown.changes : shown.changes.slice(0, VISIBLE)).map((c) => (
+              <Change key={c.workout_id} change={c} />
+            ))}
+          </ul>
+          {!all && shown.changes.length > VISIBLE && (
+            <button type="button" className="button-text button-text--start" aria-expanded={false} onClick={() => setAll(true)}>
+              {shown.changes.length - VISIBLE === 1 ? 'Voir la suivante' : `Voir les ${shown.changes.length - VISIBLE} autres`}
+            </button>
+          )}
+        </div>
       )}
-      {shown.expires_on && <p className="caption">Valable jusqu’à ce soir minuit.</p>}
+      {shown.expires_on && <p className="sheet__subtitle">Valable jusqu’à ce soir minuit.</p>}
       {note && (
         <p role="alert" className="banner banner--warning">
           {note}
@@ -144,6 +168,9 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
             Revoir le plan
           </PrimaryButton>
           <SecondaryButton onPress={close}>Fermer</SecondaryButton>
+          <p className="sheet__subtitle">
+            Si tu fermes, je ne te le redemanderai pas pour cette période. « Revoir le plan » reste dans Plan actuel.
+          </p>
         </>
       ) : (
         <>
@@ -153,7 +180,9 @@ export default function ProposalSheet({ proposal, onDone, onLater }: Props) {
             </PrimaryButton>
           )}
           <SecondaryButton onPress={refuse}>Refuser</SecondaryButton>
-          <SecondaryButton onPress={later}>Décider plus tard</SecondaryButton>
+          <button type="button" className="button-text" onClick={later}>
+            Décider plus tard
+          </button>
         </>
       )}
     </dialog>

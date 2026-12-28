@@ -39,29 +39,40 @@ export default function FeedbackPanel({ runId }: { runId: string }) {
   }
 
   return (
-    <section className="section" aria-labelledby="feedback" aria-live="polite">
-      <h2 id="feedback" className="section-label">
-        Mon avis (IA)
+    <section className="card ai-card" aria-labelledby="feedback" aria-live="polite">
+      <h2 id="feedback" className="ai-card__title">
+        {!generating && f && f.status !== 'ready' && f.status !== 'failed' ? 'Mon avis (IA) · avis indisponible' : 'Mon avis (IA)'}
       </h2>
       {!f || generating ? (
-        <p className="meta" aria-busy="true">
-          Analyse en cours…
-        </p>
+        <div aria-busy="true">
+          <p className="ai-card__pending">
+            <span className="pulse-dot" aria-hidden="true" />
+            Analyse en cours…
+          </p>
+          <span className="skeleton-line" aria-hidden="true" />
+          <span className="skeleton-line skeleton-line--short" aria-hidden="true" />
+        </div>
       ) : f.status === 'ready' ? (
         <dl className="feedback">
-          <dt>Point fort</dt>
-          <dd>{f.strength}</dd>
-          <dt>À améliorer</dt>
-          <dd>{f.improvement}</dd>
-          <dt>Pour la suite</dt>
-          <dd>{f.consequence}</dd>
+          <div>
+            <dt>Point fort</dt>
+            <dd>{f.strength}</dd>
+          </div>
+          <div>
+            <dt>À améliorer</dt>
+            <dd>{f.improvement}</dd>
+          </div>
+          <div>
+            <dt>Pour la suite</dt>
+            <dd>{f.consequence}</dd>
+          </div>
         </dl>
       ) : (
         <>
           <p className="body">
-            {f.status === 'failed' && f.failure_cause === 'technical' ? 'Erreur d’analyse.' : 'Avis indisponible.'}
-            {' '}
-            Tes données et ta Conformité restent valables.
+            {f.status === 'failed' && f.failure_cause === 'technical'
+              ? 'Erreur d’analyse : je n’ai pas pu analyser ta course. Tes données restent justes.'
+              : 'Avis indisponible pour cette séance. Tes données restent justes.'}
           </p>
           {error && (
             <p role="alert" className="banner banner--warning">
@@ -74,9 +85,14 @@ export default function FeedbackPanel({ runId }: { runId: string }) {
             </SecondaryButton>
           )}
           {f.status === 'failed' && (
-            <SecondaryButton onPress={() => act(() => stopFeedback(runId))} busy={busy} disabledReason={offlineReason(reach)}>
+            <button
+              type="button"
+              className="button-text"
+              aria-disabled={busy || offlineReason(reach) ? 'true' : undefined}
+              onClick={() => !busy && !offlineReason(reach) && act(() => stopFeedback(runId))}
+            >
               Arrêter l’analyse
-            </SecondaryButton>
+            </button>
           )}
         </>
       )}

@@ -82,7 +82,7 @@ async function openDone() {
   )
   vi.mocked(getWorkout).mockResolvedValue(answered(detail))
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Voir la séance' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir le détail' }))
 }
 
 test('each Bloc says its verdict in words, then the figures and the State of the day', async () => {
@@ -94,7 +94,7 @@ test('each Bloc says its verdict in words, then the figures and the State of the
   expect(screen.getByText('hors cible')).toBeDefined()
   expect(screen.getByText('non jugé')).toBeDefined()
   expect(screen.getByText('Température non disponible')).toBeDefined()
-  expect(screen.getByText('Allure des Blocs rapides')).toBeDefined()
+  expect(screen.getByText(/^Allure des Blocs rapides/)).toBeDefined()
   expect(screen.getByText('9 km')).toBeDefined()
   const link = screen.getByRole('link', { name: 'Voir dans intervals.icu' })
   expect(link.getAttribute('href')).toBe('https://intervals.icu/activities/i70')

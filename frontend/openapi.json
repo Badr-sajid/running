@@ -3010,6 +3010,16 @@
             "type": "integer",
             "title": "Week Total"
           },
+          "goal_distance_m": {
+            "type": "integer",
+            "title": "Goal Distance M",
+            "default": 0
+          },
+          "goal_race": {
+            "type": "boolean",
+            "title": "Goal Race",
+            "default": false
+          },
           "awaiting_race": {
             "type": "boolean",
             "title": "Awaiting Race",
@@ -5918,30 +5928,6 @@
         ],
         "title": "PublicationOut"
       },
-      "RecordOut": {
-        "properties": {
-          "distance_m": {
-            "type": "integer",
-            "title": "Distance M"
-          },
-          "time_s": {
-            "type": "integer",
-            "title": "Time S"
-          },
-          "day": {
-            "type": "string",
-            "format": "date",
-            "title": "Day"
-          }
-        },
-        "type": "object",
-        "required": [
-          "distance_m",
-          "time_s",
-          "day"
-        ],
-        "title": "RecordOut"
-      },
       "RecordsOut": {
         "properties": {
           "basis": {
@@ -5966,7 +5952,7 @@
           },
           "efforts": {
             "items": {
-              "$ref": "#/components/schemas/RecordOut"
+              "$ref": "#/components/schemas/running__api__app__RecordOut"
             },
             "type": "array",
             "title": "Efforts"
@@ -6150,7 +6136,7 @@
           },
           "records": {
             "items": {
-              "$ref": "#/components/schemas/RecordOut"
+              "$ref": "#/components/schemas/running__api__plans__RecordOut"
             },
             "type": "array",
             "title": "Records"
@@ -6172,6 +6158,17 @@
           "partial": {
             "type": "boolean",
             "title": "Partial"
+          },
+          "respected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respected"
           }
         },
         "type": "object",
@@ -7279,6 +7276,49 @@
             ],
             "title": "Cap Warning"
           },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "target_pace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_hr_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Hr Low"
+          },
+          "target_hr_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Hr High"
+          },
           "plan_id": {
             "type": "string",
             "format": "uuid",
@@ -7418,6 +7458,49 @@
               }
             ],
             "title": "Cap Warning"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "target_pace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_hr_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Hr Low"
+          },
+          "target_hr_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Hr High"
           }
         },
         "type": "object",
@@ -7433,6 +7516,65 @@
           "status"
         ],
         "title": "WorkoutSummary"
+      },
+      "running__api__app__RecordOut": {
+        "properties": {
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "time_s": {
+            "type": "integer",
+            "title": "Time S"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "time_s",
+          "day"
+        ],
+        "title": "RecordOut"
+      },
+      "running__api__plans__RecordOut": {
+        "properties": {
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "time_s": {
+            "type": "integer",
+            "title": "Time S"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "previous_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "time_s",
+          "day"
+        ],
+        "title": "RecordOut"
       }
     }
   }

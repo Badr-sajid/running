@@ -4,11 +4,10 @@ import { ApiError } from '../data/http'
 import { offlineReason, useConnection } from '../data/connection'
 import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
-import { approxPace, fullDay, km, minutes, pace } from '../format'
-import EditSheet from '../plan/EditSheet'
+import { approxPace, fullDay, km, minutes, pace, type Said } from '../format'
 import Impediment from '../plan/Impediment'
-import MoveSheet from '../plan/MoveSheet'
-import { BLOCK_NAMES, KIND_NAMES, STATUS_NAMES } from '../plan/names'
+import { BLOCK_NAMES } from '../plan/names'
+import { StateBadge } from '../plan/SeanceParts'
 import RunResult from '../run/RunResult'
 import BackLink from '../ui/BackLink'
 import PrimaryButton from '../ui/PrimaryButton'
@@ -19,31 +18,39 @@ import Spoken from '../ui/Spoken'
 type Props = { workoutId: string; onBack: () => void; backLabel: string }
 
 function amount(step: StepOut) {
-  if (step.distance_m === null) return null
+  if (step.distance_m === null) return step.duration_s !== null ? <Spoken said={minutes(step.duration_s)} /> : null
   return step.distance_m < 1000 ? `${step.distance_m} m` : km(step.distance_m)
 }
 
+const range = (low: number, high: number): Said =>
+  low === high ? pace(low) : { text: `${pace(low).text.replace(' /km', '')}–${pace(high).text}`, spoken: `de ${pace(low).spoken} à ${pace(high).spoken}` }
+
+// A Bloc row (bloc-row): name and amount on the left, target on the right.
 function Step({ step }: { step: StepOut }) {
-  const length = amount(step)
   return (
-    <li className="block-step">
-      <span className="list-row__label">{BLOCK_NAMES[step.kind] ?? step.kind}</span>
-      <span className="list-row__sub">
-        {length ?? (step.duration_s !== null && <Spoken said={minutes(step.duration_s)} />)}
-        {' · '}
+    <li className="bloc-row">
+      <span className="bloc-row__name">
+        {BLOCK_NAMES[step.kind] ?? step.kind}
+        <small>{amount(step)}</small>
+      </span>
+      <span className="bloc-row__target">
         {step.pace ? (
-          <Spoken said={pace(step.pace.display_s_per_km)} />
+          <strong>
+            <Spoken said={range(step.pace.low_s_per_km, step.pace.high_s_per_km)} />
+          </strong>
         ) : (
           <>
-            {step.hr_first_zone === step.hr_last_zone
-              ? `Zone ${step.hr_last_zone}`
-              : `Zones ${step.hr_first_zone} à ${step.hr_last_zone}`}
-            {step.hr_high_bpm !== null && ` (${step.hr_low_bpm || '…'}–${step.hr_high_bpm} bpm)`}
+            <strong>
+              {step.hr_high_bpm !== null
+                ? `${step.hr_low_bpm ? `${step.hr_low_bpm}–` : '< '}${step.hr_high_bpm} bpm`
+                : step.hr_first_zone === step.hr_last_zone
+                  ? `Zone ${step.hr_last_zone}`
+                  : `Zones ${step.hr_first_zone} à ${step.hr_last_zone}`}
+            </strong>
             {step.approx_pace && (
-              <>
-                {' · '}
+              <small>
                 <Spoken said={approxPace(step.approx_pace.display_s_per_km)} />
-              </>
+              </small>
             )}
           </>
         )}
@@ -61,8 +68,6 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const [editing, setEditing] = useState<'menu' | 'move' | 'edit' | null>(null)
-  const [notes, setNotes] = useState<string[]>([])
   const w = workout.data
   if (!w) return <BackLink to={backLabel} onBack={onBack} />
 
@@ -85,45 +90,46 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
       },
     )
   }
+  const waiting = w.is_today && !w.run_id && w.status === 'planned'
   return (
     <>
       <div className="screen-header">
         <BackLink to={backLabel} onBack={onBack} />
         <ScreenTitle>{w.name}</ScreenTitle>
+        <p className="meta">{w.is_today ? `Aujourd’hui · ${fullDayShort(w.day)}` : capitalized(fullDay(w.day))}</p>
+        <div className="chips-row">
+          {w.kind === 'race' && <span className="badge">Épreuve</span>}
+          {!w.run_id && <StateBadge status={w.status} isToday={w.is_today} />}
+        </div>
       </div>
-      {w.kind === 'race' && <p className="race-badge">🏁 Épreuve</p>}
-      <p className="meta">
-        {KIND_NAMES[w.kind]} · {fullDay(w.day)}
-        {STATUS_NAMES[w.status] && <span className="tag"> · {STATUS_NAMES[w.status]}</span>}
-      </p>
       {w.cap_warning && (
-        <p className="cap-warning" role="note">
+        <p className="banner banner--warning" role="note">
           <span aria-hidden="true">⚠️ </span>
-          Plus longue que ton plafond : {w.cap_warning}
+          {w.cap_warning}
         </p>
       )}
-      {w.run_id && <RunResult runId={w.run_id} />}
-      <section className="section" aria-labelledby="purpose">
-        <h2 id="purpose" className="section-label">
-          But
-        </h2>
-        <p className="body">{w.purpose}</p>
-        <h2 className="section-label">Sensations attendues</h2>
-        <p className="body">{w.sensations}</p>
-        <p className="body">
-          {km(w.distance_m)} · <Spoken said={minutes(w.duration_s)} />
-        </p>
-      </section>
+      {w.run_id && <RunResult runId={w.run_id} purpose={w.purpose} sensations={w.sensations} />}
+      {!w.run_id && (
+        <section className="section" aria-label="But de la séance">
+          <p className="body">{w.purpose}</p>
+          {w.sensations && (
+            <p className="expected-feel">
+              <b>Sensations</b> — {lowerFirst(w.sensations)}
+            </p>
+          )}
+        </section>
+      )}
+      {!w.run_id && (
       <section className="section" aria-labelledby="blocks">
         <h2 id="blocks" className="section-label">
           Blocs
         </h2>
-        <ol className="list">
+        <ol className="bloc-card">
           {w.blocks.map((b, i) =>
             b.repeat ? (
-              <li key={i} className="block-repeat">
-                <span className="list-row__label">{b.repeat} fois</span>
-                <ol className="list list--nested">
+              <li key={i} className="bloc-repeat">
+                <span className="bloc-repeat__count">{b.repeat} ×</span>
+                <ol>
                   {b.steps.map((s, j) => (
                     <Step key={j} step={s} />
                   ))}
@@ -135,56 +141,33 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
           )}
         </ol>
       </section>
+      )}
       {w.cancel_reason && <p className="meta">{w.cancel_reason}</p>}
       {refusal && (
         <p role="alert" className="banner banner--warning">
           {refusal}
         </p>
       )}
-      {notes.map((note) => (
-        <p key={note} className="meta" role="note">
-          {note}
-        </p>
-      ))}
-      {w.can_edit && editing === 'move' && (
-        <MoveSheet
-          workout={w}
-          onMoved={(next, said) => {
-            workout.replace(next)
-            setNotes(['Séance déplacée. Elle part sur ta montre.', ...said])
-            setEditing(null)
-          }}
-          onClose={() => setEditing(null)}
-        />
+      {waiting && (
+        <section className="section" aria-label="En attente de la course">
+          <p className="body-sm">Pas encore de course. Ouvre HealthFit pour l’envoyer, puis rafraîchis.</p>
+          <button
+            type="button"
+            className="button-text button-text--start"
+            aria-disabled={running || offlineReason(reach) ? 'true' : undefined}
+            onClick={() => !running && !offlineReason(reach) && refresh()}
+          >
+            {running ? 'Synchro…' : 'Rafraîchir'}
+          </button>
+        </section>
       )}
-      {w.can_edit && editing === 'edit' && (
-        <EditSheet
-          workout={w}
-          onEdited={(next, said) => {
-            workout.replace(next)
-            setNotes(['Séance modifiée. Elle part sur ta montre.', ...said])
-            setEditing(null)
-          }}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {w.can_edit && editing === 'menu' && (
-        <div className="action-bar">
-          <SecondaryButton onPress={() => (setEditing('move'), setNotes([]))}>Déplacer</SecondaryButton>
-          <SecondaryButton onPress={() => (setEditing('edit'), setNotes([]))}>Modifier à la main</SecondaryButton>
-          <SecondaryButton onPress={() => setEditing(null)}>Fermer</SecondaryButton>
-        </div>
-      )}
-      {w.can_edit && editing === null && <SecondaryButton onPress={() => setEditing('menu')}>Modifier</SecondaryButton>}
-      {/* Today's Séance: « Dernière minute » replaces the simple cancel (story 6.3). */}
+      {/* The shortcut, on today's Séance only, until it is réalisée (UX-DR25). */}
       {w.can_cancel && w.is_today && <Impediment onChanged={workout.reload} />}
       {w.can_cancel &&
         !w.is_today &&
         (confirming ? (
           <div className="action-bar">
-            <p className="body">
-              Annuler « {w.name} » ? Elle sera retirée de ta montre, et le Plan ne bouge pas.
-            </p>
+            <p className="body">Annuler « {w.name} » ? Elle sera retirée de ta montre, et le Plan ne bouge pas.</p>
             <PrimaryButton onPress={cancel} busy={busy} disabledReason={offlineReason(reach)}>
               Annuler la séance
             </PrimaryButton>
@@ -193,14 +176,11 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
         ) : (
           <SecondaryButton onPress={() => setConfirming(true)}>Annuler la séance</SecondaryButton>
         ))}
-      {w.is_today && !w.run_id && (
-        <section className="section">
-          <p className="meta">Ouvre HealthFit après ta course pour qu’elle remonte.</p>
-          <SecondaryButton onPress={refresh} busy={running} disabledReason={offlineReason(reach)}>
-            {running ? 'Synchro…' : 'Rafraîchir'}
-          </SecondaryButton>
-        </section>
-      )}
     </>
   )
 }
+
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+const fullDayShort = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' })

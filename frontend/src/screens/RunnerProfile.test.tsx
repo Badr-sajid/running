@@ -31,10 +31,9 @@ test('Profil coureur shows records, trends in words, the dated threshold and the
 
 test('the fatigue follow-up counts the days of its Ligne de base, and says when sleep is missing', async () => {
   await atRunnerProfile()
-  const section = within(await screen.findByRole('region', { name: 'Suivi de la fatigue' }))
-  expect(section.getByText('12 jours sur 28')).toBeDefined()
-  expect(section.getByText('Non reçue : signal ignoré')).toBeDefined()
-  expect(section.getByText(/Observation seule/)).toBeDefined()
+  const section = within(await screen.findByRole('region', { name: 'Suivi du surmenage' }))
+  expect(section.getByText('Ligne de base en construction : 12 jours sur 28. Pas encore utilisée.')).toBeDefined()
+  expect(section.getByText('Durée de sommeil non reçue : signal ignoré.')).toBeDefined()
 })
 
 test('an observed fatigue shows in the follow-up with its measured gap, the Plan untouched', async () => {
@@ -59,9 +58,10 @@ test('an observed fatigue shows in the follow-up with its measured gap, the Plan
   )
   await openTab('Plan')
   fireEvent.click(screen.getByRole('button', { name: 'Profil coureur' }))
-  const section = within(await screen.findByRole('region', { name: 'Suivi de la fatigue' }))
-  expect(section.getByText('Fatigue observée depuis le 20 déc.')).toBeDefined()
-  expect(section.getByText('3 Courses 🥵 d’affilée · FC au repos 56 bpm sur 7 jours, habituel 52 bpm')).toBeDefined()
+  const section = within(await screen.findByRole('region', { name: 'Suivi du surmenage' }))
+  expect(
+    section.getByText('Signes de fatigue le 20 déc. : 🥵 ×3 et FC au repos au-dessus de ta normale. Observé seulement, ton plan ne change pas.'),
+  ).toBeDefined()
 })
 
 test('details are edited without validating the whole profile again', async () => {

@@ -4,14 +4,13 @@ import { checkChrono, createGoal, generate, readGoalForm, type ChronoOut } from 
 import { useResource } from '../data/useResource'
 import { usePlanState } from '../plan/usePlanState'
 import { DAYS, type Day } from '../days'
-import { dayMonthYear, distanceName, raceTime } from '../format'
+import { dayMonthLong, dayMonthYear, pace, raceTime, todayIso } from '../format'
 import { GOAL_DISTANCES } from '../plan/names'
 import { useNavigation } from '../shell/navigation'
 import BackLink from '../ui/BackLink'
 import { DayChoice, DayToggles } from '../ui/DayChips'
 import PrimaryButton from '../ui/PrimaryButton'
 import ScreenTitle from '../ui/ScreenTitle'
-import SecondaryButton from '../ui/SecondaryButton'
 import Spoken from '../ui/Spoken'
 import TextArea from '../ui/TextArea'
 
@@ -107,7 +106,7 @@ export default function NewGoal({ onBack, backLabel }: Props) {
   const reason = !target
     ? 'Choisis ta date cible.'
     : tooSoon
-      ? 'Ta date cible est trop proche.'
+      ? 'Corrige la date pour continuer.'
       : timeS <= 0
         ? 'Indique ton chrono.'
         : chosenDays.length === 0
@@ -158,117 +157,144 @@ export default function NewGoal({ onBack, backLabel }: Props) {
   }
 
   const alert = chrono?.alert && !kept
+  const weeks = target && !tooSoon ? Math.round((Date.parse(`${target}T12:00:00`) - Date.parse(`${todayIso()}T12:00:00`)) / (7 * 86400000)) : null
+  const average = timeS > 0 ? pace(Math.round(timeS / (distance / 1000))) : null
   return (
     <>
       <div className="screen-header">
         <BackLink to={backLabel} onBack={onBack} />
-        <ScreenTitle>Nouvel Objectif</ScreenTitle>
+        <ScreenTitle>Nouvel objectif</ScreenTitle>
+        <p className="meta">Ton plan ira jusqu’à la date de ton objectif.</p>
       </div>
       {consult && (
         <p className="banner banner--warning" role="note">
+          <span aria-hidden="true">⚠️ </span>
           {consult}
         </p>
       )}
 
-      <fieldset className="field">
-        <legend className="field__label">Type d’Objectif</legend>
-        <label className="choice">
-          <input type="radio" name="goal-kind" checked={race} onChange={() => setRace(true)} />
-          C’est une épreuve
-        </label>
-        <label className="choice">
-          <input type="radio" name="goal-kind" checked={!race} onChange={() => setRace(false)} />
-          Date cible
-        </label>
-        <p className="field__help">
-          {race
-            ? 'Ton Plan finit par la Séance « Épreuve », le jour J.'
-            : 'Ton Plan finit au plus tard ce jour-là, sans Séance spéciale.'}
-        </p>
-      </fieldset>
-
-      <Select
-        label="Distance"
-        value={distance}
-        options={GOAL_DISTANCES.map((d) => ({ value: d.metres, label: d.label }))}
-        onChange={(value) => {
-          setDistance(value)
-          setKept(false)
-        }}
-      />
-
-      <fieldset className="field">
-        <legend className="field__label">Chrono visé</legend>
-        <div className="inline-fields">
-          <Select label="Heures" value={hours} options={range(10, ' h')} onChange={setHours} />
-          <Select label="Minutes" value={mins} options={range(60, ' min')} onChange={setMins} />
-          <Select label="Secondes" value={secs} options={range(60, ' s')} onChange={setSecs} />
-        </div>
-      </fieldset>
-
-      <div className="field">
-        <label className="field__label" htmlFor="target-day">
-          {race ? 'Date de l’épreuve' : 'Date cible'}
-        </label>
-        <input
-          id="target-day"
-          className="field__input"
-          type="date"
-          min={data.first_possible_day}
-          value={target}
-          aria-invalid={tooSoon ? 'true' : undefined}
-          aria-describedby="target-note"
-          onChange={(e) => {
-            setTarget(e.target.value)
+      <section className="section" aria-labelledby="goal-part">
+        <h2 id="goal-part" className="section-label">
+          Ton objectif
+        </h2>
+        <Select
+          label="Distance"
+          value={distance}
+          options={GOAL_DISTANCES.map((d) => ({ value: d.metres, label: d.label }))}
+          onChange={(value) => {
+            setDistance(value)
             setKept(false)
           }}
         />
-        <p id="target-note" className={tooSoon ? 'field__error' : 'field__help'}>
-          {tooSoon && <span className="visually-hidden">Erreur : </span>}
-          {`Au moins 4 semaines : première date possible le ${dayMonthYear(data.first_possible_day)}.`}
-        </p>
-      </div>
 
-      {alert && chrono && (
-        <div className="banner banner--warning" role="status">
-          <p>
-            <span aria-hidden="true">⚠️ </span>
-            Chrono ambitieux : un chrono réaliste serait{' '}
-            <Spoken said={raceTime(chrono.realistic_time_s!)} /> sur {distanceName(distance)}.
+        <fieldset className="field">
+          <legend className="field__label">Chrono visé</legend>
+          <div className="inline-fields">
+            <Select label="Heures" value={hours} options={range(10, ' h')} onChange={setHours} />
+            <Select label="Minutes" value={mins} options={range(60, ' min')} onChange={setMins} />
+            <Select label="Secondes" value={secs} options={range(60, ' s')} onChange={setSecs} />
+          </div>
+          {average && (
+            <p className="field__help">
+              Soit <Spoken said={average} /> de moyenne.
+            </p>
+          )}
+        </fieldset>
+
+        {alert && chrono && (
+          <>
+            <p className="banner banner--warning" role="status">
+              <b>
+                <span aria-hidden="true">⚠️ </span>Chrono jugé réaliste : <Spoken said={raceTime(chrono.realistic_time_s!)} />
+              </b>
+              {chrono.reason ? ` — ${chrono.reason}` : ''} {chrono.limits}
+            </p>
+            <button type="button" className="button-text button-text--start" onClick={() => setKept(true)}>
+              Garder mon chrono
+            </button>
+          </>
+        )}
+
+        <fieldset className="field">
+          <legend className="visually-hidden">Type d’objectif</legend>
+          <div className="chips" role="radiogroup" aria-label="Type d’objectif">
+            <button type="button" role="radio" aria-checked={race} className={`day-chip day-chip--wide${race ? ' day-chip--on' : ''}`} onClick={() => setRace(true)}>
+              <span>C’est une épreuve</span>
+            </button>
+            <button type="button" role="radio" aria-checked={!race} className={`day-chip day-chip--wide${!race ? ' day-chip--on' : ''}`} onClick={() => setRace(false)}>
+              <span>Date cible</span>
+            </button>
+          </div>
+          <p className="field__help">{race ? 'Ton plan finira par un affûtage.' : 'Ton plan finira au plus tard ce jour-là, sans affûtage.'}</p>
+        </fieldset>
+
+        <div className="field">
+          <label className="field__label" htmlFor="target-day">
+            Date
+          </label>
+          <input
+            id="target-day"
+            className="field__input"
+            type="date"
+            min={data.first_possible_day}
+            value={target}
+            aria-invalid={tooSoon ? 'true' : undefined}
+            aria-describedby="target-note"
+            onChange={(e) => {
+              setTarget(e.target.value)
+              setKept(false)
+            }}
+          />
+          <p id="target-note" className={tooSoon ? 'field__error' : 'field__help'}>
+            {tooSoon && <span className="visually-hidden">Erreur : </span>}
+            {tooSoon
+              ? `Trop proche : il faut au moins 4 semaines de plan. Choisis une date à partir du ${dayMonthLong(data.first_possible_day)}.`
+              : weeks !== null
+                ? `${weeks} semaines de préparation.`
+                : `Au moins 4 semaines : à partir du ${dayMonthYear(data.first_possible_day)}.`}
           </p>
-          {chrono.reason && <p className="meta">{chrono.reason}</p>}
-          <p className="meta">{chrono.limits}</p>
-          <SecondaryButton onPress={() => setKept(true)}>Garder mon chrono</SecondaryButton>
         </div>
-      )}
+      </section>
 
-      <Select
-        label="Séances par semaine, au plus"
-        value={maxSessions}
-        options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))}
-        onChange={setMaxSessions}
-      />
+      <section className="section" aria-labelledby="week-part">
+        <h2 id="week-part" className="section-label">
+          Ta semaine
+        </h2>
+        <Select
+          label="Jours de course par semaine"
+          value={maxSessions}
+          options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))}
+          onChange={setMaxSessions}
+        />
+        <p className="field__help">{`${maxSessions} séance${maxSessions > 1 ? 's' : ''} par semaine au maximum.`}</p>
+        <DayToggles
+          label="Jours disponibles"
+          help="Repris de ton Profil coureur : changer ici le change aussi là-bas."
+          selected={chosenDays}
+          onChange={(next) => setDays(DAYS.filter((d) => next.includes(d)))}
+        />
+        <DayChoice
+          label="Jour de la sortie longue"
+          help="Repris de ton Profil coureur."
+          selected={chosenLongRun}
+          allowed={chosenDays}
+          onChange={(day) => setLongRun(day)}
+        />
+        {profileChanges && <p className="meta">Ces jours modifieront aussi ton Profil coureur.</p>}
+      </section>
 
-      <DayToggles
-        label="Jours disponibles"
-        selected={chosenDays}
-        onChange={(next) => setDays(DAYS.filter((d) => next.includes(d)))}
-      />
-      <DayChoice
-        label="Sortie longue"
-        selected={chosenLongRun}
-        allowed={chosenDays}
-        onChange={(day) => setLongRun(day)}
-      />
-      {profileChanges && <p className="meta">Ces jours modifieront aussi ton Profil coureur.</p>}
-
-      <TextArea
-        label="Objectifs secondaires (facultatif)"
-        help="Un par ligne, par exemple « ne pas me blesser »."
-        value={secondary}
-        maxLength={500}
-        onChange={setSecondary}
-      />
+      <section className="section" aria-labelledby="secondary-part">
+        <h2 id="secondary-part" className="section-label">
+          Objectifs secondaires
+        </h2>
+        <TextArea
+          label="Facultatif, en texte libre"
+          help="Pris en compte pour construire ton plan."
+          value={secondary}
+          maxLength={500}
+          onChange={setSecondary}
+        />
+      </section>
 
       {error && (
         <p className="banner banner--warning" role="alert">

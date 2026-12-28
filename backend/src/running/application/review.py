@@ -151,6 +151,7 @@ def _compute(
                 else None,
                 score_pct=c.result.score_pct if c else None,
                 evaluable=c is not None and c.result.status is Status.EVALUATED,
+                respected=c.result.respected if c else None,
             )
         )
     efforts = [

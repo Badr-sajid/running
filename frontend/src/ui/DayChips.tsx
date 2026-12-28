@@ -36,7 +36,7 @@ export function DayToggles({
                 onChange(on ? selected.filter((d) => d !== day) : DAYS.filter((d) => d === day || selected.includes(d)))
               }}
             >
-              {on && <span aria-hidden="true">✓ </span>}
+              {on && <span aria-hidden="true" className="chip__check">✓</span>}
               <span aria-hidden="true">{DAY_NAMES[day][0]}</span>
             </button>
           )
@@ -85,7 +85,7 @@ export function DayChoice({
                 if (possible && !disabled) onChange(day)
               }}
             >
-              {on && <span aria-hidden="true">✓ </span>}
+              {on && <span aria-hidden="true" className="chip__check">✓</span>}
               <span aria-hidden="true">{DAY_NAMES[day][0]}</span>
             </button>
           )

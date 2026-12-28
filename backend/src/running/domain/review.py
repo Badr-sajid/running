@@ -5,7 +5,7 @@ Ressentis and Conformités. CTL is shown as indicative only (AD-26).
 """
 
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from typing import Any
 
@@ -26,6 +26,7 @@ class RunLine:
     workout_id: str | None  # None: a Course libre
     score_pct: int | None = None  # its Conformité, when evaluated
     evaluable: bool = True
+    respected: bool | None = None  # its verdict, when evaluated
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class Effort:
     distance_m: int
     time_s: int
     day: date
+    previous_s: int | None = None  # the record it beat, on a record of the Plan
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,7 @@ class Review:
     feelings: dict[str, int]
     free_runs: list[RunLine] = field(default_factory=list)
     partial: bool = False  # intervals.icu did not answer: the runs received only
+    respected: int | None = None  # Séances respectées; None on a Bilan frozen before
 
     def to_json(self) -> dict[str, Any]:
         out = asdict(self)
@@ -95,7 +98,9 @@ class Review:
                     for c in raw["cancelled"]
                 ],
                 "records": [
-                    Effort(e["distance_m"], e["time_s"], d(e["day"]))
+                    Effort(
+                        e["distance_m"], e["time_s"], d(e["day"]), e.get("previous_s")
+                    )
                     for e in raw["records"]
                 ],
                 "free_runs": [
@@ -118,7 +123,7 @@ def records(during: Sequence[Effort], before: Sequence[Effort]) -> list[Effort]:
     for distance, effort in sorted(best.items()):
         earlier = [b.time_s for b in before if b.distance_m == distance]
         if not earlier or effort.time_s < min(earlier):
-            out.append(effort)
+            out.append(replace(effort, previous_s=min(earlier) if earlier else None))
     return out
 
 
@@ -191,4 +196,7 @@ def review(
         feelings=feelings,
         free_runs=[r for r in runs if r.workout_id is None],
         partial=partial,
+        respected=sum(
+            1 for r in runs if r.evaluable and r.score_pct is not None and r.respected
+        ),
     )

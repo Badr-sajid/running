@@ -142,3 +142,15 @@ export const weekdayDayMonth = (iso: string) =>
 
 export const fullDay = (iso: string) =>
   day(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+// « 31 janvier » (countdown), « dim. » (a list row's day)
+export const dayMonthLong = (iso: string) => day(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+export const weekdayShort = (iso: string) => day(iso).toLocaleDateString('fr-FR', { weekday: 'short' })
+
+// Today on this device, as « 2026-12-29 » (display only: the server decides the day).
+export function todayIso(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+export const dayMonthYearLong = (iso: string) =>
+  day(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
