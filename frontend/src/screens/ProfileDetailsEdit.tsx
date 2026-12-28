@@ -4,6 +4,7 @@ import { writeCache } from '../data/cache'
 import { formError } from '../data/causes'
 import { offlineReason, useConnection } from '../data/connection'
 import { useResource } from '../data/useResource'
+import { usePlanState } from '../plan/usePlanState'
 import DetailsFields from '../profile/DetailsFields'
 import { draftFrom, draftProblem, fieldsFrom } from '../profile/draft'
 import BackLink from '../ui/BackLink'
@@ -32,6 +33,8 @@ export default function ProfileDetailsEdit({ onBack }: { onBack: () => void }) {
 
 function Form({ profile, onSaved }: { profile: ProfileOut; onSaved: () => void }) {
   const { reach } = useConnection()
+  // An active Plan does not move: the change counts at the next revision (FR-2).
+  const active = usePlanState().data?.active
   const [draft, setDraft] = useState(() => draftFrom(profile.profile))
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -51,6 +54,9 @@ function Form({ profile, onSaved }: { profile: ProfileOut; onSaved: () => void }
   return (
     <>
       <DetailsFields draft={draft} onChange={setDraft} disabled={reach !== 'online'} />
+      {active && (
+        <p className="meta">Ton Plan actuel ne bouge pas : ce sera pris en compte à la prochaine révision.</p>
+      )}
       {failure && (
         <p role="alert" className="banner banner--warning">
           {failure}

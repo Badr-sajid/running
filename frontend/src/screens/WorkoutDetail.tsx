@@ -1,0 +1,107 @@
+import { readWorkout, type StepOut } from '../data/plans'
+import { offlineReason, useConnection } from '../data/connection'
+import { useSync } from '../data/sync'
+import { useResource } from '../data/useResource'
+import { approxPace, fullDay, km, minutes, pace } from '../format'
+import { BLOCK_NAMES, KIND_NAMES } from '../plan/names'
+import BackLink from '../ui/BackLink'
+import ScreenTitle from '../ui/ScreenTitle'
+import SecondaryButton from '../ui/SecondaryButton'
+import Spoken from '../ui/Spoken'
+
+type Props = { workoutId: string; onBack: () => void; backLabel: string }
+
+function amount(step: StepOut) {
+  if (step.distance_m === null) return null
+  return step.distance_m < 1000 ? `${step.distance_m} m` : km(step.distance_m)
+}
+
+function Step({ step }: { step: StepOut }) {
+  const length = amount(step)
+  return (
+    <li className="block-step">
+      <span className="list-row__label">{BLOCK_NAMES[step.kind] ?? step.kind}</span>
+      <span className="list-row__sub">
+        {length ?? (step.duration_s !== null && <Spoken said={minutes(step.duration_s)} />)}
+        {' · '}
+        {step.pace ? (
+          <Spoken said={pace(step.pace.display_s_per_km)} />
+        ) : (
+          <>
+            {step.hr_first_zone === step.hr_last_zone
+              ? `Zone ${step.hr_last_zone}`
+              : `Zones ${step.hr_first_zone} à ${step.hr_last_zone}`}
+            {step.hr_high_bpm !== null && ` (${step.hr_low_bpm || '…'}–${step.hr_high_bpm} bpm)`}
+            {step.approx_pace && (
+              <>
+                {' · '}
+                <Spoken said={approxPace(step.approx_pace.display_s_per_km)} />
+              </>
+            )}
+          </>
+        )}
+      </span>
+    </li>
+  )
+}
+
+// A Séance before it is run (FR-21, UX-DR31): purpose, sensations, figures, Blocs; no
+// verdict nor « Mes notes » before the run.
+export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
+  const workout = useResource(`workout:${workoutId}`, () => readWorkout(workoutId))
+  const { refresh, running } = useSync()
+  const { reach } = useConnection()
+  const w = workout.data
+  if (!w) return <BackLink to={backLabel} onBack={onBack} />
+  return (
+    <>
+      <div className="screen-header">
+        <BackLink to={backLabel} onBack={onBack} />
+        <ScreenTitle>{w.name}</ScreenTitle>
+      </div>
+      <p className="meta">
+        {KIND_NAMES[w.kind]} · {fullDay(w.day)}
+      </p>
+      <section className="section" aria-labelledby="purpose">
+        <h2 id="purpose" className="section-label">
+          But
+        </h2>
+        <p className="body">{w.purpose}</p>
+        <h2 className="section-label">Sensations attendues</h2>
+        <p className="body">{w.sensations}</p>
+        <p className="body">
+          {km(w.distance_m)} · <Spoken said={minutes(w.duration_s)} />
+        </p>
+      </section>
+      <section className="section" aria-labelledby="blocks">
+        <h2 id="blocks" className="section-label">
+          Blocs
+        </h2>
+        <ol className="list">
+          {w.blocks.map((b, i) =>
+            b.repeat ? (
+              <li key={i} className="block-repeat">
+                <span className="list-row__label">{b.repeat} fois</span>
+                <ol className="list list--nested">
+                  {b.steps.map((s, j) => (
+                    <Step key={j} step={s} />
+                  ))}
+                </ol>
+              </li>
+            ) : (
+              <Step key={i} step={b.steps[0]} />
+            ),
+          )}
+        </ol>
+      </section>
+      {w.is_today && (
+        <section className="section">
+          <p className="meta">Ouvre HealthFit après ta course pour qu’elle remonte.</p>
+          <SecondaryButton onPress={refresh} busy={running} disabledReason={offlineReason(reach)}>
+            {running ? 'Synchro…' : 'Rafraîchir'}
+          </SecondaryButton>
+        </section>
+      )}
+    </>
+  )
+}

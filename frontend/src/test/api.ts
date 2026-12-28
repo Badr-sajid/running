@@ -1,7 +1,7 @@
 // Answers of the mocked API client for the screen tests (synthetic data only).
 import { vi } from 'vitest'
 import * as api from '../api'
-import type { HistoryImportOut, ProfileOut, SyncStatusOut, ThresholdOut } from '../api'
+import type { HistoryImportOut, PlanStateOut, ProfileOut, PublicationOut, SyncStatusOut, ThresholdOut } from '../api'
 
 export const answered = (data: unknown) => ({ data, error: undefined }) as never
 export const refused = (code: string) => ({ data: undefined, error: { code } }) as never
@@ -82,4 +82,32 @@ export function serve(onboarding: 'welcome' | 'import' | 'done', first_name: str
   vi.mocked(api.getSyncStatus).mockResolvedValue(answered(syncStatus()))
   vi.mocked(api.postSync).mockResolvedValue(answered({ job_id: 7 }))
   vi.mocked(api.getJob).mockResolvedValue(answered({ job_id: 7, kind: 'sync', status: 'succeeded', steps_done: 2, steps_total: 2, step: null, error_code: null }))
+  vi.mocked(api.getPlanState).mockResolvedValue(answered(planState()))
+  vi.mocked(api.getPublication).mockResolvedValue(answered(publication()))
+  vi.mocked(api.getAiCost).mockResolvedValue(answered({ month_eur: 0.43, budget_eur: 10, alert: false, calls: 2 }))
+  vi.mocked(api.getGoalForm).mockResolvedValue(
+    answered({ profile_validated: onboarding === 'done', first_possible_day: '2027-01-24', available_days: ['tue', 'thu', 'sun'], long_run_day: 'sun' }),
+  )
 }
+
+export const planState = (changes: Partial<PlanStateOut> = {}): PlanStateOut => ({
+  card: 'none',
+  generating: null,
+  failed: null,
+  proposed_plan_id: null,
+  active: null,
+  stopped_plan_id: null,
+  goal_id: null,
+  ...changes,
+})
+
+export const publication = (changes: Partial<PublicationOut> = {}): PublicationOut => ({
+  ok: null,
+  code: 'PUBLICATION_DISABLED',
+  disabled: true,
+  last_published_at: null,
+  last_published_workout: null,
+  pending: 0,
+  hr_zones_changed: false,
+  ...changes,
+})

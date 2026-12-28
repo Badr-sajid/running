@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetRunnerProfileData, GetRunnerProfileResponses, GetSyncStatusData, GetSyncStatusResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
+import type { GetAiCostData, GetAiCostResponses, GetGoalFormData, GetGoalFormResponses, GetHealthData, GetHealthResponses, GetHistoryImportData, GetHistoryImportResponses, GetJobData, GetJobErrors, GetJobResponses, GetMeData, GetMeResponses, GetPaceThresholdData, GetPaceThresholdResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetPlanStateData, GetPlanStateResponses, GetPublicationData, GetPublicationResponses, GetRunnerProfileData, GetRunnerProfileResponses, GetSyncStatusData, GetSyncStatusResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, PostAbandonData, PostAbandonErrors, PostAbandonResponses, PostAcceptanceData, PostAcceptanceErrors, PostAcceptanceResponses, PostChronoCheckData, PostChronoCheckErrors, PostChronoCheckResponses, PostGenerationData, PostGenerationErrors, PostGenerationResponses, PostGoalData, PostGoalErrors, PostGoalResponses, PostHistoryImportData, PostHistoryImportErrors, PostHistoryImportResponses, PostPaceThresholdCorrectionData, PostPaceThresholdCorrectionErrors, PostPaceThresholdCorrectionResponses, PostRefusalData, PostRefusalErrors, PostRefusalResponses, PostRegenerationData, PostRegenerationErrors, PostRegenerationResponses, PostResyncData, PostResyncErrors, PostResyncResponses, PostStopData, PostStopErrors, PostStopResponses, PostSyncData, PostSyncResponses, PutFirstNameData, PutFirstNameErrors, PutFirstNameResponses, PutRunnerProfileData, PutRunnerProfileDetailsData, PutRunnerProfileDetailsErrors, PutRunnerProfileDetailsResponses, PutRunnerProfileErrors, PutRunnerProfileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -120,3 +120,135 @@ export const postPaceThresholdCorrection = <ThrowOnError extends boolean = false
         ...options.headers
     }
 });
+
+/**
+ * Get Goal Form
+ *
+ * What « Nouvel Objectif » starts from: the Profil and the first possible day.
+ */
+export const getGoalForm = <ThrowOnError extends boolean = false>(options?: Options<GetGoalFormData, ThrowOnError>): RequestResult<GetGoalFormResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetGoalFormResponses, unknown, ThrowOnError>({ url: '/goal-form', ...options });
+
+/**
+ * Post Goal
+ *
+ * « Nouvel Objectif » (FR-4): at least 4 weeks ahead; days changed here change
+ * the Profil.
+ */
+export const postGoal = <ThrowOnError extends boolean = false>(options: Options<PostGoalData, ThrowOnError>): RequestResult<PostGoalResponses, PostGoalErrors, ThrowOnError> => (options.client ?? client).post<PostGoalResponses, PostGoalErrors, ThrowOnError>({
+    url: '/goals',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Chrono Check
+ *
+ * Is the chrono realistic (FR-4, AR37)? An alert never blocks the Objectif.
+ */
+export const postChronoCheck = <ThrowOnError extends boolean = false>(options: Options<PostChronoCheckData, ThrowOnError>): RequestResult<PostChronoCheckResponses, PostChronoCheckErrors, ThrowOnError> => (options.client ?? client).post<PostChronoCheckResponses, PostChronoCheckErrors, ThrowOnError>({
+    url: '/chrono-check',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Generation
+ *
+ * « Créer mon plan » (FR-5): refused before the LLM after a stop (FR-24).
+ */
+export const postGeneration = <ThrowOnError extends boolean = false>(options: Options<PostGenerationData, ThrowOnError>): RequestResult<PostGenerationResponses, PostGenerationErrors, ThrowOnError> => (options.client ?? client).post<PostGenerationResponses, PostGenerationErrors, ThrowOnError>({ url: '/goals/{goal_id}/plans', ...options });
+
+/**
+ * Get Plan State
+ */
+export const getPlanState = <ThrowOnError extends boolean = false>(options?: Options<GetPlanStateData, ThrowOnError>): RequestResult<GetPlanStateResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPlanStateResponses, unknown, ThrowOnError>({ url: '/plan-state', ...options });
+
+/**
+ * Get Plan
+ *
+ * The whole Plan, and why it is no longer up to date if it is not (UX-DR19).
+ */
+export const getPlan = <ThrowOnError extends boolean = false>(options: Options<GetPlanData, ThrowOnError>): RequestResult<GetPlanResponses, GetPlanErrors, ThrowOnError> => (options.client ?? client).get<GetPlanResponses, GetPlanErrors, ThrowOnError>({ url: '/plans/{plan_id}', ...options });
+
+/**
+ * Post Refusal
+ *
+ * « Régénérer » with a Consigne (FR-6).
+ */
+export const postRefusal = <ThrowOnError extends boolean = false>(options: Options<PostRefusalData, ThrowOnError>): RequestResult<PostRefusalResponses, PostRefusalErrors, ThrowOnError> => (options.client ?? client).post<PostRefusalResponses, PostRefusalErrors, ThrowOnError>({
+    url: '/plans/{plan_id}/refusals',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Regeneration
+ *
+ * « Réessayer » after a failure, « Régénérer » on a Plan no longer up to date.
+ */
+export const postRegeneration = <ThrowOnError extends boolean = false>(options: Options<PostRegenerationData, ThrowOnError>): RequestResult<PostRegenerationResponses, PostRegenerationErrors, ThrowOnError> => (options.client ?? client).post<PostRegenerationResponses, PostRegenerationErrors, ThrowOnError>({ url: '/plans/{plan_id}/regenerations', ...options });
+
+/**
+ * Post Abandon
+ *
+ * « Abandonner ce plan »: the active Plan does not change.
+ */
+export const postAbandon = <ThrowOnError extends boolean = false>(options: Options<PostAbandonData, ThrowOnError>): RequestResult<PostAbandonResponses, PostAbandonErrors, ThrowOnError> => (options.client ?? client).post<PostAbandonResponses, PostAbandonErrors, ThrowOnError>({ url: '/plans/{plan_id}/abandon', ...options });
+
+/**
+ * Post Acceptance
+ *
+ * « Valider le plan » (FR-7): ACTIVE_PLAN_CONFIRM until the athlete confirms.
+ */
+export const postAcceptance = <ThrowOnError extends boolean = false>(options: Options<PostAcceptanceData, ThrowOnError>): RequestResult<PostAcceptanceResponses, PostAcceptanceErrors, ThrowOnError> => (options.client ?? client).post<PostAcceptanceResponses, PostAcceptanceErrors, ThrowOnError>({
+    url: '/plans/{plan_id}/acceptance',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Post Stop
+ *
+ * « Arrêter le plan »: the last runs first, then the Séances to come go.
+ */
+export const postStop = <ThrowOnError extends boolean = false>(options: Options<PostStopData, ThrowOnError>): RequestResult<PostStopResponses, PostStopErrors, ThrowOnError> => (options.client ?? client).post<PostStopResponses, PostStopErrors, ThrowOnError>({ url: '/plans/{plan_id}/stop', ...options });
+
+/**
+ * Get Workout
+ *
+ * A Séance before it is run: purpose, sensations, Blocs (FR-21).
+ */
+export const getWorkout = <ThrowOnError extends boolean = false>(options: Options<GetWorkoutData, ThrowOnError>): RequestResult<GetWorkoutResponses, GetWorkoutErrors, ThrowOnError> => (options.client ?? client).get<GetWorkoutResponses, GetWorkoutErrors, ThrowOnError>({ url: '/workouts/{workout_id}', ...options });
+
+/**
+ * Get Ai Cost
+ *
+ * This month's LLM cost against the budget (NFR4): a warning, never a block.
+ */
+export const getAiCost = <ThrowOnError extends boolean = false>(options?: Options<GetAiCostData, ThrowOnError>): RequestResult<GetAiCostResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetAiCostResponses, unknown, ThrowOnError>({ url: '/ai-cost', ...options });
+
+/**
+ * Get Publication
+ *
+ * The publication side of Synchro (FR-10, AD-5).
+ */
+export const getPublication = <ThrowOnError extends boolean = false>(options?: Options<GetPublicationData, ThrowOnError>): RequestResult<GetPublicationResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPublicationResponses, unknown, ThrowOnError>({ url: '/publication', ...options });
+
+/**
+ * Post Resync
+ *
+ * « Resynchroniser »: no Séance twice; refused while publication is off.
+ */
+export const postResync = <ThrowOnError extends boolean = false>(options?: Options<PostResyncData, ThrowOnError>): RequestResult<PostResyncResponses, PostResyncErrors, ThrowOnError> => (options?.client ?? client).post<PostResyncResponses, PostResyncErrors, ThrowOnError>({ url: '/publication/resync', ...options });

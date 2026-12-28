@@ -121,3 +121,24 @@ export function when(at: Date, now = new Date()): string {
   const said = moment(at, now)
   return at.toDateString() === now.toDateString() ? `aujourd\u2019hui à ${said}` : `le ${said}`
 }
+
+// A heart-rate Bloc's indicative pace: « ≈ 5:40 /km », read « environ 5 minutes 40 par
+// kilomètre » (story 3.14, UX-DR4).
+export function approxPace(sPerKm: number): Said {
+  const said = pace(sPerKm)
+  return { text: `≈ ${said.text}`, spoken: `environ ${said.spoken}` }
+}
+
+// A duration in minutes: « 45 min », read « 45 minutes »; « 1 h 30 » past an hour.
+export function minutes(seconds: number): Said {
+  const total = Math.round(seconds / 60)
+  if (total < 60) return { text: `${total} min`, spoken: plural(total, 'minute') }
+  return hoursMinutes(seconds)
+}
+
+// « mar. 29 déc. »
+export const weekdayDayMonth = (iso: string) =>
+  day(iso).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+
+export const fullDay = (iso: string) =>
+  day(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })

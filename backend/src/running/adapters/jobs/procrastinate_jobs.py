@@ -68,6 +68,24 @@ class ProcrastinateJobs:
     def active_batch(self, athlete_id: UUID) -> int | None:
         return self._active(names.IMPORT_BATCH, athlete_id)
 
+    def enqueue_generation(self, athlete_id: UUID, plan_id: UUID) -> int:
+        return self._app.configure_task(
+            names.GENERATE_PLAN, queue=names.INTERACTIVE_QUEUE
+        ).defer(athlete_id=str(athlete_id), plan_id=str(plan_id))
+
+    def request_publication(self, athlete_id: UUID) -> int:
+        try:
+            return self._app.configure_task(
+                names.PUBLISH,
+                queue=names.INTERACTIVE_QUEUE,
+                lock=names.PUBLISH_LOCK,
+                queueing_lock=f"{names.PUBLISH}:{athlete_id}",
+            ).defer(athlete_id=str(athlete_id))
+        except AlreadyEnqueued:
+            # The queued one will send the new rows too.
+            found = self._active(names.PUBLISH, athlete_id)
+            return found if found is not None else self.request_publication(athlete_id)
+
     def state(self, job_id: int) -> JobState | None:
         with self._engine.connect() as connection:
             row = connection.execute(

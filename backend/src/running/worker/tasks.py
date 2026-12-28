@@ -9,15 +9,21 @@ from uuid import UUID
 import procrastinate
 
 from running.application.history_import import Reader, run_batch
+from running.application.plans import run_generation
+from running.application.ports.calendar import Calendar
 from running.application.ports.clock import Clock
+from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
+from running.application.ports.llm import Llm
 from running.application.ports.store import Store
+from running.application.publication import publish_pending
 from running.application.sync import daily_sync_due, request_sync, run_sync
 
 log = logging.getLogger(__name__)
 
 NAMESPACE = "running"
 LAKE = {"queue": "lake", "lock": "lake", "lock_mode": "mutex"}
+INTERACTIVE = {"queue": "interactive"}
 
 tasks = procrastinate.Blueprint()
 
@@ -29,6 +35,11 @@ class WorkerServices:
     clock: Clock
     reader: Callable[[UUID], Reader]  # source with the athlete's key, lake writers
     current_athlete: Callable[[], UUID]
+    facts: DecisionFacts
+    llm: Callable[[], Llm]
+    calendar: Callable[[UUID], Calendar]  # with the athlete's key
+    # A deployment setting, read by the publication task only (AD-5).
+    publication_enabled: bool
 
 
 _services: WorkerServices | None = None
@@ -58,6 +69,47 @@ def sync(context: procrastinate.JobContext, athlete_id: str) -> None:
     athlete = UUID(athlete_id)
     assert context.job.id is not None
     run_sync(s.store, s.reader(athlete), s.jobs, s.clock, athlete, context.job.id)
+
+
+@tasks.task(name="generate_plan", pass_context=True, **INTERACTIVE)
+def generate_plan(
+    context: procrastinate.JobContext, athlete_id: str, plan_id: str
+) -> None:
+    """The LLM cycle, at most 5 minutes (AD-7): never behind a lake job (AD-6)."""
+    s = _s()
+    athlete = UUID(athlete_id)
+    run_generation(
+        s.store, s.facts, s.llm(), s.clock, athlete, UUID(plan_id), context.job.id
+    )
+
+
+@tasks.task(name="publish", queue="interactive", lock="publish")
+def publish(athlete_id: str) -> None:
+    """Send the outbox to intervals.icu (AD-5)."""
+    s = _s()
+    athlete = UUID(athlete_id)
+    publish_pending(
+        s.store,
+        lambda: s.calendar(athlete),
+        s.clock,
+        athlete,
+        s.publication_enabled,
+    )
+
+
+@tasks.periodic(cron="*/15 * * * *", periodic_id="publish_pending")
+@tasks.task(name="publish_retry", queue="interactive", lock="publish")
+def publish_retry(timestamp: int) -> None:
+    """Rows left by an outage leave when intervals.icu answers again (story 3.15)."""
+    s = _s()
+    athlete = s.current_athlete()
+    publish_pending(
+        s.store,
+        lambda: s.calendar(athlete),
+        s.clock,
+        athlete,
+        s.publication_enabled,
+    )
 
 
 @tasks.periodic(cron="0 * * * *", periodic_id="daily_sync")

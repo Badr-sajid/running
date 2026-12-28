@@ -7,13 +7,27 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from uuid import UUID
 
-from running.application.ports.facts import BestEffort, LoadDay, ReceivedRun, RestDay
+from running.application.ports.facts import (
+    BestEffort,
+    LoadDay,
+    ReceivedRun,
+    RestDay,
+    RunDay,
+)
 from running.application.ports.jobs import JobState
 from running.application.ports.source import Raw, SourceFailure
 from running.application.ports.store import SyncStatus
 from running.domain.history import Batch, BatchStatus, HistoryImport
 from running.domain.pace_threshold import ThresholdStatus, ThresholdVersion
 from running.domain.parameters import Parameters
+from running.domain.plan import (
+    GoalRecord,
+    LlmCallRecord,
+    PlanRecord,
+    Publication,
+    PublicationStatus,
+    StoredWorkout,
+)
 from running.domain.runner_profile import RunnerProfile
 
 ATHLETE = UUID("01940000-0000-7000-8000-000000000001")
@@ -37,6 +51,12 @@ class Memory:
     profiles: dict[UUID, RunnerProfile] = field(default_factory=dict)
     sync: dict[UUID, SyncStatus] = field(default_factory=dict)
     progress: dict[int, tuple] = field(default_factory=dict)
+    goals: dict[UUID, tuple[UUID, GoalRecord]] = field(default_factory=dict)
+    plans: dict[UUID, tuple[UUID, PlanRecord]] = field(default_factory=dict)
+    workouts: dict[UUID, StoredWorkout] = field(default_factory=dict)
+    outbox: list[dict] = field(default_factory=list)
+    publication: dict[UUID, PublicationStatus] = field(default_factory=dict)
+    llm_calls: list[tuple[UUID, LlmCallRecord]] = field(default_factory=list)
 
 
 class FakeTx:
@@ -51,6 +71,10 @@ class FakeTx:
         new_id = uuid.uuid7()
         self.m.parameters.append((new_id, athlete_id, version, parameters))
         return new_id
+
+    def parameters(self, parameter_set_id):
+        found = [p for p in self.m.parameters if p[0] == parameter_set_id]
+        return found[0][3] if found else None
 
     def history(self, athlete_id, *, for_update=False):
         return self.m.history.get(athlete_id)
@@ -111,6 +135,109 @@ class FakeTx:
     ):
         self.m.progress[job_id] = (kind, steps_done, steps_total, step, error_code)
 
+    def add_goal(self, athlete_id, goal):
+        self.m.goals[goal.id] = (athlete_id, goal)
+
+    def goal(self, goal_id):
+        found = self.m.goals.get(goal_id)
+        return found[1] if found else None
+
+    def latest_goal(self, athlete_id):
+        mine = [g for a, g in self.m.goals.values() if a == athlete_id]
+        return max(mine, key=lambda g: g.created_at, default=None)
+
+    def add_plan(self, athlete_id, plan):
+        self.m.plans[plan.id] = (athlete_id, plan)
+        self._one_each(athlete_id)
+
+    def plan(self, plan_id, *, for_update=False):
+        found = self.m.plans.get(plan_id)
+        return found[1] if found else None
+
+    def plans(self, athlete_id, statuses, *, for_update=False):
+        mine = [
+            p
+            for a, p in self.m.plans.values()
+            if a == athlete_id and p.status in statuses
+        ]
+        return sorted(mine, key=lambda p: p.created_at, reverse=True)
+
+    def save_plan(self, plan):
+        athlete_id = self.m.plans[plan.id][0]
+        self.m.plans[plan.id] = (athlete_id, plan)
+        self._one_each(athlete_id)
+
+    def _one_each(self, athlete_id):
+        # The partial unique indexes of the migration.
+        for status in ("proposed", "active"):
+            n = sum(
+                1
+                for a, p in self.m.plans.values()
+                if a == athlete_id and p.status == status
+            )
+            assert n <= 1, f"two {status} plans"
+
+    def save_workouts(self, plan_id, workouts):
+        for w in workouts:
+            self.m.workouts[w.id] = w
+
+    def workouts(self, plan_id):
+        return sorted(
+            (w for w in self.m.workouts.values() if w.plan_id == plan_id),
+            key=lambda w: w.day,
+        )
+
+    def workout(self, workout_id):
+        return self.m.workouts.get(workout_id)
+
+    def enqueue_publication(self, athlete_id, workout_id, operation, at):
+        self.m.outbox.append(
+            {
+                "id": len(self.m.outbox) + 1,
+                "athlete_id": athlete_id,
+                "workout_id": workout_id,
+                "operation": operation,
+                "sent_at": None,
+                "attempts": 0,
+                "error_code": None,
+            }
+        )
+
+    def pending_publications(self, athlete_id, limit):
+        rows = [
+            r
+            for r in self.m.outbox
+            if r["athlete_id"] == athlete_id and not r["sent_at"]
+        ]
+        return [
+            Publication(r["id"], r["workout_id"], r["operation"], r["attempts"])
+            for r in rows[:limit]
+        ]
+
+    def publication_done(self, publication_id, at):
+        self.m.outbox[publication_id - 1]["sent_at"] = at
+
+    def publication_failed(self, publication_id, code):
+        row = self.m.outbox[publication_id - 1]
+        row["attempts"] += 1
+        row["error_code"] = code
+
+    def publication_status(self, athlete_id):
+        return self.m.publication.get(
+            athlete_id, PublicationStatus(None, None, None, None)
+        )
+
+    def save_publication_status(self, athlete_id, status, at):
+        self.m.publication[athlete_id] = status
+
+    def add_llm_call(self, athlete_id, call):
+        self.m.llm_calls.append((athlete_id, call))
+
+    def llm_calls_since(self, athlete_id, since):
+        return [
+            c for a, c in self.m.llm_calls if a == athlete_id and c.created_at >= since
+        ]
+
 
 class FakeStore:
     def __init__(self) -> None:
@@ -127,6 +254,8 @@ class FakeJobs:
         self.syncs = 0
         self.running_batch: int | None = None
         self.running_sync: int | None = None
+        self.generations: list[UUID] = []
+        self.publications = 0
 
     def request_sync(self, athlete_id: UUID) -> int:
         if self.running_sync is None:
@@ -143,6 +272,14 @@ class FakeJobs:
 
     def active_batch(self, athlete_id: UUID) -> int | None:
         return self.running_batch
+
+    def enqueue_generation(self, athlete_id: UUID, plan_id: UUID) -> int:
+        self.generations.append(plan_id)
+        return 500 + len(self.generations)
+
+    def request_publication(self, athlete_id: UUID) -> int:
+        self.publications += 1
+        return 900
 
     def state(self, job_id: int) -> JobState | None:
         if job_id != self.running_sync:
@@ -224,6 +361,7 @@ class FakeFacts:
         self.latest: ReceivedRun | None = None
         self.known: dict[str, date] = {}  # activity id → day
         self.cover_since: date | None = None
+        self.run_days: list[RunDay] = []
 
     def best_efforts(self, since: date) -> list[BestEffort]:
         return [e for e in self.efforts if e.day >= since]
@@ -242,6 +380,9 @@ class FakeFacts:
 
     def activity_ids(self, oldest: date, newest: date) -> set[str]:
         return {i for i, day in self.known.items() if oldest <= day <= newest}
+
+    def runs(self, since: date) -> list[RunDay]:
+        return sorted((r for r in self.run_days if r.day >= since), key=lambda r: r.day)
 
     def load_days(self, since: date) -> list[LoadDay]:
         return [d for d in self.load if d.day >= since]

@@ -1,0 +1,329 @@
+[
+ {
+  "type": "easy",
+  "volume": [
+   8000,
+   "m"
+  ],
+  "ref": "Z2",
+  "description": "- 8km Z2 HR intensity=active",
+  "workout_doc": {
+   "steps": [
+    {
+     "hr": {
+      "units": "hr_zone",
+      "value": 2
+     },
+     "distance": 8000,
+     "duration": 2615,
+     "intensity": "active"
+    }
+   ]
+  }
+ },
+ {
+  "type": "long",
+  "volume": [
+   5400,
+   "s"
+  ],
+  "ref": "E",
+  "description": "- 90m Z2 HR intensity=active",
+  "workout_doc": {
+   "steps": [
+    {
+     "hr": {
+      "units": "hr_zone",
+      "value": 2
+     },
+     "duration": 5400,
+     "intensity": "active"
+    }
+   ]
+  }
+ },
+ {
+  "type": "recovery",
+  "volume": [
+   2400,
+   "s"
+  ],
+  "ref": "Z1",
+  "description": "- 40m Z1 HR intensity=active",
+  "workout_doc": {
+   "steps": [
+    {
+     "hr": {
+      "units": "hr_zone",
+      "value": 1
+     },
+     "duration": 2400,
+     "intensity": "active"
+    }
+   ]
+  }
+ },
+ {
+  "type": "tempo",
+  "volume": [
+   6000,
+   "m"
+  ],
+  "ref": "M",
+  "description": "- 15m Z1-Z2 HR intensity=warmup\n\n- 6km 4:39-4:48/km Pace intensity=active\n\n- 10m Z1 HR intensity=cooldown",
+  "workout_doc": {
+   "steps": [
+    {
+     "hr": {
+      "end": 2,
+      "start": 1,
+      "units": "hr_zone"
+     },
+     "warmup": true,
+     "duration": 900,
+     "intensity": "warmup"
+    },
+    {
+     "pace": {
+      "end": 288,
+      "start": 279,
+      "units": "secs/km"
+     },
+     "distance": 6000,
+     "duration": 1701,
+     "intensity": "active"
+    },
+    {
+     "hr": {
+      "units": "hr_zone",
+      "value": 1
+     },
+     "cooldown": true,
+     "duration": 600,
+     "intensity": "cooldown"
+    }
+   ]
+  }
+ },
+ {
+  "type": "threshold",
+  "volume": [
+   1200,
+   "s"
+  ],
+  "ref": "T",
+  "description": "- 15m Z1-Z2 HR intensity=warmup\n\n- 20m 4:20-4:30/km Pace intensity=active\n\n- 10m Z1 HR intensity=cooldown",
+  "workout_doc": {
+   "steps": [
+    {
+     "hr": {
+      "end": 2,
+      "start": 1,
+      "units": "hr_zone"
+     },
+     "warmup": true,
+     "duration": 900,
+     "intensity": "warmup"
+    },
+    {
+     "pace": {
+      "end": 270,
+      "start": 260,
+      "units": "secs/km"
+     },
+     "duration": 1200,
+     "intensity": "active"
+    },
+    {
+     "hr": {
+      "units": "hr_zone",
+      "value": 1
+     },
+     "cooldown": true,
+     "duration": 600,
+     "intensity": "cooldown"
+    }
+   ]
+  }
+ },
+ {
+  "type": "interval",
+  "volume": [
+   5000,
+   "m"
+  ],
+  "ref": "I",
+  "description": "- 15m Z1-Z2 HR intensity=warmup\n\n5x\n- 1km 4:03-4:10/km Pace intensity=active\n- 2m Z1 HR intensity=recovery\n\n- 10m Z1 HR intensity=cooldown",
+  "workout_doc": {
+   "steps": [
+    {
+     "hr": {
+      "end": 2,
+      "start": 1,
+      "units": "hr_zone"
+     },
+     "warmup": true,
+     "duration": 900,
+     "intensity": "warmup"
+    },
+    {
+     "reps": 5,
+     "text": "5x",
+     "steps": [
+      {
+       "pace": {
+        "end": 250,
+        "start": 243,
+        "units": "secs/km"
+       },
+       "distance": 1000,
+       "duration": 246,
+       "intensity": "active"
+      },
+      {
+       "hr": {
+        "units": "hr_zone",
+        "value": 1
+       },
+       "duration": 120,
+       "intensity": "recovery"
+      }
+     ],
+     "distance": 5000,
+     "duration": 1830
+    },
+    {
+     "hr": {
+      "units": "hr_zone",
+      "value": 1
+     },
+     "cooldown": true,
+     "duration": 600,
+     "intensity": "cooldown"
+    }
+   ]
+  }
+ },
+ {
+  "type": "interval",
+  "volume": [
+   450,
+   "s"
+  ],
+  "ref": "R",
+  "description": "- 15m Z1-Z2 HR intensity=warmup\n\n6x\n- 75s 3:45-3:52/km Pace intensity=active\n- 90s Z1 HR intensity=recovery\n\n- 10m Z1 HR intensity=cooldown",
+  "workout_doc": {
+   "steps": [
+    {
+     "hr": {
+      "end": 2,
+      "start": 1,
+      "units": "hr_zone"
+     },
+     "warmup": true,
+     "duration": 900,
+     "intensity": "warmup"
+    },
+    {
+     "reps": 6,
+     "text": "6x",
+     "steps": [
+      {
+       "pace": {
+        "end": 232,
+        "start": 225,
+        "units": "secs/km"
+       },
+       "duration": 75,
+       "intensity": "active"
+      },
+      {
+       "hr": {
+        "units": "hr_zone",
+        "value": 1
+       },
+       "duration": 90,
+       "intensity": "recovery"
+      }
+     ],
+     "distance": 1969.8275862068967,
+     "duration": 990
+    },
+    {
+     "hr": {
+      "units": "hr_zone",
+      "value": 1
+     },
+     "cooldown": true,
+     "duration": 600,
+     "intensity": "cooldown"
+    }
+   ]
+  }
+ },
+ {
+  "type": "race_pace",
+  "volume": [
+   8000,
+   "m"
+  ],
+  "ref": "GOAL",
+  "description": "- 15m Z1-Z2 HR intensity=warmup\n\n- 8km 4:54-5:00/km Pace intensity=active\n\n- 10m Z1 HR intensity=cooldown",
+  "workout_doc": {
+   "steps": [
+    {
+     "hr": {
+      "end": 2,
+      "start": 1,
+      "units": "hr_zone"
+     },
+     "warmup": true,
+     "duration": 900,
+     "intensity": "warmup"
+    },
+    {
+     "pace": {
+      "end": 300,
+      "start": 294,
+      "units": "secs/km"
+     },
+     "distance": 8000,
+     "duration": 2376,
+     "intensity": "active"
+    },
+    {
+     "hr": {
+      "units": "hr_zone",
+      "value": 1
+     },
+     "cooldown": true,
+     "duration": 600,
+     "intensity": "cooldown"
+    }
+   ]
+  }
+ },
+ {
+  "type": "race",
+  "volume": [
+   42195,
+   "m"
+  ],
+  "ref": "GOAL",
+  "description": "- 42195mtr 4:54-5:00/km Pace intensity=active",
+  "workout_doc": {
+   "steps": [
+    {
+     "pace": {
+      "end": 300,
+      "start": 294,
+      "units": "secs/km"
+     },
+     "distance": 42195,
+     "duration": 12531,
+     "intensity": "active"
+    }
+   ]
+  }
+ }
+]
