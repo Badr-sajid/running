@@ -5,6 +5,7 @@ import { offlineReason, useConnection } from '../data/connection'
 import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
 import { approxPace, fullDay, km, minutes, pace } from '../format'
+import EditSheet from '../plan/EditSheet'
 import MoveSheet from '../plan/MoveSheet'
 import { BLOCK_NAMES, KIND_NAMES, STATUS_NAMES } from '../plan/names'
 import RunResult from '../run/RunResult'
@@ -59,7 +60,7 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const [editing, setEditing] = useState<'menu' | 'move' | null>(null)
+  const [editing, setEditing] = useState<'menu' | 'move' | 'edit' | null>(null)
   const [notes, setNotes] = useState<string[]>([])
   const w = workout.data
   if (!w) return <BackLink to={backLabel} onBack={onBack} />
@@ -155,9 +156,21 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
           onClose={() => setEditing(null)}
         />
       )}
+      {w.can_edit && editing === 'edit' && (
+        <EditSheet
+          workout={w}
+          onEdited={(next, said) => {
+            workout.replace(next)
+            setNotes(['Séance modifiée. Elle part sur ta montre.', ...said])
+            setEditing(null)
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {w.can_edit && editing === 'menu' && (
         <div className="action-bar">
           <SecondaryButton onPress={() => (setEditing('move'), setNotes([]))}>Déplacer</SecondaryButton>
+          <SecondaryButton onPress={() => (setEditing('edit'), setNotes([]))}>Modifier à la main</SecondaryButton>
           <SecondaryButton onPress={() => setEditing(null)}>Fermer</SecondaryButton>
         </div>
       )}

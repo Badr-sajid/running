@@ -14,7 +14,7 @@ from running.application.cap_warning import plan_cap_warnings
 from running.application.run_detail import run_of_workout
 from running.application.run_list import RunItem, free_runs_by_week
 from running.domain.hr_zones import to_five
-from running.domain.intensity import approx_pace
+from running.domain.intensity import IntensityRef, approx_pace
 from running.domain.parameters import Parameters
 from running.domain.plan import CANCEL_REASONS, PlanRecord, PlanStatus, StoredWorkout
 from running.domain.session import (
@@ -22,6 +22,8 @@ from running.domain.session import (
     PlannedRepeat,
     PlannedStep,
     SessionType,
+    Volume,
+    VolumeUnit,
 )
 from running.domain.vdot import LIMITS
 
@@ -694,7 +696,7 @@ class MoveIn(BaseModel):
     day: date
 
 
-class MovedOut(BaseModel):
+class EditedOut(BaseModel):
     workout: WorkoutOut
     judged: JudgedOut
 
@@ -727,7 +729,7 @@ def get_move_options(
 
 
 @router.post("/workouts/{workout_id}/move", responses=problems(404, 409))
-def post_move(workout_id: UUID, body: MoveIn, s: S) -> MovedOut:
+def post_move(workout_id: UUID, body: MoveIn, s: S) -> EditedOut:
     """« Enregistrer »: 409 MOVE_REFUSED when a safety cap is crossed."""
     _, judged = edit_workout.move_workout(
         s.store,
@@ -738,7 +740,110 @@ def post_move(workout_id: UUID, body: MoveIn, s: S) -> MovedOut:
         workout_id,
         body.day,
     )
-    return MovedOut(workout=get_workout(workout_id, s), judged=_judged(judged))
+    return EditedOut(workout=get_workout(workout_id, s), judged=_judged(judged))
+
+
+# --- Modifier à la main (story 6.2) ---
+
+
+class RefOptionOut(BaseModel):
+    ref: str
+    target: StepOut  # the target this intensity gives: never a free value
+
+
+class KindOptionOut(BaseModel):
+    kind: SessionType
+    refs: list[RefOptionOut]
+
+
+class EditOptionsOut(BaseModel):
+    kind: SessionType
+    ref: str
+    volume_amount: int
+    volume_unit: Literal["m", "s"]
+    kinds: list[KindOptionOut]
+
+
+class EditIn(BaseModel):
+    kind: SessionType
+    ref: str
+    volume_amount: int = Field(gt=0)
+    volume_unit: Literal["m", "s"]
+
+    def edit(self) -> edit_workout.Edit:
+        try:
+            ref = IntensityRef(self.ref)
+        except ValueError as unknown:
+            raise plans.PlanError(
+                "EDIT_INVALID", "Choisis une intensité de la liste."
+            ) from unknown
+        return edit_workout.Edit(
+            self.kind, ref, Volume(self.volume_amount, VolumeUnit(self.volume_unit))
+        )
+
+
+class EditPreviewOut(BaseModel):
+    name: str
+    distance_m: int
+    duration_s: int
+    judged: JudgedOut
+
+
+@router.get("/workouts/{workout_id}/edit-options", responses=problems(404, 409))
+def get_edit_options(workout_id: UUID, s: S) -> EditOptionsOut:
+    o = edit_workout.edit_options(s.store, s.clock, s.current_athlete(), workout_id)
+    return EditOptionsOut(
+        kind=o.current.kind,
+        ref=o.current.ref.value,
+        volume_amount=o.current.volume.amount,
+        volume_unit=o.current.volume.unit.value,
+        kinds=[
+            KindOptionOut(
+                kind=kind,
+                refs=[
+                    RefOptionOut(
+                        ref=ref.value, target=_step(step, o.threshold_s_per_km, o.p)
+                    )
+                    for ref, step in refs.items()
+                ],
+            )
+            for kind, refs in o.targets.items()
+        ],
+    )
+
+
+@router.post("/workouts/{workout_id}/edit-preview", responses=problems(404, 409, 422))
+def post_edit_preview(workout_id: UUID, body: EditIn, s: S) -> EditPreviewOut:
+    """Judged live as the athlete types: nothing is saved."""
+    edited, judged = edit_workout.preview_edit(
+        s.store,
+        s.decision_facts,
+        s.clock,
+        s.current_athlete(),
+        workout_id,
+        body.edit(),
+    )
+    return EditPreviewOut(
+        name=str(edited.snapshot.get("name", "")),
+        distance_m=edited.distance_m,
+        duration_s=edited.duration_s,
+        judged=_judged(judged),
+    )
+
+
+@router.post("/workouts/{workout_id}/edit", responses=problems(404, 409, 422))
+def post_edit(workout_id: UUID, body: EditIn, s: S) -> EditedOut:
+    """« Enregistrer »: 409 EDIT_REFUSED when a safety cap is crossed."""
+    _, judged = edit_workout.save_edit(
+        s.store,
+        s.decision_facts,
+        s.jobs(),
+        s.clock,
+        s.current_athlete(),
+        workout_id,
+        body.edit(),
+    )
+    return EditedOut(workout=get_workout(workout_id, s), judged=_judged(judged))
 
 
 @router.get("/ai-cost")

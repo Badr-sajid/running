@@ -1,4 +1,5 @@
-"""Edit one Séance by hand (epic 6): move it (story 6.1).
+"""Edit one Séance by hand (epic 6): move it (story 6.1), change its type, volume
+or intensity (story 6.2).
 
 A decision use case: it reads DecisionFacts only (AD-26). The same guards as the
 generation judge the edit; only the new violations count. A safety cap crossed
@@ -17,6 +18,7 @@ from running.application.plans import (
     _done,
     _preferences,
     _races_run,
+    _settings,
     cancellable,
 )
 from running.application.ports.clock import Clock
@@ -31,9 +33,25 @@ from running.domain.guards import (
     check,
     monday,
 )
+from running.domain.intensity import IntensityRef
 from running.domain.parameters import Parameters
 from running.domain.plan import PlanStatus, StoredWorkout, WorkoutStatus
-from running.domain.session import SessionType
+from running.domain.session import (
+    ALLOWED_REFS,
+    PURPOSES,
+    InvalidSkeleton,
+    PlannedRepeat,
+    PlannedStep,
+    SessionType,
+    Settings,
+    Volume,
+    VolumeUnit,
+    build,
+    planned_distance_m,
+    planned_duration_s,
+    title,
+)
+from running.domain.workout import StepKind
 
 BLOCKING = frozenset({Guard.RUN_CAP})  # a safety cap: « Enregistrer » is disabled
 WARNING = frozenset({Guard.WEEKLY_VOLUME})  # warns, never blocks (FR22)
@@ -78,6 +96,7 @@ class Context:
     race_day: date | None
     prefs: Preferences
     p: Parameters
+    settings: Settings
 
 
 def _context(
@@ -106,6 +125,7 @@ def _context(
         race_day=goal.goal.target_day if goal.goal.race else None,
         prefs=_preferences(profile, goal.goal),
         p=p,
+        settings=_settings(tx, athlete_id, plan),
     )
     return context, _races_run(tx, athlete_id)
 
@@ -228,3 +248,132 @@ def editable(store: Store, clock: Clock, athlete_id: UUID, w: StoredWorkout) -> 
         return False
     with store.transaction() as tx:
         return cancellable(tx, clock, athlete_id, w)
+
+
+# --- Modifier à la main (story 6.2) ---
+
+EDITABLE_KINDS = tuple(k for k in SessionType if k is not SessionType.RACE)
+MAX_VOLUME = {VolumeUnit.METRES: 60000, VolumeUnit.SECONDS: 6 * 3600}
+
+
+@dataclass(frozen=True)
+class Edit:
+    kind: SessionType
+    ref: IntensityRef
+    volume: Volume
+
+
+@dataclass(frozen=True)
+class EditOptions:
+    """The named intensities of each type, with the target each one gives (FR22):
+    never a free value."""
+
+    current: Edit
+    targets: dict[SessionType, dict[IntensityRef, PlannedStep]]
+    threshold_s_per_km: int
+    p: Parameters
+
+
+def _main_step(blocks) -> PlannedStep:
+    for b in blocks:
+        steps = b.steps if isinstance(b, PlannedRepeat) else (b,)
+        for s in steps:
+            if s.kind is StepKind.ACTIVE:
+                return s
+    raise AssertionError("a Séance always has an active step")
+
+
+def edit_options(
+    store: Store, clock: Clock, athlete_id: UUID, workout_id: UUID
+) -> EditOptions:
+    with store.transaction() as tx:
+        c, _ = _context(tx, clock, athlete_id, workout_id)
+    one_km = Volume(1000, VolumeUnit.METRES)
+    targets = {
+        kind: {
+            ref: _main_step(build(kind, one_km, ref, c.settings))
+            for ref in sorted(ALLOWED_REFS[kind], key=lambda r: r.value)
+        }
+        for kind in EDITABLE_KINDS
+    }
+    w = c.workout
+    return EditOptions(
+        Edit(w.kind, w.ref, w.volume), targets, c.settings.threshold_s_per_km, c.p
+    )
+
+
+def _rebuilt(c: Context, edit: Edit) -> StoredWorkout:
+    w = c.workout
+    if (
+        edit.kind is SessionType.RACE
+        or edit.volume.amount > MAX_VOLUME[edit.volume.unit]
+    ):
+        raise PlanError("EDIT_INVALID", "Cette modification n'est pas possible.")
+    try:
+        blocks = build(edit.kind, edit.volume, edit.ref, c.settings)
+    except InvalidSkeleton as refused:
+        raise PlanError(
+            "EDIT_INVALID", "Choisis une intensité de la liste pour ce type."
+        ) from refused
+    kind_changed = edit.kind is not w.kind
+    return replace(
+        w,
+        kind=edit.kind,
+        ref=edit.ref,
+        volume=edit.volume,
+        blocks=blocks,
+        distance_m=planned_distance_m(blocks, c.settings),
+        duration_s=planned_duration_s(blocks, c.settings),
+        # The purpose follows the new type; the LLM's reason no longer holds.
+        purpose=PURPOSES[edit.kind] if kind_changed else w.purpose,
+        justification=None if kind_changed else w.justification,
+        snapshot={**w.snapshot, "name": title(edit.kind, edit.volume, blocks)},
+    )
+
+
+def _judge_edit(c: Context, done, edited: StoredWorkout) -> Judged:
+    judged = judge(c, done, edited)
+    if edited.distance_m <= c.workout.distance_m and judged.blocking:
+        # A lower distance is never refused: what it changes is only said.
+        return replace(judged, blocking=(), warnings=judged.warnings + judged.blocking)
+    return judged
+
+
+def preview_edit(
+    store: Store,
+    facts: DecisionFacts,
+    clock: Clock,
+    athlete_id: UUID,
+    workout_id: UUID,
+    edit: Edit,
+) -> tuple[StoredWorkout, Judged]:
+    """Judged live, as the athlete types: nothing is saved."""
+    with store.transaction() as tx:
+        c, races = _context(tx, clock, athlete_id, workout_id)
+    edited = _rebuilt(c, edit)
+    return edited, _judge_edit(c, _done(facts, c.today, races), edited)
+
+
+def save_edit(
+    store: Store,
+    facts: DecisionFacts,
+    jobs: Jobs,
+    clock: Clock,
+    athlete_id: UUID,
+    workout_id: UUID,
+    edit: Edit,
+) -> tuple[StoredWorkout, Judged]:
+    """« Enregistrer »: the guards run again on the Plan as it is now, under its
+    lock; nothing is saved if a safety cap is crossed (AD-4)."""
+    with store.transaction() as tx:
+        tx.plans(athlete_id, frozenset({PlanStatus.ACTIVE}), for_update=True)
+        c, races = _context(tx, clock, athlete_id, workout_id)
+        edited = _rebuilt(c, edit)
+        judged = _judge_edit(c, _done(facts, c.today, races), edited)
+        if judged.blocking:
+            raise PlanError("EDIT_REFUSED", judged.blocking[0])
+        edited = _edited(edited)
+        tx.save_workouts(edited.plan_id, [edited])
+        tx.enqueue_publication(athlete_id, edited.id, "upsert", clock.now())
+    jobs.request_publication(athlete_id)
+    return edited, judged

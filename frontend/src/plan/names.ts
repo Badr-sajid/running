@@ -51,3 +51,18 @@ export const STATUS_NAMES: Record<string, string | null> = {
 // Until the Mode Reprise and the adjustments exist (epics 6 and 7): the usage rule,
 // shown when the Plan is validated and while it runs (AR61).
 export const USAGE_RULE = 'Malade : annule les séances. Blessé : arrête le plan.'
+
+// The named intensities of « Modifier à la main » (story 6.2): never a free value.
+export const REF_NAMES: Record<string, string> = {
+  Z1: 'Zone 1',
+  Z2: 'Zone 2',
+  Z3: 'Zone 3',
+  Z4: 'Zone 4',
+  Z5: 'Zone 5',
+  E: 'Endurance (E)',
+  M: 'Marathon (M)',
+  T: 'Seuil (T)',
+  I: 'Intervalles (I)',
+  R: 'Répétitions (R)',
+  GOAL: 'Allure visée',
+}

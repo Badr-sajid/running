@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postMove, postRefusal } from '../api'
+import { getEditOptions, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postEdit, postEditPreview, postMove, postRefusal } from '../api'
 import App from '../App'
-import type { DayOptionOut, MoveOptionsOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
+import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
 import { answered, planState, refused, serve } from '../test/api'
 
@@ -343,6 +343,63 @@ test('the next week arrow asks the server for that week', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Semaine suivante' }))
   expect(await screen.findByText(/Semaine du 4 janv/)).toBeDefined()
   expect(getMoveOptions).toHaveBeenLastCalledWith(expect.objectContaining({ query: { week: '2027-01-04' } }))
+})
+
+const step = (changes = {}) => ({
+  kind: 'active',
+  duration_s: null,
+  distance_m: 1000,
+  pace: null,
+  hr_first_zone: 2,
+  hr_last_zone: 2,
+  hr_low_bpm: 130,
+  hr_high_bpm: 145,
+  approx_pace: null,
+  ...changes,
+})
+const editOptions: EditOptionsOut = {
+  kind: 'easy',
+  ref: 'Z2',
+  volume_amount: 8000,
+  volume_unit: 'm',
+  kinds: [
+    { kind: 'easy', refs: [{ ref: 'Z2', target: step() }] },
+    {
+      kind: 'threshold',
+      refs: [{ ref: 'T', target: step({ pace: { low_s_per_km: 262, high_s_per_km: 268, display_s_per_km: 265 }, hr_first_zone: null, hr_last_zone: null, hr_low_bpm: null, hr_high_bpm: null }) }],
+    },
+  ],
+}
+
+test('editing by hand: a named intensity with its target, a rise over the cap refused live', async () => {
+  await openToCome(toCome())
+  vi.mocked(getEditOptions).mockResolvedValue(answered(editOptions))
+  fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Modifier à la main' }))
+  const type = await screen.findByRole('combobox', { name: 'Type' })
+  fireEvent.change(type, { target: { value: 'threshold' } })
+  expect(screen.getByRole('option', { name: /Seuil \(T\) · 4:25/ })).toBeDefined()
+  fireEvent.change(type, { target: { value: 'easy' } })
+
+  vi.mocked(postEditPreview).mockResolvedValue(
+    answered({ name: 'Footing 16 km', distance_m: 16000, duration_s: 5600, judged: { blocking: ['Footing à 16 km : +33 % au lieu de 10 % max (13,2 km au plus).'], warnings: [], infos: [] } }),
+  )
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Distance (km)' }), { target: { value: '16' } })
+  expect(await screen.findByText(/Plafond de sécurité : Footing à 16 km/)).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(postEdit).not.toHaveBeenCalled()
+
+  vi.mocked(postEditPreview).mockResolvedValue(
+    answered({ name: 'Footing 9 km', distance_m: 9000, duration_s: 3100, judged: { blocking: [], warnings: ['Semaine du 28/12 à 40 km : +14 % au lieu de 10 % max (38,5 km au plus).'], infos: [] } }),
+  )
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Distance (km)' }), { target: { value: '9' } })
+  expect(await screen.findByText(/Semaine du 28\/12 à 40 km/)).toBeDefined()
+  vi.mocked(postEdit).mockResolvedValue(
+    answered({ workout: toCome({ name: 'Footing 9 km', distance_m: 9000 }), judged: { blocking: [], warnings: [], infos: [] } }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(postEdit).toHaveBeenCalledWith(expect.objectContaining({ body: { kind: 'easy', ref: 'Z2', volume_amount: 9000, volume_unit: 'm' } }))
+  expect(await screen.findByText('Séance modifiée. Elle part sur ta montre.')).toBeDefined()
 })
 
 test('a run arrived first: the cancellation is refused and the screen updates', async () => {

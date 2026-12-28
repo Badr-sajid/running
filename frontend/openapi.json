@@ -1269,7 +1269,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MovedOut"
+                  "$ref": "#/components/schemas/EditedOut"
                 }
               }
             }
@@ -1313,6 +1313,248 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/workouts/{workout_id}/edit-options": {
+      "get": {
+        "summary": "Get Edit Options",
+        "operationId": "get_edit_options",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditOptionsOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workouts/{workout_id}/edit-preview": {
+      "post": {
+        "summary": "Post Edit Preview",
+        "description": "Judged live as the athlete types: nothing is saved.",
+        "operationId": "post_edit_preview",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditPreviewOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/workouts/{workout_id}/edit": {
+      "post": {
+        "summary": "Post Edit",
+        "description": "« Enregistrer »: 409 EDIT_REFUSED when a safety cap is crossed.",
+        "operationId": "post_edit",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditedOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           }
         }
       }
@@ -2544,6 +2786,120 @@
         ],
         "title": "DayOptionOut"
       },
+      "EditIn": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SessionType"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "volume_amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Volume Amount"
+          },
+          "volume_unit": {
+            "type": "string",
+            "enum": [
+              "m",
+              "s"
+            ],
+            "title": "Volume Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "ref",
+          "volume_amount",
+          "volume_unit"
+        ],
+        "title": "EditIn"
+      },
+      "EditOptionsOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SessionType"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "volume_amount": {
+            "type": "integer",
+            "title": "Volume Amount"
+          },
+          "volume_unit": {
+            "type": "string",
+            "enum": [
+              "m",
+              "s"
+            ],
+            "title": "Volume Unit"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindOptionOut"
+            },
+            "type": "array",
+            "title": "Kinds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "ref",
+          "volume_amount",
+          "volume_unit",
+          "kinds"
+        ],
+        "title": "EditOptionsOut"
+      },
+      "EditPreviewOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "duration_s": {
+            "type": "integer",
+            "title": "Duration S"
+          },
+          "judged": {
+            "$ref": "#/components/schemas/JudgedOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "distance_m",
+          "duration_s",
+          "judged"
+        ],
+        "title": "EditPreviewOut"
+      },
+      "EditedOut": {
+        "properties": {
+          "workout": {
+            "$ref": "#/components/schemas/WorkoutOut"
+          },
+          "judged": {
+            "$ref": "#/components/schemas/JudgedOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout",
+          "judged"
+        ],
+        "title": "EditedOut"
+      },
       "EffortOut": {
         "properties": {
           "distance_m": {
@@ -3360,6 +3716,26 @@
         ],
         "title": "JudgedOut"
       },
+      "KindOptionOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SessionType"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/RefOptionOut"
+            },
+            "type": "array",
+            "title": "Refs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "refs"
+        ],
+        "title": "KindOptionOut"
+      },
       "LastRun": {
         "properties": {
           "started_at": {
@@ -3494,22 +3870,6 @@
           "days"
         ],
         "title": "MoveOptionsOut"
-      },
-      "MovedOut": {
-        "properties": {
-          "workout": {
-            "$ref": "#/components/schemas/WorkoutOut"
-          },
-          "judged": {
-            "$ref": "#/components/schemas/JudgedOut"
-          }
-        },
-        "type": "object",
-        "required": [
-          "workout",
-          "judged"
-        ],
-        "title": "MovedOut"
       },
       "NoteIO": {
         "properties": {
@@ -4469,6 +4829,23 @@
           "efforts"
         ],
         "title": "RecordsOut"
+      },
+      "RefOptionOut": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "target": {
+            "$ref": "#/components/schemas/StepOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "target"
+        ],
+        "title": "RefOptionOut"
       },
       "RepOut": {
         "properties": {

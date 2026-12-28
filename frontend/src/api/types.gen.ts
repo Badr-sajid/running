@@ -259,6 +259,75 @@ export type DayOptionOut = {
 };
 
 /**
+ * EditIn
+ */
+export type EditIn = {
+    kind: SessionType;
+    /**
+     * Ref
+     */
+    ref: string;
+    /**
+     * Volume Amount
+     */
+    volume_amount: number;
+    /**
+     * Volume Unit
+     */
+    volume_unit: 'm' | 's';
+};
+
+/**
+ * EditOptionsOut
+ */
+export type EditOptionsOut = {
+    kind: SessionType;
+    /**
+     * Ref
+     */
+    ref: string;
+    /**
+     * Volume Amount
+     */
+    volume_amount: number;
+    /**
+     * Volume Unit
+     */
+    volume_unit: 'm' | 's';
+    /**
+     * Kinds
+     */
+    kinds: Array<KindOptionOut>;
+};
+
+/**
+ * EditPreviewOut
+ */
+export type EditPreviewOut = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Distance M
+     */
+    distance_m: number;
+    /**
+     * Duration S
+     */
+    duration_s: number;
+    judged: JudgedOut;
+};
+
+/**
+ * EditedOut
+ */
+export type EditedOut = {
+    workout: WorkoutOut;
+    judged: JudgedOut;
+};
+
+/**
  * EffortOut
  */
 export type EffortOut = {
@@ -708,6 +777,17 @@ export type JudgedOut = {
 };
 
 /**
+ * KindOptionOut
+ */
+export type KindOptionOut = {
+    kind: SessionType;
+    /**
+     * Refs
+     */
+    refs: Array<RefOptionOut>;
+};
+
+/**
  * LastRun
  */
 export type LastRun = {
@@ -773,14 +853,6 @@ export type MoveOptionsOut = {
      * Days
      */
     days: Array<DayOptionOut>;
-};
-
-/**
- * MovedOut
- */
-export type MovedOut = {
-    workout: WorkoutOut;
-    judged: JudgedOut;
 };
 
 /**
@@ -1257,6 +1329,17 @@ export type RecordsOut = {
      * Efforts
      */
     efforts: Array<RecordOut>;
+};
+
+/**
+ * RefOptionOut
+ */
+export type RefOptionOut = {
+    /**
+     * Ref
+     */
+    ref: string;
+    target: StepOut;
 };
 
 /**
@@ -2685,10 +2768,124 @@ export type PostMoveResponses = {
     /**
      * Successful Response
      */
-    200: MovedOut;
+    200: EditedOut;
 };
 
 export type PostMoveResponse = PostMoveResponses[keyof PostMoveResponses];
+
+export type GetEditOptionsData = {
+    body?: never;
+    path: {
+        /**
+         * Workout Id
+         */
+        workout_id: string;
+    };
+    query?: never;
+    url: '/workouts/{workout_id}/edit-options';
+};
+
+export type GetEditOptionsErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetEditOptionsError = GetEditOptionsErrors[keyof GetEditOptionsErrors];
+
+export type GetEditOptionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: EditOptionsOut;
+};
+
+export type GetEditOptionsResponse = GetEditOptionsResponses[keyof GetEditOptionsResponses];
+
+export type PostEditPreviewData = {
+    body: EditIn;
+    path: {
+        /**
+         * Workout Id
+         */
+        workout_id: string;
+    };
+    query?: never;
+    url: '/workouts/{workout_id}/edit-preview';
+};
+
+export type PostEditPreviewErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostEditPreviewError = PostEditPreviewErrors[keyof PostEditPreviewErrors];
+
+export type PostEditPreviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: EditPreviewOut;
+};
+
+export type PostEditPreviewResponse = PostEditPreviewResponses[keyof PostEditPreviewResponses];
+
+export type PostEditData = {
+    body: EditIn;
+    path: {
+        /**
+         * Workout Id
+         */
+        workout_id: string;
+    };
+    query?: never;
+    url: '/workouts/{workout_id}/edit';
+};
+
+export type PostEditErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostEditError = PostEditErrors[keyof PostEditErrors];
+
+export type PostEditResponses = {
+    /**
+     * Successful Response
+     */
+    200: EditedOut;
+};
+
+export type PostEditResponse = PostEditResponses[keyof PostEditResponses];
 
 export type GetAiCostData = {
     body?: never;

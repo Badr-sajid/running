@@ -147,3 +147,7 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Seul le plafond de sortie (RUN_CAP) bloque ; le volume hebdomadaire avertit, les jours hors habitudes informent. Seules les violations ajoutées par le déplacement comptent (clé garde-fou + jour).
 - Une Séance déjà au-dessus du plafond garde sa violation en changeant de jour : elle bloque aussi le déplacement (l'écart est nommé). La réduction est la story 6.6.
 - Maquette « Déplacer » avec flèches de semaine à valider par Badr (UX-DR51).
+
+## 6.2 — Modifier une Séance à la main
+- « Baisse jamais refusée » est lue sur la distance : si la distance ne monte pas, un plafond franchi devient un avertissement. Le garde-fou d'intensité (3.3) ne tourne pas sur une modification à la main.
+- Les modifications de Badr sont comptées dans `snapshot.athlete_edits` (SM-C1), à part des futurs Ajustements.

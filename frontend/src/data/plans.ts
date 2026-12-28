@@ -1,5 +1,6 @@
 import {
   getAiCost,
+  getEditOptions,
   getGoalForm,
   getMoveOptions,
   getPlan,
@@ -13,6 +14,8 @@ import {
   postCancellation,
   postChronoCheck,
   postGeneration,
+  postEdit,
+  postEditPreview,
   postGoal,
   postMove,
   postRefusal,
@@ -22,6 +25,9 @@ import {
   type AiCostOut,
   type ChronoOut,
   type DayOptionOut,
+  type EditIn,
+  type EditOptionsOut,
+  type EditPreviewOut,
   type GoalCreated,
   type GoalForm,
   type GoalIn,
@@ -42,6 +48,9 @@ export type {
   AiCostOut,
   ChronoOut,
   DayOptionOut,
+  EditIn,
+  EditOptionsOut,
+  EditPreviewOut,
   MoveOptionsOut,
   GoalCreated,
   GoalForm,
@@ -81,6 +90,13 @@ export const readMoveOptions = (workoutId: string, week?: string) =>
   send((signal) => getMoveOptions({ path: { workout_id: workoutId }, query: week ? { week } : undefined, signal }))
 export const moveWorkout = (workoutId: string, day: string) =>
   send((signal) => postMove({ path: { workout_id: workoutId }, body: { day }, signal }))
+// « Modifier à la main » (story 6.2): judged live, saved on « Enregistrer ».
+export const readEditOptions = (workoutId: string) =>
+  send((signal) => getEditOptions({ path: { workout_id: workoutId }, signal }))
+export const previewEdit = (workoutId: string, body: EditIn) =>
+  send((signal) => postEditPreview({ path: { workout_id: workoutId }, body, signal }))
+export const editWorkout = (workoutId: string, body: EditIn) =>
+  send((signal) => postEdit({ path: { workout_id: workoutId }, body, signal }))
 export const readAiCost = () => send((signal) => getAiCost({ signal }))
 export const readPublication = () => send((signal) => getPublication({ signal }))
 export const resync = () => send((signal) => postResync({ signal }))
