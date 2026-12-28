@@ -41,11 +41,12 @@ class Handler:
 
 
 def _handlers() -> dict[ProposalKind, Handler]:
-    from running.application import cap_breach, disruption
+    from running.application import ai_edit, cap_breach, disruption
 
     return {
         ProposalKind.DISRUPTION: disruption.HANDLER,
         ProposalKind.CAP_BREACH: cap_breach.HANDLER,
+        ProposalKind.AI_EDIT: ai_edit.HANDLER,
     }
 
 
@@ -170,7 +171,11 @@ def confirm(
         if effect is None:
             tx.save_proposal(athlete_id, replace(p, status=ProposalStatus.OBSOLETE))
             raise PlanError(
-                "PROPOSAL_STALE", "Ton Plan a changé : cette proposition ne tient plus."
+                "PROPOSAL_STALE",
+                "Une Séance visée a changé depuis : refais ta demande. Ton Plan n'a "
+                "pas changé."
+                if p.kind is ProposalKind.AI_EDIT
+                else "Ton Plan a changé : cette proposition ne tient plus.",
             )
         if effect.digest != digest:
             raise PlanError(

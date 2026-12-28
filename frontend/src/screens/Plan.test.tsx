@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getEditOptions, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
+import { getEditOptions, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
 import App from '../App'
 import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PendingProposalOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -656,4 +656,50 @@ test('a row of Historique opens its Bilan', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Historique' }))
   fireEvent.click(await screen.findByRole('button', { name: /Date cible · 10 km/ }))
   expect(await screen.findByRole('heading', { name: 'Bilan de ton plan' })).toBeDefined()
+})
+
+async function openCurrentPlan() {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan()))
+  vi.mocked(postAcceptance).mockResolvedValue(answered(plan({ status: 'active' })))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire le plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Valider le plan' }))
+  await screen.findByRole('heading', { name: 'Plan actuel' })
+}
+
+const job = (changes: object) => answered({ job_id: 7, kind: 'ai_edit', status: 'succeeded', step: null, error_code: null, ...changes })
+
+test('« Demander un changement à l’IA »: waiting, then the proposal to confirm', async () => {
+  await openCurrentPlan()
+  fireEvent.click(screen.getByRole('button', { name: 'Demander un changement à l’IA' }))
+  const sheet = await screen.findByRole('dialog')
+  fireEvent.change(within(sheet).getByLabelText('Ce que tu veux changer'), { target: { value: 'réduis la semaine 1' } })
+  vi.mocked(postAiEdit).mockResolvedValue(answered({ job_id: 7 }))
+  vi.mocked(getJob).mockResolvedValue(job({ step: 'proposal:pr2' }))
+  const asked = disruption({ id: 'pr2', kind: 'ai_edit', subject: 'Ta demande : réduis la semaine 1', why: 'Moins long, pour récupérer.', auto_open: false })
+  vi.mocked(getPendingActions).mockResolvedValue(answered({ feelings: [], attachments: [], proposals: [asked] }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Envoyer' }))
+  expect(postAiEdit).toHaveBeenCalledWith(expect.objectContaining({ body: { instruction: 'réduis la semaine 1' } }))
+  expect(await screen.findByText('Moins long, pour récupérer.')).toBeDefined()
+  expect(postConfirmation).not.toHaveBeenCalled()
+})
+
+test('out of scope or refused: the IA says where to go, and « Réessayer » keeps the phrase', async () => {
+  await openCurrentPlan()
+  fireEvent.click(screen.getByRole('button', { name: 'Demander un changement à l’IA' }))
+  const sheet = await screen.findByRole('dialog')
+  const field = within(sheet).getByLabelText('Ce que tu veux changer')
+  fireEvent.change(field, { target: { value: 'change tout le plan' } })
+  vi.mocked(postAiEdit).mockResolvedValue(answered({ job_id: 7 }))
+  vi.mocked(getJob).mockResolvedValue(job({ status: 'failed', error_code: 'SCOPE_MULTIPLE_WEEKS' }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Envoyer' }))
+  expect(await within(sheet).findByText(/une demande par semaine/)).toBeDefined()
+
+  vi.mocked(getJob).mockResolvedValue(job({ status: 'failed', error_code: 'LLM_UNAVAILABLE' }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Envoyer' }))
+  expect(await within(sheet).findByText(/Ta demande est gardée/)).toBeDefined()
+  expect((within(sheet).getByLabelText('Ce que tu veux changer') as HTMLTextAreaElement).value).toBe('change tout le plan')
+  expect(within(sheet).getByRole('button', { name: 'Réessayer' })).toBeDefined()
 })

@@ -12,6 +12,7 @@ import {
 } from '../data/plans'
 import { useResource } from '../data/useResource'
 import { dayMonth, km, minutes, pace, raceTime, weekdayDayMonth } from '../format'
+import AiEditSheet from '../plan/AiEditSheet'
 import Impediment from '../plan/Impediment'
 import { KIND_NAMES, METHOD_NAMES, STATUS_NAMES, USAGE_RULE } from '../plan/names'
 import { useNavigation } from '../shell/navigation'
@@ -102,6 +103,8 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
   const [more, setMore] = useState(false)
   const [sheet, setSheet] = useState(false)
   const [confirm, setConfirm] = useState<'replace' | 'stop' | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [asked, setAsked] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refuseButton = useRef<HTMLDivElement>(null)
@@ -221,6 +224,21 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
         ) : (
           <>
             <Impediment onChanged={plan.reload} />
+            <SecondaryButton onPress={() => setAsking(true)}>Demander un changement à l’IA</SecondaryButton>
+            {asked && (
+              <p className="meta" role="status">
+                {asked}
+              </p>
+            )}
+            {asking && (
+              <AiEditSheet
+                onClose={(message) => {
+                  setAsking(false)
+                  setAsked(message)
+                  plan.reload()
+                }}
+              />
+            )}
             <p className="meta">{USAGE_RULE}</p>
             <SecondaryButton onPress={() => setConfirm('stop')}>Arrêter le plan</SecondaryButton>
           </>

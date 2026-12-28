@@ -8,6 +8,7 @@ from uuid import UUID
 
 import procrastinate
 
+from running.application.ai_edit import run_ai_edit
 from running.application.backup import run_backup, run_maintenance
 from running.application.feedback import run_feedback
 from running.application.history_import import Reader, run_batch
@@ -101,6 +102,23 @@ def feedback(
         s.clock,
         UUID(athlete_id),
         icu_activity_id,
+        context.job.id,
+    )
+
+
+@tasks.task(name="ai_edit", pass_context=True, **INTERACTIVE)
+def ai_edit(
+    context: procrastinate.JobContext, athlete_id: str, instruction: str
+) -> None:
+    """« Demander un changement à l'IA »: 3 attempts within 90 s (story 6.7)."""
+    s = _s()
+    run_ai_edit(
+        s.store,
+        s.facts,
+        s.llm(),
+        s.clock,
+        UUID(athlete_id),
+        instruction,
         context.job.id,
     )
 

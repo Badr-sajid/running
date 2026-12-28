@@ -1,7 +1,9 @@
 import {
   getLastMinute,
+  getJob,
   getSick,
   getPendingActions,
+  postAiEdit,
   postConfirmation,
   postLastMinute,
   postLater,
@@ -24,6 +26,10 @@ export const proposeLastMinute = (choice: 'cancel' | 'move') =>
 export const readSick = () => send((signal) => getSick({ signal }))
 export const proposeSick = (fever: boolean, todayChoice: 'shorten' | 'cancel' | null) =>
   send((signal) => postSick({ body: { fever, today_choice: todayChoice }, signal }))
+
+// « Demander un changement à l'IA » (story 6.7): a job, then a proposal or a code.
+export const askAiEdit = (instruction: string) => send((signal) => postAiEdit({ body: { instruction }, signal }))
+export const readAiEditJob = (jobId: number) => send((signal) => getJob({ path: { job_id: jobId }, signal }))
 
 // A proposal (stories 6.3, 6.4): confirmed with the digest of the effect shown.
 const path = (id: string) => ({ path: { proposal_id: id } })

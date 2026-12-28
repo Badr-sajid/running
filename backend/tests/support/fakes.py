@@ -394,6 +394,7 @@ class FakeJobs:
         self.running_sync: int | None = None
         self.generations: list[UUID] = []
         self.feedbacks: list[str] = []
+        self.ai_edits: list[str] = []
         self.job_status: dict[int, str] = {}  # feedback jobs: queued until a test says
         self.publications = 0
 
@@ -412,6 +413,10 @@ class FakeJobs:
 
     def active_batch(self, athlete_id: UUID) -> int | None:
         return self.running_batch
+
+    def enqueue_ai_edit(self, athlete_id: UUID, instruction: str) -> int:
+        self.ai_edits.append(instruction)
+        return 800 + len(self.ai_edits)
 
     def enqueue_feedback(self, athlete_id: UUID, icu_activity_id: str) -> int:
         self.feedbacks.append(icu_activity_id)

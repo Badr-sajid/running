@@ -13,5 +13,6 @@ BATCH_PRIORITY = 0
 GENERATE_PLAN = f"{NAMESPACE}:generate_plan"
 PUBLISH = f"{NAMESPACE}:publish"
 FEEDBACK = f"{NAMESPACE}:feedback"
+AI_EDIT = f"{NAMESPACE}:ai_edit"  # story 6.7
 INTERACTIVE_QUEUE = "interactive"  # never waits behind a lake job (AD-6)
 PUBLISH_LOCK = "publish"  # one writer to intervals.icu at a time (AD-5)

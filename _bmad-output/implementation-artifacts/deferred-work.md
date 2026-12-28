@@ -170,3 +170,10 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Une Séance rapide est réduite en baissant sa partie rapide jusqu'à ce que la séance entière tienne sous le plafond.
 - Un Imprévu (dernière minute, malade) inclut les réductions qu'il provoque (FR19).
 - Maquette et texte « plafond dépassé » à valider par Badr (UX-DR45, UX-DR51). Le frontend réutilise la feuille de proposition générique.
+
+## Story 6.7 — Demander un changement à l'IA
+
+- Le libellé « 110 % de ta plus longue course des 30 jours » du refus GUARD_RUN_CAP est écrit en dur côté front ; à relire avec les textes UX (plafond paramétrable `run_cap_pct`).
+- La fermeture de la feuille pendant l'attente laisse le job finir : la proposition attend sur l'Accueil (dismissed_at posé à la création), sans notification.
+- Les empreintes (fingerprint) remplacent une colonne `revision` sur `workout` ; à reconsidérer si d'autres éditions concurrentes apparaissent.
+- Pas de mesure réelle du coût/latence de l'appel `llm_edit_model` (effort low) : à faire avec le crédit Anthropic.

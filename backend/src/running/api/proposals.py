@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from running.api.plans import WorkoutSummary, _summary
 from running.api.problems import problems
 from running.api.services import S
-from running.application import disruption, plans, proposals
+from running.application import ai_edit, disruption, plans, proposals
 from running.domain.proposal import ProposalKind
 
 
@@ -55,6 +55,14 @@ class SickOut(BaseModel):
 class SickIn(BaseModel):
     fever: bool  # « fièvre ou symptômes sous le cou »
     today_choice: Literal["shorten", "cancel"] | None = None
+
+
+class AiEditIn(BaseModel):
+    instruction: str  # « réduis la semaine 6 »
+
+
+class AiEditAccepted(BaseModel):
+    job_id: int  # GET /jobs/{id}: step « proposal:<id> », or an error_code
 
 
 class ConfirmationIn(BaseModel):
@@ -135,6 +143,17 @@ def post_sick(body: SickIn, s: S) -> PendingProposalOut:
         body.today_choice,
     )
     return proposal_out(proposals.Shown(proposal, effect))
+
+
+@router.post(
+    "/ai-edits", status_code=status.HTTP_202_ACCEPTED, responses=problems(409, 422)
+)
+def post_ai_edit(body: AiEditIn, s: S) -> AiEditAccepted:
+    """« Je regarde ta semaine… »: the answer comes as a proposal (FR22)."""
+    job_id = ai_edit.request_ai_edit(
+        s.store, s.jobs(), s.clock, s.current_athlete(), body.instruction
+    )
+    return AiEditAccepted(job_id=job_id)
 
 
 @router.post(

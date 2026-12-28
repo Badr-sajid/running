@@ -69,6 +69,26 @@ export type AiCostOut = {
 };
 
 /**
+ * AiEditAccepted
+ */
+export type AiEditAccepted = {
+    /**
+     * Job Id
+     */
+    job_id: number;
+};
+
+/**
+ * AiEditIn
+ */
+export type AiEditIn = {
+    /**
+     * Instruction
+     */
+    instruction: string;
+};
+
+/**
  * AnswerIn
  */
 export type AnswerIn = {
@@ -3552,6 +3572,35 @@ export type PostSickResponses = {
 };
 
 export type PostSickResponse = PostSickResponses[keyof PostSickResponses];
+
+export type PostAiEditData = {
+    body: AiEditIn;
+    path?: never;
+    query?: never;
+    url: '/ai-edits';
+};
+
+export type PostAiEditErrors = {
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PostAiEditError = PostAiEditErrors[keyof PostAiEditErrors];
+
+export type PostAiEditResponses = {
+    /**
+     * Successful Response
+     */
+    202: AiEditAccepted;
+};
+
+export type PostAiEditResponse = PostAiEditResponses[keyof PostAiEditResponses];
 
 export type PostConfirmationData = {
     body: ConfirmationIn;

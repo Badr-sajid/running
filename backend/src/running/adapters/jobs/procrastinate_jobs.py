@@ -78,6 +78,11 @@ class ProcrastinateJobs:
             names.FEEDBACK, queue=names.INTERACTIVE_QUEUE
         ).defer(athlete_id=str(athlete_id), icu_activity_id=icu_activity_id)
 
+    def enqueue_ai_edit(self, athlete_id: UUID, instruction: str) -> int:
+        return self._app.configure_task(
+            names.AI_EDIT, queue=names.INTERACTIVE_QUEUE
+        ).defer(athlete_id=str(athlete_id), instruction=instruction)
+
     def request_publication(self, athlete_id: UUID) -> int:
         try:
             return self._app.configure_task(

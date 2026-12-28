@@ -85,6 +85,10 @@ class Parameters:
     llm_feedback_model: str = "claude-opus-5-5"
     llm_feedback_effort: str = "low"
     llm_feedback_cycle_s: int = 90  # NFR9: 3 attempts within 90 s
+    # « Demander un changement à l'IA » (story 6.7): one week, 3 attempts, 90 s.
+    llm_edit_model: str = "claude-opus-5-5"
+    llm_edit_effort: str = "low"
+    llm_edit_cycle_s: int = 90
     feedback_max_relaunches: int = 2
     llm_budget_eur: float = 10.0
     llm_budget_alert_pct: int = 80
