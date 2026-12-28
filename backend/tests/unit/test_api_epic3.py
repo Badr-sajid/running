@@ -1,13 +1,12 @@
 """The epic 3 routes, on in-memory ports: the generation job runs by hand."""
 
-import json
 from datetime import date, timedelta
 from uuid import UUID
 
 from fastapi.testclient import TestClient
 from support.fake_athletes import ATHLETE_ID, FakeAthletes, FixedClock, fake_services
 from support.fakes import FakeFacts, FakeJobs, FakeStore
-from support.llm import FakeLlm, good_plan, history, too_long_run
+from support.llm import FakeLlm, good_plan, history, race_plan, too_long_run
 
 from running.api.app import create_app
 from running.application.plans import run_generation
@@ -226,16 +225,12 @@ def test_an_epreuve_gets_its_race_seance_from_the_app() -> None:
     api = Api()
     created = api.http.post("/goals", json=GOAL | {"race": True}).json()["goal"]
     assert created["race"] is True
-    plan = json.loads(good_plan(MONDAY, TARGET))
-    plan["sessions"] = [s for s in plan["sessions"] if s["date"] < TARGET.isoformat()]
-    for s in plan["sessions"]:
-        if s["date"] >= (TARGET - timedelta(days=6)).isoformat():
-            if s["type"] == "threshold":
-                s.update(type="easy", volume={"amount": 8000, "unit": "m"})
-                s["intensity_ref"] = "Z2"
     started = api.http.post(f"/goals/{created['id']}/plans").json()["plan_id"]
-    api.work(started, json.dumps(plan))
+    api.work(started, race_plan(MONDAY, TARGET))
     detail = api.http.get(f"/plans/{started}").json()
     workouts = [w for week in detail["weeks"] for w in week["workouts"]]
     last = workouts[-1]
     assert (last["kind"], last["day"]) == ("race", TARGET.isoformat())
+    marked = [(w["taper"], w["light"]) for w in detail["weeks"]]
+    assert marked[-2:] == [(True, False), (True, False)]  # story 5.2
+    assert not any(t for t, _ in marked[:-2])

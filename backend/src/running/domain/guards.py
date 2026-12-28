@@ -25,6 +25,7 @@ class Guard(StrEnum):
     RACE_DAY = "race_day"
     LIGHT_WEEK = "light_week"  # story 3.3
     INTENSITY_BAND = "intensity_band"  # story 3.3
+    TAPER = "taper"  # story 5.2
 
 
 SAFETY = frozenset({Guard.RUN_CAP, Guard.WEEKLY_VOLUME})
@@ -97,6 +98,7 @@ GUARD_NAMES = {
     Guard.RACE_DAY: "Date cible",
     Guard.LIGHT_WEEK: "Semaine allégée",
     Guard.INTENSITY_BAND: "Répartition de l'intensité",
+    Guard.TAPER: "Affûtage",
 }
 
 

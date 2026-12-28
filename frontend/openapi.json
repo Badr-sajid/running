@@ -4751,6 +4751,11 @@
             "type": "boolean",
             "title": "Light"
           },
+          "taper": {
+            "type": "boolean",
+            "title": "Taper",
+            "default": false
+          },
           "current": {
             "type": "boolean",
             "title": "Current"

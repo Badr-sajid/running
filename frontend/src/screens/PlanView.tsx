@@ -39,6 +39,7 @@ function Week({ week, open, onToggle }: { week: WeekOut; open: boolean; onToggle
         <span className="list-row__label">
           Semaine du {dayMonth(week.monday)}
           {week.light && <span className="tag"> · allégée</span>}
+          {week.taper && <span className="tag"> · affûtage</span>}
           <span className="list-row__sub">
             {km(week.distance_m)} · <Spoken said={minutes(week.duration_s)} /> · {week.workouts.length} séances
           </span>

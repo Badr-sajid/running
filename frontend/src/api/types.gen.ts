@@ -1514,6 +1514,10 @@ export type WeekOut = {
      */
     light: boolean;
     /**
+     * Taper
+     */
+    taper?: boolean;
+    /**
      * Current
      */
     current: boolean;

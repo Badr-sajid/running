@@ -74,3 +74,32 @@ class FakeLlm:
         if isinstance(reply, Exception):
             raise reply
         return LlmReply(reply, "claude-opus-5-5", 3000, 8000, 0, 0, 40.0)
+
+
+def race_plan(first_monday: date, race_day: date) -> str:
+    """Normal weeks, then a 2-week taper (story 5.2) up to the day before the race:
+    volume about halved, as many Séances, a quality one in the first taper week."""
+    taper = race_day - timedelta(days=race_day.weekday()) - timedelta(weeks=1)
+    sessions = []
+    monday = first_monday
+    while monday < taper:
+        sessions += week(monday)
+        monday += timedelta(weeks=1)
+
+    def at(day: int, kind: str, amount: int, unit: str, ref: str) -> dict:
+        volume = {"amount": amount, "unit": unit}
+        return _s(taper + timedelta(days=day), kind, volume, ref, "Affûtage.")
+
+    sessions += [
+        at(1, "easy", 5000, "m", "Z2"),
+        at(3, "threshold", 600, "s", "T"),
+        at(5, "easy", 4000, "m", "E"),
+        at(6, "long", 7000, "m", "E"),
+        at(8, "easy", 5000, "m", "Z2"),
+        at(10, "easy", 4000, "m", "Z2"),
+        at(12, "easy", 3000, "m", "E"),
+    ]
+    sessions = [s for s in sessions if s["date"] < race_day.isoformat()]
+    return json.dumps(
+        {"plan_rationale": "Affûtage avant l'épreuve.", "sessions": sessions}
+    )

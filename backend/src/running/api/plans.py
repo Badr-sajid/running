@@ -132,6 +132,7 @@ class WeekOut(BaseModel):
     distance_m: int
     duration_s: int
     light: bool
+    taper: bool = False  # « affûtage » (story 5.2): not « allégée »
     current: bool
     workouts: list[WorkoutSummary]
     free_runs: list[FreeRunOut] = []
@@ -350,6 +351,7 @@ def _plan_out(
                 distance_m=w.distance_m,
                 duration_s=w.duration_s,
                 light=w.light,
+                taper=w.taper,
                 current=w.monday <= current < w.monday + timedelta(days=7),
                 workouts=[_summary(x, warnings) for x in w.workouts],
                 free_runs=[

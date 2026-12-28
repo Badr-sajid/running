@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 from support.llm import FakeLlm, history
 from support.llm import good_plan as plan_json
+from support.llm import race_plan as race_plan_json
 from support.llm import too_long_run as long_run_json
 
 from running.application.plan_generation import (
@@ -125,21 +126,12 @@ def test_injuries_and_secondary_goals_reach_the_llm() -> None:
 RACE = replace(INPUT, goal=replace(GOAL, race=True))
 
 
-def without_race_day(text: str) -> str:
-    plan = json.loads(text)
-    day = GOAL.target_day.isoformat()
-    week = (GOAL.target_day - timedelta(days=6)).isoformat()
-    plan["sessions"] = [s for s in plan["sessions"] if s["date"] != day]
-    for s in plan["sessions"]:  # race week: easy only, the band holds without the long
-        if s["date"] >= week and s["type"] == "threshold":
-            s.update(
-                type="easy", volume={"amount": 8000, "unit": "m"}, intensity_ref="Z2"
-            )
-    return json.dumps(plan)
+def race_plan() -> str:
+    return race_plan_json(TODAY, GOAL.target_day)
 
 
 def test_the_app_sets_the_race_on_its_day_at_race_pace() -> None:
-    outcome = generate(RACE, FakeLlm(without_race_day(good_plan())), [].append)
+    outcome = generate(RACE, FakeLlm(race_plan()), [].append)
 
     assert isinstance(outcome, Generated), outcome
     race = outcome.candidate.sessions[-1]
@@ -154,7 +146,7 @@ def test_the_app_sets_the_race_on_its_day_at_race_pace() -> None:
 
 
 def test_a_seance_on_race_day_from_the_llm_is_rejected() -> None:
-    llm = FakeLlm(good_plan(), without_race_day(good_plan()))
+    llm = FakeLlm(good_plan(), race_plan())
     outcome = generate(RACE, llm, [].append)
     assert isinstance(outcome, Generated) and outcome.attempts == 2
     assert "jour de l'Épreuve" in llm.requests[1].prompt
@@ -177,3 +169,20 @@ def test_a_target_date_gets_no_special_seance() -> None:
     assert SessionType.RACE not in {s.kind for s in outcome.candidate.sessions}
     assert "pas une épreuve" in facts_text(INPUT)
     assert "ne prévois aucune séance ce jour-là" in facts_text(RACE)
+
+
+def test_the_llm_is_told_the_taper() -> None:
+    text = facts_text(RACE)
+    assert "affûtage à partir du lundi 2027-01-25 (2 semaines" in text
+    assert "baisse de 41 à 60 %" in text
+
+
+def test_a_race_plan_without_taper_is_rejected_naming_it() -> None:
+    flat = json.loads(race_plan())
+    taper = "2027-01-25"
+    for s in flat["sessions"]:
+        if s["date"] >= taper and s["type"] in ("easy", "long"):
+            s["volume"] = {"amount": 12000, "unit": "m"}
+    outcome = generate(RACE, FakeLlm(*[json.dumps(flat)] * 3), [].append)
+    assert isinstance(outcome, Failed)
+    assert any(v.guard is Guard.TAPER for v in outcome.violations)

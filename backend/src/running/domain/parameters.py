@@ -89,6 +89,9 @@ class Parameters:
     llm_budget_eur: float = 10.0
     llm_budget_alert_pct: int = 80
     eur_per_usd: float = 0.9
+    # Taper before an Épreuve (story 5.2, AR35): weeks by distance range, then the drop
+    taper_weeks_by_distance: tuple[tuple[int, int], ...] = ((30000, 2), (250000, 3))
+    taper_drop_pct: tuple[int, int] = (41, 60)
     # Backup and lake maintenance (story 4.14, AR41)
     backup_keep_days: int = 30
     backup_max_age_h: int = 36  # a missed night shows ⚠️ the next morning

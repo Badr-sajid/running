@@ -38,6 +38,7 @@ from running.domain.session import (
     planned_duration_s,
     time_by_ref,
 )
+from running.domain.taper import check_taper, taper_from
 
 MIN_PLAN_WEEKS = 4
 
@@ -170,14 +171,20 @@ def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
     goal = inp.settings.goal
     race_day = inp.goal.target_day if inp.goal.race else None
     out = check(list(inp.done), planned, inp.preferences, p, race_day)
+    start = None
+    if race_day is not None:
+        start = taper_from(race_day, inp.goal.distance_m, p)
+        out += check_taper(list(inp.done), planned, race_day, inp.goal.distance_m, p)
     out += bands(
         others,
         inp.method.method,
         inp.settings.threshold_s_per_km,
         p,
         goal_pace=goal.middle if goal else None,
+        taper_from=start,
     )
-    out += light_week_rhythm(list(inp.done), others, p)
+    building = [s for s in others if start is None or s.day < start]
+    out += light_week_rhythm(list(inp.done), building, p)
     if any(s.day > inp.goal.target_day for s in candidate.sessions):
         out.append(
             Violation(

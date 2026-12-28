@@ -23,6 +23,7 @@ from running.domain.llm_output import (
 )
 from running.domain.method import intensity_budget
 from running.domain.plan_generation import Candidate, GenerationInput, build_candidate
+from running.domain.taper import taper_from, taper_weeks
 
 DAY_NAMES = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 
@@ -124,6 +125,18 @@ def facts_text(inp: GenerationInput) -> str:
         f"- distance : {km(goal.distance_m)} ; chrono visé : {_hms(goal.time_s)}.",
         kind,
     ]
+    if goal.race:
+        start = taper_from(goal.target_day, goal.distance_m, p)
+        low, high = p.taper_drop_pct
+        lines.append(
+            f"- affûtage à partir du lundi {start.isoformat()} "
+            f"({taper_weeks(goal.distance_m, p)} semaines, semaine de l'épreuve "
+            f"comprise) : le volume moyen de ces semaines baisse de {low} à {high} % "
+            "par rapport à la dernière semaine non allégée d'avant ; garde le même "
+            "nombre de séances (une de moins au plus) et une séance de qualité par "
+            "semaine, sauf la semaine de l'épreuve. La répartition de l'intensité et "
+            "le rythme des semaines allégées ne s'y appliquent pas."
+        )
     if inp.realistic_time_s:
         lines.append(f"- chrono jugé réaliste : {_hms(inp.realistic_time_s)}.")
     if goal.secondary:

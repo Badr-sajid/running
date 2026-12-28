@@ -114,3 +114,11 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
   composants existants (badge « 🏁 Épreuve », choix radio). À valider par Badr.
 - La Course rattachée à une Épreuve est retirée des références des garde-fous
   (plafond, volume) par son jour et sa distance ; elle compte toujours pour l'arrêt.
+
+## Story 5.2 — affûtage
+
+- Lecture retenue de « baisse de 41 à 60 % » : volume **moyen** des semaines
+  d'affûtage (Épreuve exclue) comparé à la dernière semaine non allégée d'avant.
+  Fréquence : au plus une Séance de moins que cette semaine ; qualité : une Séance
+  rapide par semaine d'affûtage sauf celle de l'Épreuve. Seuils en paramètres.
+- Plages : ≤ 30 km → 2 semaines, au-delà → 3 (`taper_weeks_by_distance`).

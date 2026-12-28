@@ -67,6 +67,7 @@ from running.domain.session import (
     title,
 )
 from running.domain.stop import check_stop
+from running.domain.taper import taper_from
 from running.domain.vdot import ChronoCheck, check_chrono
 
 STEPS = ("profile", "method", "guards")  # « Profil lu », « Méthode choisie »… (UX-DR16)
@@ -668,6 +669,7 @@ class WeekView:
     duration_s: int
     light: bool  # the « allégée » marker (UX-DR18)
     workouts: list[StoredWorkout]
+    taper: bool = False  # the « affûtage » marker (story 5.2)
 
 
 @dataclass(frozen=True)
@@ -683,8 +685,16 @@ class PlanDetail:
 
 
 def _weeks(
-    workouts: list[StoredWorkout], done: tuple[DoneRun, ...], p: Parameters
+    workouts: list[StoredWorkout],
+    done: tuple[DoneRun, ...],
+    p: Parameters,
+    goal: Goal | None = None,
 ) -> list[WeekView]:
+    start = (
+        taper_from(goal.target_day, goal.distance_m, p)
+        if goal is not None and goal.race
+        else None
+    )
     planned = [w for w in workouts if w.status is not WorkoutStatus.CANCELLED]
     volumes = weekly_volumes(
         done,
@@ -699,8 +709,9 @@ def _weeks(
             week,
             sum(w.distance_m for w in items if w.status is not WorkoutStatus.CANCELLED),
             sum(w.duration_s for w in items if w.status is not WorkoutStatus.CANCELLED),
-            week in light,
+            week in light and (start is None or week < start),
             items,
+            start is not None and week >= start,
         )
         for week, items in sorted(by.items())
     ]
@@ -729,7 +740,7 @@ def plan_detail(
         p = tx.parameters(plan.parameter_set_id)
         assert p is not None
         day = today(tx, clock, athlete_id)
-    weeks = _weeks(workouts, _done(facts, day), p)
+    weeks = _weeks(workouts, _done(facts, day), p, goal.goal)
     return PlanDetail(plan, goal, workouts, weeks, threshold.s_per_km, p, stale, day)
 
 
