@@ -1,16 +1,19 @@
 """Story 7.6: Mode Reprise, after 14 days or more without a run (AD-28, FR24)."""
 
+import json
 from dataclasses import replace
 from datetime import date, timedelta
 from types import SimpleNamespace
 from uuid import UUID
 
+import pytest
 from support.fake_athletes import ATHLETE_ID, FixedClock
-from unit.test_api_epic3 import GOAL, TODAY, Api
+from unit.test_api_epic3 import GOAL, MONDAY, TARGET, TODAY, Api
 from unit.test_plan_generation import INPUT
 
-from running.application.edit_workout import _race_pace_too_early
+from running.application.edit_workout import race_pace_too_early
 from running.application.plan_generation import facts_text
+from running.application.ports.facts import RunDay
 from running.application.threshold import correct_threshold
 from running.domain.guards import DoneRun, Guard, PlannedSession, Violation
 from running.domain.intensity import IntensityRef
@@ -113,10 +116,10 @@ def test_moving_a_race_pace_seance_before_the_end_is_refused() -> None:
     w = SimpleNamespace(
         kind=SessionType.TEMPO, day=end - timedelta(1), blocks=(goal_step,)
     )
-    (reason,) = _race_pace_too_early(c, w)
+    (reason,) = race_pace_too_early(c, w)
     assert "pas d'allure de course avant le" in reason
-    assert _race_pace_too_early(c, replace_ns(w, day=end)) == ()
-    assert _race_pace_too_early(c, replace_ns(w, kind=SessionType.RACE)) == ()
+    assert race_pace_too_early(c, replace_ns(w, day=end)) == ()
+    assert race_pace_too_early(c, replace_ns(w, kind=SessionType.RACE)) == ()
 
 
 def replace_ns(ns: SimpleNamespace, **changes) -> SimpleNamespace:
@@ -209,3 +212,56 @@ def test_the_prompt_says_the_mode_and_its_bounds() -> None:
     text = facts_text(replace(INPUT, recovery=m))
     assert "Mode Reprise" in text and "au plus 20000 m" in text
     assert "Mode Reprise" not in facts_text(INPUT)
+
+
+GENTLE_WEEKS = (  # km on Tuesday, Thursday, Saturday, Sunday
+    (3, 3, 3.3, 3.6),
+    (3, 3.2, 3.4, 3.9),
+    (3.2, 3.4, 3.5, 4.2),
+    (2, 2, 2, 2.3),
+    (3, 3.2, 3.4, 3.9),
+)
+
+
+def gentle_plan() -> str:
+    """A reprise under half the last normal week, then a slow rise."""
+    sessions = [
+        {
+            "date": (MONDAY + timedelta(weeks=w, days=d)).isoformat(),
+            "type": "long" if d == 6 else "easy",
+            "volume": {"amount": round(km * 1000), "unit": "m"},
+            "intensity_ref": "E" if d == 6 else "Z2",
+            "justification": "Reprise.",
+        }
+        for w, kms in enumerate(GENTLE_WEEKS)
+        for d, km in zip((1, 3, 5, 6), kms, strict=True)
+    ]
+    kept = [s for s in sessions if s["date"] <= TARGET.isoformat()]
+    return json.dumps({"plan_rationale": "Reprise douce.", "sessions": kept})
+
+
+@pytest.mark.parametrize("days_off", [20, 29, 31, 35, 45])
+def test_a_plan_of_reprise_can_be_accepted_however_long_the_break(
+    days_off: int,
+) -> None:
+    """Past 30 days, no run is left to refer to: the review follows the same rule as
+    the generation."""
+    api = Api()
+    last = max(r.day for r in api.facts.run_days)
+    shift = TODAY - timedelta(days_off) - last
+    api.facts.run_days = [
+        RunDay(r.day + shift, r.distance_m) for r in api.facts.run_days
+    ]
+    plan_id = generated(api)
+    api.work(plan_id, *[gentle_plan()] * 3)
+    plan = record(api, plan_id)
+    assert plan.status is PlanStatus.PROPOSED, plan.error_message
+    assert api.http.get(f"/plans/{plan_id}").json()["stale"] is None
+    accepted = api.http.post(f"/plans/{plan_id}/acceptance", json={})
+    assert accepted.status_code == 200, accepted.json()
+
+    # The first Séance also moves by hand: a day without a reference is no refusal.
+    first = accepted.json()["weeks"][0]["workouts"][0]["id"]
+    wednesday = (MONDAY + timedelta(2)).isoformat()
+    moved = api.http.post(f"/workouts/{first}/move", json={"day": wednesday})
+    assert moved.status_code == 200, moved.json()

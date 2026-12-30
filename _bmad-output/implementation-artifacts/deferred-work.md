@@ -273,3 +273,31 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Une estimation sous l'écart minimal est gardée en `rejected` avec sa raison : elle fixe le repère, et l'historique (versions confirmées seules) ne la montre pas.
 - Pas de revue si un Plan actif, proposé ou en génération porte des repères de reprise (Mode Reprise en cours, ou reprise en attente). Un Plan en pause (blessure) n'arrête pas la revue.
 - Sans assez de distances, rien n'est noté : la revue se refait à chaque synchro jusqu'à ce que les efforts suffisent (calcul local, sans coût).
+
+## Revue des 64 stories en `review` (2026-12-30)
+
+Lecture du code et des tests face aux critères, sans essai sur iPhone ni sur le VPS.
+48 stories passent en `done`. 16 restent en `review` : leur code est prêt, il manque
+un geste ou un accord de Badr.
+
+- **1.5** : essais sur la montre avec les trois cas de seuil. **2.2** : import du vrai compte depuis le VPS.
+- **4.13** : rejeu des avis et notes de Badr. **4.14** : restauration réelle sur instance vierge. **4.15** : mesures, restauration et CI notées dans `tools/launch_check.py`. **4.16** : lancement du premier Plan.
+- **5.7** : comparaison au plan de marathon d'avril 2027. **5.8** : point après le premier Plan (la story le voulait avant les epics 6 à 8, déjà codés).
+- **Accord sur une maquette ou un texte** : 5.1 (Épreuve), 6.1 (flèches de semaine), 6.6 (« plafond dépassé »), 7.3 (« Revoir le plan »), 7.9 (conseil).
+- **7.6** : table de désentraînement (95 % à 14 jours, 90 % à 28 jours) à valider.
+- **8.1** : vérifier que le sommeil arrive sur le vrai compte (AR10). **8.3** : périodes de fatigue et calibrage.
+
+Écarts trouvés et corrigés pendant la revue, avec un test pour chacun :
+
+- 5.4 : une Course refusée (« Non, course libre ») manquait au Bilan ; « pas de chrono » ne s'affichait plus pour une date cible.
+- 6.6 : une Séance rapide pouvait être raccourcie plus que le plafond ne le demande.
+- 6.7 : l'IA pouvait alourdir une Séance allégée depuis moins de 7 jours, ou proposer de l'allure de course en Mode Reprise.
+- 3.14 : distance et durée totales absentes du détail d'une Séance à venir.
+- 3.15 : « Arrêter le plan » attend maintenant la synchro (30 s au plus) avant d'annuler. Sans réponse d'intervals.icu, le Plan s'arrête quand même.
+- 4.15 : `launch_check.py` lit les paramètres en vigueur et bloque si les garde-fous d'historique sont éteints.
+
+Restent ouverts, sans bloquer :
+
+- VoiceOver et texte à 200 % à essayer sur iPhone.
+- 7.1 : « Légère » ne touche pas l'Épreuve ; à trancher par Badr.
+- 7.9 : l'exclusion « en attente de l'Épreuve » n'a toujours pas de test dédié.

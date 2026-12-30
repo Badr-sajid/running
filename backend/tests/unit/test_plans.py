@@ -20,10 +20,11 @@ from running.application.plans import (
     refuse,
     regenerate,
     request_generation,
+    restart_lost_generation,
     run_generation,
     stop_plan,
 )
-from running.application.ports.calendar import CalendarUnavailable
+from running.application.ports.calendar import CalendarRefused, CalendarUnavailable
 from running.application.ports.facts import BestEffort, RunDay
 from running.application.ports.llm import LlmUnavailable
 from running.application.publication import (
@@ -338,6 +339,77 @@ def test_publication_sends_the_outbox_and_survives_an_outage() -> None:
         row["sent_at"] = None
     publish_pending(world.store, lambda: calendar, world.clock, ATHLETE, True)
     assert len(calendar.workouts) == 20
+
+
+def test_a_seance_refused_by_the_calendar_lets_the_others_leave() -> None:
+    world = World()
+    world.accept(world.proposed())
+    bad = world.m.outbox[0]["workout_id"]
+
+    class Picky(InMemoryCalendar):
+        def upsert(self, workout):
+            if workout.id == bad:
+                raise CalendarRefused("intervals.icu answered 422")
+            super().upsert(workout)
+
+    calendar = Picky()
+    sent = publish_pending(world.store, lambda: calendar, world.clock, ATHLETE, True)
+    assert sent == 19 and bad not in calendar.workouts
+    assert [r["workout_id"] for r in world.m.outbox if not r["sent_at"]] == [bad]
+    status = world.m.publication[ATHLETE]
+    assert status.ok is False and status.code == "INTERVALS_REFUSED"
+
+
+def test_a_job_that_cannot_be_queued_fails_the_plan_which_can_be_retried() -> None:
+    world = World()
+    goal = world.goal()
+    enqueue = world.jobs.enqueue_generation
+
+    def down(athlete_id, plan_id):
+        raise RuntimeError("database down")
+
+    world.jobs.enqueue_generation = down
+    with pytest.raises(RuntimeError):
+        world.request(goal.id)
+    failed = plan_state(world.store, ATHLETE).failed
+    assert failed is not None and failed.error_code == "ERROR"
+
+    world.jobs.enqueue_generation = enqueue
+    again = regenerate(
+        world.store, world.facts, world.jobs, world.clock, ATHLETE, failed.id
+    )
+    assert again.status is PlanStatus.GENERATING
+    assert world.jobs.generations == [again.id]
+
+
+def test_a_worker_faster_than_the_request_keeps_its_result() -> None:
+    world = World()
+    enqueue = world.jobs.enqueue_generation
+
+    def at_once(athlete_id, plan_id):
+        job_id = enqueue(athlete_id, plan_id)
+        world.run(world.m.plans[plan_id][1], good_plan(MONDAY, TARGET))
+        return job_id
+
+    world.jobs.enqueue_generation = at_once
+    assert world.request(world.goal().id).status is PlanStatus.PROPOSED
+
+
+def test_a_generation_whose_job_was_lost_is_queued_again_after_a_minute() -> None:
+    world = World()
+    plan = world.request(world.goal().id)
+    world.m.plans[plan.id] = (ATHLETE, replace(plan, job_id=None))
+    world.jobs.generations.clear()
+
+    def reopened() -> None:
+        restart_lost_generation(world.store, world.jobs, world.clock, ATHLETE)
+
+    reopened()
+    assert world.jobs.generations == []  # the request may still be running
+    world.clock.instant += timedelta(minutes=2)
+    reopened()
+    reopened()
+    assert world.jobs.generations == [plan.id]
 
 
 def test_generation_is_refused_before_the_profile_is_validated() -> None:

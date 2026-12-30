@@ -60,10 +60,10 @@ def shrunk(tx: Tx, athlete_id: UUID, w: StoredWorkout, cap_m: int) -> StoredWork
     plan = tx.plan(w.plan_id)
     assert plan is not None
     settings = _settings(tx, athlete_id, plan)
-    amount = w.volume.amount
     step = 100 if w.volume.unit is VolumeUnit.METRES else 30
+    # The ratio once, then step by step: never shorter than the cap asks for.
+    amount = max(step, w.volume.amount * cap_m // max(w.distance_m, 1) // step * step)
     while True:
-        amount = max(step, amount * cap_m // max(w.distance_m, 1) // step * step)
         volume = Volume(amount, w.volume.unit)
         blocks = build(w.kind, volume, w.ref, settings)
         distance = planned_distance_m(blocks, settings)

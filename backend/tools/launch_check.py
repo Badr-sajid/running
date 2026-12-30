@@ -80,6 +80,15 @@ def failure_limits(p: Parameters) -> Check:
     )
 
 
+def history_guards(p: Parameters) -> Check:
+    """tools/guards.py turns them off on an account without Courses: never at launch."""
+    return Check(
+        "Garde-fous d'historique",
+        p.history_guards,
+        "actifs" if p.history_guards else "éteints : tools/guards.py on",
+    )
+
+
 def backup(view: BackupView) -> Check:
     if view.state is BackupState.OK:
         return Check(
@@ -150,9 +159,11 @@ def durations(engine: Engine, since: datetime) -> dict[str, list[float]]:
 
 def main() -> int:
     from running.adapters.clock.system import SystemClock
+    from running.adapters.persistence.athletes import SqlAthletes
     from running.adapters.persistence.database import create_app_engine
     from running.adapters.persistence.store import SqlStore
     from running.application.backup import backup_status
+    from running.application.parameters import current_parameters
     from running.bootstrap.settings import database
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -163,12 +174,16 @@ def main() -> int:
     clock = SystemClock()
     now = clock.now()
     engine = create_app_engine(database())
-    p = Parameters()
+    store = SqlStore(engine)
+    athlete_id = SqlAthletes(engine).the_only_one(now)
+    with store.transaction() as tx:
+        _, p = current_parameters(tx, athlete_id, now)
     measured = durations(engine, now - timedelta(days=WINDOW_DAYS))
     checks = [timing(TIMED[t][0], measured[t], TIMED[t][1]) for t in TIMED]
     checks += [
         failure_limits(p),
-        backup(backup_status(SqlStore(engine), clock, p)),
+        history_guards(p),
+        backup(backup_status(store, clock, p)),
         restore(args.restored_on, now.date()),
         ci(args.ci_green),
         duckdb_decision(args.duckdb, duckdb.__version__, now.date()),

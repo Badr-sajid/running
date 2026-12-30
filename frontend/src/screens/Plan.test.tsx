@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { getEditOptions, postAdvisedRevision, postProposalRefusal, postAbandon, postBackToPlan, postRevision, getInjury, postInjury, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal } from '../api'
+import { getEditOptions, postAdvisedRevision, postProposalRefusal, postAbandon, postBackToPlan, postRevision, getInjury, postInjury, getJob, postAiEdit, getLastMinute, getPendingActions, getSick, getMoveOptions, getPlan, getPlanHistory, getPlanState, getReview, getRun, getRuns, getWorkout, postAcceptance, postCancellation, postConfirmation, postEdit, postEditPreview, postLastMinute, postLater, postMove, postSick, postRefusal, postStop, postSync } from '../api'
 import App from '../App'
 import type { DayOptionOut, EditOptionsOut, MoveOptionsOut, PendingProposalOut, PlanOut, WorkoutOut, WorkoutSummary } from '../api'
 import { approxPace } from '../format'
@@ -944,4 +944,50 @@ test('a lightening for fatigue cites the measured gap, keeps its three answers a
   expect(within(sheet).queryByText(/minuit/)).toBeNull()
   for (const name of ['Confirmer', 'Refuser', 'Décider plus tard'])
     expect(within(sheet).getByRole('button', { name })).toBeDefined()
+})
+
+test('a Séance to come shows its whole distance and duration', async () => {
+  await openToCome(toCome())
+  const about = await screen.findByRole('region', { name: 'But de la séance' })
+  expect(within(about).getByText('distance').nextSibling?.textContent).toBe('8 km')
+  expect(within(about).getByText('durée')).toBeDefined()
+})
+
+test('« Arrêter le plan » gets the last runs before it cancels', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'proposed', proposed_plan_id: 'p1' })))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan({ status: 'active' })))
+  await openTab('Plan')
+  fireEvent.click(await screen.findByRole('button', { name: 'Relire' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Arrêter le plan' }))
+  await vi.waitFor(() => expect(getJob).toHaveBeenCalled())
+  let received = () => {}
+  vi.mocked(postSync).mockClear()
+  vi.mocked(getJob).mockReturnValue(
+    new Promise((resolve) => {
+      received = () =>
+        resolve(answered({ job_id: 7, kind: 'sync', status: 'succeeded', steps_done: 2, steps_total: 2, step: null, error_code: null }))
+    }) as never,
+  )
+  vi.mocked(postStop).mockResolvedValue(answered(plan({ status: 'cancelled' })))
+  fireEvent.click(screen.getByRole('button', { name: 'Arrêter le plan' }))
+  await vi.waitFor(() => expect(postSync).toHaveBeenCalled())
+  expect(postStop).not.toHaveBeenCalled()
+  received()
+  await vi.waitFor(() => expect(postStop).toHaveBeenCalled())
+})
+
+test('the Bilan of a target date without an effort says « pas de chrono »', async () => {
+  serve('done')
+  vi.mocked(getPlanState).mockResolvedValue(answered(planState({ card: 'stopped', stopped_plan_id: 'p0', stopped_finished: true })))
+  vi.mocked(getReview).mockResolvedValue(
+    answered({
+      plan_id: 'p0', ended: 'finished', first_day: '2027-01-05', last_day: '2027-02-14', goal_distance_m: 10000, goal_time_s: 2700,
+      race: false, chrono_s: null, planned_m: 0, done_m: 0, sessions_planned: 0, sessions_done: 0, sessions_missed: 0, cancelled: [],
+      compliance_pct: null, evaluated: 0, not_evaluable: 0, ctl_start: null, ctl_end: null, records: [], feelings: {}, free_runs: [], partial: false,
+    }),
+  )
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Voir ton bilan' }))
+  expect(await screen.findByText(/pas de chrono/)).toBeDefined()
 })

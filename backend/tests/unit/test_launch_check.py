@@ -26,6 +26,12 @@ def test_the_failure_limits_are_those_of_nfr9() -> None:
     assert not gate.failure_limits(Parameters(llm_feedback_cycle_s=120)).ok
 
 
+def test_history_guards_turned_off_block_the_launch() -> None:
+    assert gate.history_guards(Parameters()).ok
+    off = gate.history_guards(Parameters(history_guards=False))
+    assert not off.ok and "guards.py on" in off.detail
+
+
 def test_a_recent_restore_is_required() -> None:
     assert not gate.restore(None, TODAY).ok
     assert gate.restore(date(2027, 1, 10), TODAY).ok

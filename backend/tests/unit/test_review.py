@@ -12,6 +12,7 @@ from running.application.advance_calendar import advance_calendar
 from running.application.plans import cancel_workout, stop_plan
 from running.application.ports.facts import BestEffort, LoadDay, RunSummary
 from running.application.review import ReviewError, latest_review_plan, plan_review
+from running.domain.attachment import AttachmentStatus
 from running.domain.feeling import Feeling, GivenFeeling
 from running.domain.session import SessionType
 
@@ -178,3 +179,16 @@ def test_the_history_lists_closed_plans_newest_first() -> None:
     assert (past.first_day, past.last_day) == (ordered[0].day, ordered[-1].day)
     empty, _ = active_world()
     assert history(empty.store, empty.clock, ATHLETE) == []
+
+
+def test_a_run_answered_no_course_libre_counts_in_the_bilan() -> None:
+    world, _ = ended_world()
+    key = (ATHLETE, "free")
+    world.m.attachments[key] = replace(
+        world.m.attachments[key], status=AttachmentStatus.REJECTED
+    )
+    for rid in ("r1", "r2", "free"):
+        give(world, rid)
+    r = bilan(world)
+    assert [f.icu_activity_id for f in r.free_runs] == ["free"]
+    assert r.feelings["normal"] == 3

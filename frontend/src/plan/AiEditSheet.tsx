@@ -22,6 +22,10 @@ const AI_EDIT_ANSWERS: Record<string, string> = {
   SCOPE_AMBIGUOUS: 'Je n’ai pas compris quoi changer. Précise la semaine, par exemple « réduis la semaine 6 ».',
   GUARD_RUN_CAP:
     'Le plafond de sortie (110 % de ta plus longue course des 30 jours) bloque cette demande. Tu peux « Modifier à la main » la Séance.',
+  GUARD_LIGHTENED:
+    'Cette Séance vient d’être allégée pour récupérer : elle ne peut pas être augmentée pendant 7 jours. « Modifier à la main » donne la date.',
+  GUARD_RECOVERY:
+    'Tu es en Mode Reprise : pas encore d’allure de course. « Modifier à la main » donne la date à partir de laquelle elle revient.',
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

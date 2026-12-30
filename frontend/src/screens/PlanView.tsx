@@ -11,6 +11,7 @@ import {
   type PlanOut,
   type WeekOut,
 } from '../data/plans'
+import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
 import { dayMonth, dayMonthYearLong, distanceName, km, pace, raceTime, todayIso } from '../format'
 import Impediment from '../plan/Impediment'
@@ -143,12 +144,15 @@ function weekRange(monday: string): string {
 
 // A proposed Plan shows its first weeks, then the rest on demand (key mockup).
 const FIRST_WEEKS = 6
+// A sync takes 30 s at most (NFR9).
+const STOP_WAIT_MS = 30_000
 
 const shortWeekday = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short' })
 
 // Relire le Plan proposé (FR-5, FR-6, UX-DR18, UX-DR19), and the Plan actuel (UX-DR22).
 export default function PlanView({ planId, onBack, backLabel }: Props) {
   const { push, replace } = useNavigation()
+  const { refreshed } = useSync()
   const plan = useResource(`plan:${planId}`, () => readPlan(planId))
   const data = plan.data
   const current = data?.weeks.find((w) => w.current)?.monday
@@ -200,6 +204,9 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
 
   const stop = () =>
     act(async () => {
+      // The last runs first, so today's counts for this Plan (story 3.15); without an
+      // answer of intervals.icu the Plan stops anyway.
+      if (data.status === 'active') await refreshed(STOP_WAIT_MS)
       plan.replace(await stopPlan(planId))
       setConfirm(null)
     }, 'Rien n’a été enregistré : ton Plan reste actif.')

@@ -70,7 +70,6 @@ def request(
         waiting = pending(tx, athlete_id, plan.id)
         if waiting is not None and waiting.status in PENDING:
             return waiting
-        seen = digest(tx.workouts(plan.id), clock.now().date())
     return plans.request_generation(
         store,
         facts,
@@ -79,7 +78,6 @@ def request(
         athlete_id,
         plan.goal_id,
         revises_id=plan.id,
-        revises_digest=seen,
     )
 
 

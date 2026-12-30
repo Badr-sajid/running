@@ -97,19 +97,17 @@ function Figures({ r }: { r: ReviewOut }) {
           intervals.icu ne répondait pas : ce Bilan porte sur les Courses reçues.
         </p>
       )}
-      {r.race && (
-        <section className="section" aria-labelledby="review-chrono">
-          <h2 id="review-chrono" className="section-label">
-            Chrono · {distanceName(r.goal_distance_m)}
-          </h2>
-          <p className="metric-xl">
-            {r.chrono_s !== null ? <Spoken said={raceTime(r.chrono_s)} /> : 'pas de chrono'}
-            <small>
-              visé <Spoken said={raceTime(r.goal_time_s)} />
-            </small>
-          </p>
-        </section>
-      )}
+      <section className="section" aria-labelledby="review-chrono">
+        <h2 id="review-chrono" className="section-label">
+          Chrono · {distanceName(r.goal_distance_m)}
+        </h2>
+        <p className="metric-xl">
+          {r.chrono_s !== null ? <Spoken said={raceTime(r.chrono_s)} /> : 'pas de chrono'}
+          <small>
+            visé <Spoken said={raceTime(r.goal_time_s)} />
+          </small>
+        </p>
+      </section>
       <section className="section" aria-labelledby="review-volume">
         <h2 id="review-volume" className="section-label">
           Volume

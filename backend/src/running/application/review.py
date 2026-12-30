@@ -112,7 +112,8 @@ def _compute(
             for a in tx.attachments(athlete_id)
             if (a.status is AttachmentStatus.CONFIRMED and a.workout_id in ids)
             or (
-                a.status in (AttachmentStatus.UNPLANNED, AttachmentStatus.PROPOSED)
+                # « Non, course libre » is a Course libre like the others.
+                a.status is not AttachmentStatus.CONFIRMED
                 and first_day <= a.day <= last_day
             )
         ]

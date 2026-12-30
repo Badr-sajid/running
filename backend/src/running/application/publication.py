@@ -10,7 +10,11 @@ from dataclasses import dataclass, replace
 from uuid import UUID
 
 from running.application.calendar_day import today
-from running.application.ports.calendar import Calendar, CalendarUnavailable
+from running.application.ports.calendar import (
+    Calendar,
+    CalendarRefused,
+    CalendarUnavailable,
+)
 from running.application.ports.clock import Clock
 from running.application.ports.jobs import Jobs
 from running.application.ports.store import Store
@@ -18,7 +22,7 @@ from running.domain.plan import PlanStatus, PublicationStatus, WorkoutStatus
 from running.domain.session import to_published
 from running.domain.workout import Workout
 
-BATCH = 50
+BATCH = 1000  # a whole Plan replaced by another, in one run
 
 
 DISABLED = "PUBLICATION_DISABLED"
@@ -61,7 +65,8 @@ def publish_pending(
     athlete_id: UUID,
     enabled: bool,
 ) -> int:
-    """Send the pending rows; stop at the first failure, kept for the next run.
+    """Send the pending rows; stop at the first failure, kept for the next run. A row
+    refused for itself is kept too, but lets the next ones leave.
     Disabled (PUBLICATION_ENABLED false, AR59): nothing leaves, rows wait."""
     if not enabled:
         mark_disabled(store, clock, athlete_id)
@@ -72,6 +77,7 @@ def publish_pending(
         return 0
     target = calendar()
     sent = 0
+    refused: str | None = None
     for row in rows:
         with store.transaction() as tx:
             workout = tx.workout(row.workout_id)
@@ -95,6 +101,9 @@ def publish_pending(
                 tx.save_publication_status(
                     athlete_id, replace(status, ok=False, code=error.code), clock.now()
                 )
+            if isinstance(error, CalendarRefused):
+                refused = error.code
+                continue
             return sent
         with store.transaction() as tx:
             tx.publication_done(row.id, clock.now())
@@ -106,7 +115,7 @@ def publish_pending(
             )
             tx.save_publication_status(
                 athlete_id,
-                PublicationStatus(True, None, clock.now(), last),
+                PublicationStatus(refused is None, refused, clock.now(), last),
                 clock.now(),
             )
         sent += 1

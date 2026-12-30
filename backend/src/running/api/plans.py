@@ -564,6 +564,7 @@ def post_generation(goal_id: UUID, s: S) -> Generation:
 @router.get("/plan-state")
 def get_plan_state(s: S) -> PlanStateOut:
     athlete_id = s.current_athlete()
+    plans.restart_lost_generation(s.store, s.jobs(), s.clock, athlete_id)
     state = plans.plan_state(s.store, athlete_id)
     active = plans.overview(s.store, s.clock, athlete_id) if state.active else None
     warnings = (
