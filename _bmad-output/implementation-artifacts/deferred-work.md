@@ -67,7 +67,7 @@ Construit et vérifié : domaine (allures ADR 0005, Séances, garde-fous, Métho
 - **[3.3] Validation des tables d'allures sur d'anciens plans (AR11).** ADR 0005 est accepté et les valeurs sont versionnées. La comparaison avec 2 ou 3 anciens plans de Badr (`~/Documents/running-anciens-plans/`) reste à faire. La story reste `in-progress`.
 - ~~**[3.4] Latence de la première tentative au-dessus du seuil d'AR70** sur les Plans de 16 semaines (voir ADR 0006).~~ Résolu le 2026-12-28 : Badr accepte environ 3 minutes et garde l'effort `medium`.
 - **[3.11] Maquette du Plan proposé et textes « plus à jour » à valider par Badr (UX-DR45, UX-DR51).** L'écran est construit avec des textes provisoires (`PlanView.tsx`, `Staleness` dans `application/plans.py`).
-- **[3.12] Outil direct de l'epic 1 (`tools/trial_workout.py`) pas encore retiré.** Il sert encore aux essais montre 1.5 et 1.6 de Badr. Il faut le retirer, avec le service `intervals-trial`, dès que ces essais sont faits (AD-5). La publication réelle par l'outbox sur le compte de test (`PUBLICATION_ENABLED=true` sur le Mac) reste aussi à faire.
+- **[3.12] Outil direct de l'epic 1 (`tools/trial_workout.py`) pas encore retiré.** Il sert encore aux essais montre 1.5 et 1.6 de Badr. Il faut le retirer, avec le service `intervals-trial`, dès que ces essais sont faits (AD-5). La publication réelle par l'outbox est vérifiée le 2026-12-30 : `PUBLICATION_ENABLED=true` sur le VPS branché sur le compte de test i868657, « Resynchroniser », Séances visibles dans intervals.icu et sur la montre. À remettre à `false` avant le passage au vrai compte.
 - **[3.12] `IntervalsCalendar.get()` lit tout le calendrier.** L'outbox n'appelle que `upsert` et `delete` : le problème noté en 1.3 ne la touche pas.
 - **[3.7] Chargeur d'historique synthétique prêt, pas lancé** (`tools/load_synthetic_history.py`, AR74). Le compte de test a déjà des Courses importées, donc il n'a pas été nécessaire. Il écrit dans le lake local seulement, jamais dans intervals.icu.
 - **[VPS] Avant de déployer l'epic 3,** ajouter `ANTHROPIC_API_KEY` dans `/opt/running/.env`, et laisser `PUBLICATION_ENABLED` absent ou à `false` (AD-5, AD-19).
@@ -301,3 +301,10 @@ Restent ouverts, sans bloquer :
 - VoiceOver et texte à 200 % à essayer sur iPhone.
 - 7.1 : « Légère » ne touche pas l'Épreuve ; à trancher par Badr.
 - 7.9 : l'exclusion « en attente de l'Épreuve » n'a toujours pas de test dédié.
+
+## À revoir si besoin : relance d'une génération perdue (revue du 2026-12-30)
+
+`restart_lost_generation`, appelé par `GET /plan-state` (`application/plans.py`). Badr a choisi de ne pas corriger pour l'instant.
+
+- Si la file de tâches est en panne, `_start` passe le Plan en échec puis relance l'exception : `/plan-state` répond une fois en 500. Correctif : `try/except` qui journalise sans relancer.
+- Deux lectures simultanées d'un Plan perdu depuis plus d'une minute peuvent lancer deux générations, donc deux appels payants. Correctif : `queueing_lock=str(plan_id)` dans `enqueue_generation`, ou relire le Plan verrouillé avant de lancer la tâche.

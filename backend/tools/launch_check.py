@@ -33,11 +33,15 @@ TIMED = {
     "running:generate_plan": ("Plan", 120),
     "running:sync": ("Question du Ressenti (synchro)", 30),
 }
+# A job that ends without its Plan or its avis still « succeeds » for the queue: only
+# an accepted LLM answer makes it a measure.
 DURATIONS = text(
     """
     select j.task_name,
            extract(epoch from max(e.at) filter (where e.type = 'succeeded')
-                            - min(e.at) filter (where e.type = 'deferred'))
+                            - min(e.at) filter (where e.type = 'deferred')),
+           j.task_name = 'running:sync' or exists (
+             select 1 from llm_call l where l.job_id = j.id and l.outcome = 'ok')
     from procrastinate_jobs j join procrastinate_events e on e.job_id = j.id
     where j.task_name = any(:tasks) and j.status = 'succeeded'
     group by j.id, j.task_name
@@ -58,15 +62,17 @@ def p90(values: list[float]) -> float:
     return ordered[max(0, round(0.9 * len(ordered)) - 1)]
 
 
-def timing(name: str, durations: list[float], target_s: int) -> Check:
+def timing(name: str, durations: list[float], target_s: int, failed: int = 0) -> Check:
+    aside = f" ; {failed} échec(s) non compté(s)" if failed else ""
     if len(durations) < MIN_SAMPLES:
         return Check(
-            name, False, f"{len(durations)} mesure(s), il en faut {MIN_SAMPLES}"
+            name, False, f"{len(durations)} mesure(s), il en faut {MIN_SAMPLES}{aside}"
         )
     worst = p90(durations)
     detail = (
         f"{len(durations)} mesures, médiane {statistics.median(durations):.0f} s,"
-        f" 90 % sous {worst:.0f} s, max {max(durations):.0f} s (cible {target_s} s)"
+        f" 90 % sous {worst:.0f} s, max {max(durations):.0f} s"
+        f" (cible {target_s} s){aside}"
     )
     return Check(name, worst <= target_s, detail)
 
@@ -146,15 +152,21 @@ def report(checks: list[Check]) -> tuple[str, bool]:
     return "\n".join(lines), not blocking
 
 
-def durations(engine: Engine, since: datetime) -> dict[str, list[float]]:
+def durations(
+    engine: Engine, since: datetime
+) -> tuple[dict[str, list[float]], dict[str, int]]:
+    """The seconds of each job that gave its result, and how many gave none."""
     found: dict[str, list[float]] = {task: [] for task in TIMED}
+    failed = dict.fromkeys(TIMED, 0)
     with engine.connect() as c:
-        for task, seconds in c.execute(
+        for task, seconds, answered in c.execute(
             DURATIONS, {"tasks": list(TIMED), "since": since}
         ):
-            if seconds is not None:
+            if not answered:
+                failed[task] += 1
+            elif seconds is not None:
                 found[task].append(float(seconds))
-    return found
+    return found, failed
 
 
 def main() -> int:
@@ -178,8 +190,8 @@ def main() -> int:
     athlete_id = SqlAthletes(engine).the_only_one(now)
     with store.transaction() as tx:
         _, p = current_parameters(tx, athlete_id, now)
-    measured = durations(engine, now - timedelta(days=WINDOW_DAYS))
-    checks = [timing(TIMED[t][0], measured[t], TIMED[t][1]) for t in TIMED]
+    measured, failed = durations(engine, now - timedelta(days=WINDOW_DAYS))
+    checks = [timing(TIMED[t][0], measured[t], TIMED[t][1], failed[t]) for t in TIMED]
     checks += [
         failure_limits(p),
         history_guards(p),

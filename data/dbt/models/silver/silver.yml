@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: silver_activity
-    description: Activities deduplicated by intervals.icu id, latest version kept.
+    description: Runs deduplicated by intervals.icu id, latest version kept; other sports stay out.
     columns:
       - name: icu_activity_id
         data_tests: [unique, not_null]

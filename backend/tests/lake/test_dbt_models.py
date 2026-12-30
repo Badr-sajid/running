@@ -141,7 +141,11 @@ def lake(tmp_path_factory: pytest.TempPathFactory):
     writer = connect(catalog)
     LakeBronze(writer).append(
         LATE,
-        activities=[{**first, "distance": 3001}],
+        activities=[
+            {**first, "distance": 3001},
+            # Another sport, stored by an older build: it goes no further.
+            {**activity("i4", "2026-11-29", 0, type="VirtualRide"), "distance": None},
+        ],
         streams=[{"icu_activity_id": "i2", **constant_run(5000, 5.0, None)}],
         absent_activity_ids=["i3"],
     )
@@ -195,6 +199,13 @@ def test_an_activity_received_twice_exists_once_in_its_latest_version(lake) -> N
     assert rows(
         lake, "SELECT distance_m FROM lake.gold.gold_run WHERE icu_activity_id = 'i1'"
     ) == [(3001,)]
+
+
+def test_another_sport_in_bronze_goes_no_further(lake) -> None:
+    assert rows(
+        lake,
+        "SELECT count(*) FROM lake.silver.silver_activity WHERE icu_activity_id = 'i4'",
+    ) == [(0,)]
 
 
 def test_a_deleted_activity_is_marked_and_leaves_the_series(lake) -> None:

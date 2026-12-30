@@ -48,6 +48,18 @@ def test_a_sync_takes_the_new_runs_and_marks_the_deleted_ones() -> None:
     assert store.memory.progress[7] == ("sync", 3, 3, None, None)
 
 
+def test_a_sync_takes_runs_only() -> None:
+    store, jobs, clock, reader = imported()
+    ride = {**run("r1", "2026-12-27"), "type": "VirtualRide", "distance": None}
+    reader.source.listed.insert(0, ride)
+
+    run_sync(store, reader, jobs, clock, ATHLETE, 7)
+
+    appended = reader.bronze.appends[-1]
+    assert "r1" not in [a["id"] for a in appended["activities"]]
+    assert "streams r1" not in reader.source.calls
+
+
 def test_a_failed_sync_keeps_its_progress_and_says_why() -> None:
     store, jobs, clock, reader = imported()
     builds = reader.transformer.builds
