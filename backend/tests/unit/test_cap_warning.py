@@ -24,12 +24,12 @@ def test_a_missed_long_run_makes_the_next_one_too_long() -> None:
     nxt = seance(3, 16)
     warnings = cap_warnings([ran(5, 12), ran(2, 8)], [nxt], TODAY, P)
     assert warnings == {
-        nxt.id: "16 km : +33 % sur ta plus longue course récente (13,2 km au plus)."
+        nxt.id: "16 km : +33 % sur ta plus longue course récente (13,8 km au plus)."
     }
 
 
 def test_within_the_cap_nothing_is_said() -> None:
-    assert cap_warnings([ran(5, 12)], [seance(3, 13.2)], TODAY, P) == {}
+    assert cap_warnings([ran(5, 12)], [seance(3, 13.8)], TODAY, P) == {}
 
 
 def test_only_the_next_seven_days_are_watched() -> None:
@@ -40,7 +40,7 @@ def test_only_the_next_seven_days_are_watched() -> None:
 def test_a_seance_to_come_counts_as_reference() -> None:
     first, second = seance(1, 14), seance(4, 15)
     warnings = cap_warnings([ran(5, 10)], [first, second], TODAY, P)
-    # 15 km after a 14 km Séance stays within 110 %: only the first one is said.
+    # 15 km after a 14 km Séance stays within 115 %: only the first one is said.
     assert warnings.keys() == {first.id}
 
 
@@ -55,4 +55,4 @@ def test_a_reference_waiting_for_its_feeling_is_not_quoted() -> None:
     nxt = seance(3, 16)
     (message,) = cap_warnings([ran(1, 12, hidden=True)], [nxt], TODAY, P).values()
     assert "12" not in message and "16" not in message
-    assert message == "Plus de 110 % de ta plus longue course des 30 jours d'avant."
+    assert message == "Plus de 115 % de ta plus longue course des 30 jours d'avant."

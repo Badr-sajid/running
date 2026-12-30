@@ -1,9 +1,10 @@
 """⚠️ A Séance grown too long (FR18, story 4.10): a warning, never a change.
 
-After a missed long run, a Séance of the next days may pass the per-run cap: 110 %
-of the longest run done or Séance to come in the 30 days before it (AD-12). The
-warning is computed from the current state, so it goes away by itself once the
-Séance fits again. The Épreuve is never checked, nor counted as a reference."""
+After a missed long run, a Séance of the next days may pass the per-run cap
+(`run_cap_pct`) of the longest run done or Séance to come in the 30 days before
+it (AD-12). The warning is computed from the current state, so it goes away by
+itself once the Séance fits again. The Épreuve is never checked, nor counted as
+a reference."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -51,7 +52,7 @@ def cap_warnings(
         if not window:
             continue  # no reference: the generation guard says so, not this warning
         longest = max(r.distance_m for r in window)
-        # Integers on purpose: exactly 110 % passes, one metre more does not.
+        # Integers on purpose: exactly the cap passes, one metre more does not.
         if s.distance_m * 100 <= longest * p.run_cap_pct:
             continue
         if any(r.hidden and r.distance_m == longest for r in window):

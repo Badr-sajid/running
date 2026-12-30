@@ -26,14 +26,14 @@ def session(day: date, metres: int, kind: SessionType = SessionType.EASY):
     return PlannedSession(day=day, kind=kind, distance_m=metres, duration_s=3600)
 
 
-def test_exactly_110_percent_passes_and_one_metre_more_is_refused() -> None:
+def test_exactly_115_percent_passes_and_one_metre_more_is_refused() -> None:
     done = [DoneRun(MON - timedelta(days=10), 20000)]
 
-    assert run_cap(done, [session(MON, 22000)], P) == []
-    (violation,) = run_cap(done, [session(MON, 22001, SessionType.LONG)], P)
+    assert run_cap(done, [session(MON, 23000)], P) == []
+    (violation,) = run_cap(done, [session(MON, 23001, SessionType.LONG)], P)
     assert violation.guard is Guard.RUN_CAP
     assert violation.message == (
-        "Sortie longue à 22 km : +10,0 % au lieu de 10 % max (22 km au plus)."
+        "Sortie longue à 23 km : +15,0 % au lieu de 15 % max (23 km au plus)."
     )
 
 
@@ -41,17 +41,17 @@ def test_the_cap_names_the_gap() -> None:
     done = [DoneRun(MON - timedelta(days=3), 20000)]
     (violation,) = run_cap(done, [session(MON, 24000, SessionType.LONG)], P)
     assert violation.message == (
-        "Sortie longue à 24 km : +20 % au lieu de 10 % max (22 km au plus)."
+        "Sortie longue à 24 km : +20 % au lieu de 15 % max (23 km au plus)."
     )
 
 
 def test_the_window_holds_the_30_days_before_and_counts_planned_sessions() -> None:
     old = [DoneRun(MON - timedelta(days=31), 30000)]  # out of the window
     recent = [DoneRun(MON - timedelta(days=5), 10000)]
-    plan = [session(MON, 11000), session(MON + timedelta(days=7), 12100)]
+    plan = [session(MON, 11500), session(MON + timedelta(days=7), 13225)]
 
     assert run_cap(old + recent, plan, P) == []
-    assert run_cap(recent, [session(MON, 11001)], P) != []
+    assert run_cap(recent, [session(MON, 11501)], P) != []
 
 
 def test_the_race_is_exempt_from_the_cap() -> None:

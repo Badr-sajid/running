@@ -18,15 +18,30 @@ def current_parameters(
     return tx.add_parameters(athlete_id, 1, parameters, at), parameters
 
 
-def set_history_guards(store: Store, clock: Clock, athlete_id: UUID, on: bool) -> int:
-    """Turn the two history guards on or off: a new parameter_set version, kept like
-    any other (AD-11); the same setting again changes nothing."""
+RUN_CAP_RANGE = (100, 130)  # beyond, the per-run cap no longer protects
+
+
+def _change(store: Store, clock: Clock, athlete_id: UUID, **changes: object) -> int:
+    """A new parameter_set version, kept like any other (AD-11); the same values
+    again change nothing."""
     with store.transaction() as tx:
         _, parameters = current_parameters(tx, athlete_id, clock.now())
-        if parameters.history_guards == on:
+        changed = replace(parameters, **changes)  # type: ignore[arg-type]
+        if changed == parameters:
             return tx.parameters_version(athlete_id)
         version = tx.parameters_version(athlete_id) + 1
-        tx.add_parameters(
-            athlete_id, version, replace(parameters, history_guards=on), clock.now()
-        )
+        tx.add_parameters(athlete_id, version, changed, clock.now())
     return version
+
+
+def set_history_guards(store: Store, clock: Clock, athlete_id: UUID, on: bool) -> int:
+    """Turn the two history guards on or off."""
+    return _change(store, clock, athlete_id, history_guards=on)
+
+
+def set_run_cap(store: Store, clock: Clock, athlete_id: UUID, pct: int) -> int:
+    """The per-run cap, in % of the longest run of the window (story 3.3, AR11)."""
+    low, high = RUN_CAP_RANGE
+    if not low <= pct <= high:
+        raise ValueError(f"plafond de sortie entre {low} et {high} %, pas {pct} %")
+    return _change(store, clock, athlete_id, run_cap_pct=pct)

@@ -54,7 +54,7 @@ Conventions :
 
 **FR5 : Génération du Plan.** Le système génère un Plan à partir du Profil, du dernier Bilan et de l'Objectif.
 - **Méthode** choisie par une règle déterministe : Daniels par défaut, polarisé au-delà d'un volume hebdomadaire (70 km, paramètre). Sa raison en une ligne dit honnêtement que les études montrent peu d'écart entre Méthodes.
-- **Sécurité physique** : aucune Séance à plus de 110 % de la plus longue des 30 jours précédents (Courses réalisées et Séances à venir) ; une semaine allégée toutes les 3 ou 4 semaines ; bande d'intensités de la Méthode, semaine par semaine, hors affûtage ; affûtage final si l'Objectif vise une Épreuve (2 semaines, 3 pour un marathon, paramètre).
+- **Sécurité physique** : aucune Séance à plus de 115 % (paramètre, 110 % avant la validation de la story 3.3) de la plus longue des 30 jours précédents (Courses réalisées et Séances à venir) ; une semaine allégée toutes les 3 ou 4 semaines ; bande d'intensités de la Méthode, semaine par semaine, hors affûtage ; affûtage final si l'Objectif vise une Épreuve (2 semaines, 3 pour un marathon, paramètre).
 - **Secondaire** : volume hebdomadaire à +10 % au plus de la dernière semaine non allégée (depuis la reprise en Mode Reprise).
 - **Préférences** : disponibilités, jour de la sortie longue, indisponibilités et nombre maximal de Séances respectés.
 - **Blessures** : transmises au LLM, qui justifie chaque Séance concernée ; aucun garde-fou vérifié par le code en v1.
