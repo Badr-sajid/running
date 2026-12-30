@@ -59,7 +59,9 @@ from running.domain.session import (
 )
 from running.domain.workout import StepKind
 
-REPO = Path(__file__).resolve().parents[2]
+# The repository, or /app in the image, which has no .git (and whose parents[2] is /).
+_HERE = Path(__file__).resolve()
+REPO = next((d for d in _HERE.parents if (d / ".git").exists()), _HERE.parents[1])
 REF = {  # only the type of target matters to the Conformité: the range is typed
     "pace": IntensityRef.T,
     "hr": IntensityRef.Z2,

@@ -37,7 +37,7 @@ trial fit      # ce que le fichier contient, Bloc par Bloc
 
 1. Remets **ta valeur de seuil d'origine**, puis vérifie-la avec `trial account`.
 2. Laisse la Séance en place si tu la cours pour la story 1.6. Sinon : `trial delete --athlete i…`.
-3. Retire `INTERVALS_API_KEY` de `/opt/running/.env` quand les essais sont finis.
+3. Garde `INTERVALS_API_KEY` dans `/opt/running/.env` : l'import et la synchro s'en servent aussi.
 
 ## Si des cibles se perdent
 

@@ -36,9 +36,8 @@ Note chaque critère de 0 à 2 pour chaque plan.
 ## 3. Lancer la comparaison (≈ 3 min, quelques dizaines de centimes)
 
 ```
-dc --profile trial run --rm \
-  -e ANTHROPIC_API_KEY -v /opt/running/compare:/compare \
-  intervals-trial tools/compare_plan.py --spec /compare/spec.json \
+dc run --rm -v /opt/running/compare:/compare \
+  worker /app/.venv/bin/python tools/compare_plan.py --spec /compare/spec.json \
   --grid /compare/grille.md --old /compare/ancien.md --out /compare/rapport.md
 ```
 

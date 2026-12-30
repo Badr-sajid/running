@@ -1,7 +1,10 @@
 """Story 4.13: the replay tool reads intervals.icu like gold does (synthetic data)."""
 
+import runpy
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "tools"))
 
@@ -95,3 +98,17 @@ def test_the_report_and_plan_never_go_into_the_repository(
         sys, "argv", ["replay", "--plan", str(plan), "--out", str(replay.REPO / "r.md")]
     )
     assert replay.main() == 2
+
+
+@pytest.mark.parametrize("tool", ["replay_feedback.py", "compare_plan.py"])
+def test_in_the_image_a_mounted_folder_is_outside_the_repository(
+    tool, tmp_path
+) -> None:
+    """The image holds /app/tools without .git: / must not pass for the repository."""
+    source = Path(__file__).parents[2] / "tools" / tool
+    copy = tmp_path / "app" / "tools" / tool
+    copy.parent.mkdir(parents=True)
+    copy.write_text(source.read_text())
+    repo = runpy.run_path(str(copy))["REPO"]
+    assert repo == (tmp_path / "app").resolve()
+    assert not (tmp_path / "replay" / "report.md").resolve().is_relative_to(repo)
