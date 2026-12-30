@@ -1008,10 +1008,15 @@ fieldset.field {
 .list-row__value {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  text-align: right;
+}
+
+/* a long value wraps on its side; the label keeps its words whole */
+.list-row__label {
+  min-width: 7rem;
 }
 
 /* Sheets (DESIGN.md § Sheets): white, handle, title then content, scrolling inside */

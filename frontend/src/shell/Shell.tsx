@@ -18,6 +18,7 @@ import FeelingQueue from '../run/FeelingQueue'
 import RunScreen from '../run/RunScreen'
 import ConnectionBanner from '../ui/ConnectionBanner'
 import { NavigationContext, TABS, type TabId } from './navigation'
+import ScreenError from '../ui/ScreenError'
 import TabBar from './TabBar'
 
 type Props = { me: Me; onMeChange: (me: Me) => void }
@@ -92,7 +93,9 @@ export default function Shell({ me, onMeChange }: Props) {
     <NavigationContext.Provider value={navigation}>
       <main className="screen screen--tabbed" key={`${tab}/${stack.join('/')}`}>
         <ConnectionBanner />
-        {(screens[name] ?? screens[ROOTS[tab]])(arg)}
+        <ScreenError onBack={stack.length > 1 ? back : () => select('home')}>
+          {(screens[name] ?? screens[ROOTS[tab]])(arg)}
+        </ScreenError>
       </main>
       <FeelingQueue />
       <TabBar

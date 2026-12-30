@@ -326,10 +326,14 @@ def generate(
     errors: list[str] = []
     last_violations: tuple[Violation, ...] = ()
     attempt = 0
+    longest_s = 0.0  # the longest attempt so far
     for attempt in range(1, p.llm_attempts + 1):
-        remaining = p.llm_plan_cycle_s - (monotonic() - start)
-        if remaining <= 0:
-            return Failed("TIMEOUT", "délai dépassé", attempt - 1, monotonic() - start)
+        began = monotonic()
+        remaining = p.llm_plan_cycle_s - (began - start)
+        # No attempt that cannot finish: the longest so far says how long one takes.
+        if remaining <= 0 or remaining < longest_s:
+            attempt -= 1
+            break
         request = LlmRequest(
             usage="plan",
             model=p.llm_plan_model,
@@ -343,8 +347,11 @@ def generate(
             reply = llm.complete(request)
         except LlmUnavailable as error:
             log(call_log(request, attempt, None, error.code, p.eur_per_usd))
+            if error.code == "LLM_TIMEOUT" and last_violations:
+                break  # out of time after refusals: the guard is the real cause
             code = "TIMEOUT" if error.code == "LLM_TIMEOUT" else "LLM_UNAVAILABLE"
             return Failed(code, str(error), attempt, monotonic() - start)
+        longest_s = max(longest_s, monotonic() - began)
         try:
             candidate = _check(reply, inp, weeks, errors)
         except RejectedOutput as rejected:
@@ -379,7 +386,9 @@ def generate(
             monotonic() - start,
             last_violations,
         )
-    return Failed("REJECTED", errors[0] if errors else "", attempt, monotonic() - start)
+    if errors:
+        return Failed("REJECTED", errors[0], attempt, monotonic() - start)
+    return Failed("TIMEOUT", "délai dépassé", attempt, monotonic() - start)
 
 
 def _check(

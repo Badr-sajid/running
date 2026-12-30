@@ -137,6 +137,9 @@ class Parameters:
     # The lightening (story 8.4, addendum §2.2): one signal, then both; all endurance.
     overload_light_pct: tuple[int, int] = (20, 40)
     overload_light_days: int = 7
+    # The two guards that compare with the history (RUN_CAP, WEEKLY_VOLUME). Off only
+    # for an account without recent runs, by tools/guards.py: never by default.
+    history_guards: bool = True
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)

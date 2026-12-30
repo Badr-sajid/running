@@ -1,5 +1,6 @@
 """Story 3.2: protected from increases that are too steep (FR-5, AD-12, AR36)."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 
 from running.domain.guards import (
@@ -108,3 +109,20 @@ def test_two_sessions_on_one_day_and_a_session_on_race_day_are_refused() -> None
 
     guards = {v.guard for v in check(done, plan, EVERY_DAY, P, race_day)}
     assert {Guard.ONE_PER_DAY, Guard.RACE_DAY} <= guards
+
+
+def test_without_history_the_history_guards_can_be_turned_off_alone() -> None:
+    """An account with no recent run: every Séance has no reference, so the two
+    history guards refuse it; turned off, the guards of the choices still hold."""
+    planned = [
+        session(MON + timedelta(days=1), 8000),
+        session(MON + timedelta(days=1), 6000),
+    ]
+    kinds = {v.guard for v in check([], planned, EVERY_DAY, P)}
+    assert Guard.RUN_CAP in kinds
+
+    off = {
+        v.guard for v in check([], planned, EVERY_DAY, replace(P, history_guards=False))
+    }
+    assert Guard.RUN_CAP not in off and Guard.WEEKLY_VOLUME not in off
+    assert Guard.ONE_PER_DAY in off  # two Séances the same day: still refused
