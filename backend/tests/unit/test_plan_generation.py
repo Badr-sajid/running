@@ -96,12 +96,43 @@ def test_an_unavailable_llm_ends_the_cycle_with_a_clear_cause() -> None:
 
 
 def test_the_cycle_stops_after_five_minutes() -> None:
-    clock = iter([0.0, 0.0, 400.0, 400.0])
-    logs: list[CallLog] = []
-    outcome = generate(
-        INPUT, FakeLlm(too_long_run()), logs.append, monotonic=lambda: next(clock)
-    )
+    outcome, _ = run(FakeLlm(LlmUnavailable("LLM_TIMEOUT", "délai dépassé")))
     assert isinstance(outcome, Failed) and outcome.code == "TIMEOUT"
+
+
+def ticking(*times: float):
+    """A monotonic clock read in turn, then frozen on its last value."""
+    seen = list(times)
+    return lambda: seen.pop(0) if len(seen) > 1 else seen[0]
+
+
+def test_out_of_time_after_refusals_names_the_guard_not_the_delay() -> None:
+    logs: list[CallLog] = []
+    # attempt 1 takes 110 s, attempt 2 88 s (as on the VPS): 102 s left < 110 s
+    clock = ticking(0.0, 0.0, 110.0, 110.0, 198.0, 198.0)
+    outcome = generate(
+        INPUT,
+        FakeLlm(too_long_run(), too_long_run(), good_plan()),
+        logs.append,
+        monotonic=clock,
+    )
+    assert isinstance(outcome, Failed) and outcome.code == "GUARD"
+    assert outcome.violations[0].guard is Guard.RUN_CAP
+    # the third attempt would not have finished in time: never started
+    assert [c.outcome for c in logs] == ["GUARD", "GUARD"]
+
+
+def test_a_refused_attempt_keeps_why_for_the_operator() -> None:
+    _, logs = run(FakeLlm(too_long_run(), good_plan()))
+    assert logs[0].outcome == "GUARD" and "sortie" in logs[0].detail.lower()
+
+
+def test_an_llm_timeout_after_refusals_names_the_guard() -> None:
+    outcome, logs = run(
+        FakeLlm(too_long_run(), LlmUnavailable("LLM_TIMEOUT", "délai dépassé"))
+    )
+    assert isinstance(outcome, Failed) and outcome.code == "GUARD"
+    assert [c.outcome for c in logs] == ["GUARD", "LLM_TIMEOUT"]
 
 
 def test_every_call_is_logged_with_model_tokens_cost_and_attempt() -> None:

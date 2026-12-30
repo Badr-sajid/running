@@ -5,6 +5,7 @@ any transaction; every change of a Plan that touches intervals.icu writes its ou
 rows in the same transaction (AD-5).
 """
 
+import logging
 import time
 import uuid
 from collections.abc import Callable
@@ -86,6 +87,8 @@ from running.domain.session import (
 from running.domain.stop import check_stop
 from running.domain.taper import taper_from
 from running.domain.vdot import ChronoCheck, check_chrono
+
+logger = logging.getLogger(__name__)
 
 STEPS = ("profile", "method", "guards")  # « Profil lu », « Méthode choisie »… (UX-DR16)
 GENERATING = frozenset({PlanStatus.GENERATING})
@@ -629,6 +632,14 @@ def _run_generation(
     )
 
     def log(call: CallLog) -> None:
+        if call.detail:  # why an attempt was refused: for the operator, never stored
+            logger.info(
+                "Plan, job %s, tentative %s refusée (%s) : %s",
+                job_id,
+                call.attempt,
+                call.outcome,
+                call.detail,
+            )
         with store.transaction() as tx:
             tx.add_llm_call(
                 athlete_id,
