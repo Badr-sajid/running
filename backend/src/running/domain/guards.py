@@ -275,9 +275,11 @@ def check(
     p: Parameters,
     race_day: date | None = None,
 ) -> list[Violation]:
-    """Every guard of story 3.2, safety first."""
-    return (
-        run_cap(done, planned, p)
-        + weekly_volume(done, planned, p)
-        + preferences(planned, prefs, race_day)
+    """Every guard of story 3.2, safety first; the two that compare with the history
+    only while `history_guards` is on."""
+    safety = (
+        run_cap(done, planned, p) + weekly_volume(done, planned, p)
+        if p.history_guards
+        else []
     )
+    return safety + preferences(planned, prefs, race_day)
