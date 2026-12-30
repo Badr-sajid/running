@@ -301,3 +301,10 @@ Restent ouverts, sans bloquer :
 - VoiceOver et texte à 200 % à essayer sur iPhone.
 - 7.1 : « Légère » ne touche pas l'Épreuve ; à trancher par Badr.
 - 7.9 : l'exclusion « en attente de l'Épreuve » n'a toujours pas de test dédié.
+
+## À revoir si besoin : relance d'une génération perdue (revue du 2026-12-30)
+
+`restart_lost_generation`, appelé par `GET /plan-state` (`application/plans.py`). Badr a choisi de ne pas corriger pour l'instant.
+
+- Si la file de tâches est en panne, `_start` passe le Plan en échec puis relance l'exception : `/plan-state` répond une fois en 500. Correctif : `try/except` qui journalise sans relancer.
+- Deux lectures simultanées d'un Plan perdu depuis plus d'une minute peuvent lancer deux générations, donc deux appels payants. Correctif : `queueing_lock=str(plan_id)` dans `enqueue_generation`, ou relire le Plan verrouillé avant de lancer la tâche.
