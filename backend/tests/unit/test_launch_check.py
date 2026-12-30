@@ -19,6 +19,7 @@ def test_timings_need_measures_and_stay_under_target() -> None:
     assert gate.timing("Feedback", [10, 12, 14, 25], 30).ok
     slow = gate.timing("Feedback", [10, 40, 45, 50], 30)
     assert not slow.ok and "cible 30 s" in slow.detail
+    assert "7 échec(s)" in gate.timing("Plan", [109], 120, failed=7).detail
 
 
 def test_the_failure_limits_are_those_of_nfr9() -> None:

@@ -7,7 +7,8 @@ L'outil ne fait que lire ; il nomme ce qui bloque.
 ## 1. Faire les mesures (sur le VPS, avec l'app réelle)
 
 Les temps sont pris dans les tâches que l'app a réellement attendues, sur 30 jours,
-de la demande à la fin. Il en faut au moins 3 de chaque :
+de la demande à la fin. Il en faut au moins 3 de chaque. Un Plan ou un avis que l'IA
+n'a pas pu rendre est compté à part, comme échec, jamais comme mesure :
 
 | Mesure | Cible (90 % des cas) | Comment la produire |
 | --- | --- | --- |
