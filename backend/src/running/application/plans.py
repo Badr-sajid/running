@@ -73,6 +73,7 @@ from running.domain.recovery import (
     recent_break,
     recovery_end_on,
     slowed,
+    unreferenced,
 )
 from running.domain.runner_profile import DAYS, RunnerProfile
 from running.domain.runner_profile import check as check_profile
@@ -93,6 +94,7 @@ logger = logging.getLogger(__name__)
 STEPS = ("profile", "method", "guards")  # « Profil lu », « Méthode choisie »… (UX-DR16)
 GENERATING = frozenset({PlanStatus.GENERATING})
 OPEN = frozenset({PlanStatus.GENERATING, PlanStatus.PROPOSED, PlanStatus.ACTIVE})
+LOST_AFTER = timedelta(minutes=1)  # a Plan still without its job: never queued
 HISTORY_DAYS = 365  # runs read for the guards, the Méthode and the stop check
 MAX_INSTRUCTION_LENGTH = 500
 
@@ -224,6 +226,13 @@ def _done(
     )
 
 
+def _since_comeback(plan: PlanRecord, done: tuple[DoneRun, ...]) -> tuple[DoneRun, ...]:
+    """In Mode Reprise, the runs before the break never open the run cap (AD-28)."""
+    if plan.recovery is None:
+        return done
+    return tuple(r for r in done if r.day >= plan.recovery.started_on)
+
+
 def _races_run(tx: Tx, athlete_id: UUID) -> frozenset[tuple[date, int]]:
     """The Courses attached to an Épreuve."""
     out = set()
@@ -258,7 +267,6 @@ def request_generation(
     instructions: tuple[str, ...] = (),
     replaces_id: UUID | None = None,
     revises_id: UUID | None = None,
-    revises_digest: str | None = None,
 ) -> PlanRecord:
     """« Créer mon plan » or « Régénérer »: checks first, no LLM call on a refusal.
     With `revises_id`: a revision of the current Plan (story 7.3)."""
@@ -288,10 +296,18 @@ def request_generation(
     marks: Marks | None = None
     recovery_threshold: ThresholdVersion | None = None
     kept = None
+    revises_digest = None
     if revises_id is not None:
+        from running.application.revision import digest  # revision uses plans
+
         with store.transaction() as tx:
             revised = tx.plan(revises_id)
-        kept = revised.recovery if revised is not None else None
+            if revised is None or revised.status not in CURRENT:
+                raise PlanError("PLAN_NOT_ACTIVE", "Aucun Plan en cours.")
+            # Taken again for each generation: with the digest of the version it
+            # replaces, a new one would be out of date from the start (FR6).
+            revises_digest = digest(tx.workouts(revises_id), clock.now().date())
+        kept = revised.recovery
     if kept is not None and (
         brk is None or brk.last_run_before == kept.last_run_before
     ):
@@ -368,11 +384,57 @@ def request_generation(
                 athlete_id, recovery_threshold, parameter_set_id, clock.now()
             )
         tx.add_plan(athlete_id, plan)
-    job_id = jobs.enqueue_generation(athlete_id, plan.id)
+    return _start(store, jobs, clock, athlete_id, plan.id)
+
+
+def _start(
+    store: Store, jobs: Jobs, clock: Clock, athlete_id: UUID, plan_id: UUID
+) -> PlanRecord:
+    """Queues the generation once its Plan is committed; keeps the job's id. A job
+    that cannot be queued fails the Plan: « Réessayer » is offered, nothing waits."""
+    try:
+        job_id = jobs.enqueue_generation(athlete_id, plan_id)
+    except Exception:
+        _interrupted(store, clock, plan_id)
+        raise
     with store.transaction() as tx:
-        plan = replace(plan, job_id=job_id)
-        tx.save_plan(plan)
+        # Read again under its lock: the worker may already have moved it on.
+        plan = tx.plan(plan_id, for_update=True)
+        assert plan is not None
+        if plan.status is PlanStatus.GENERATING and plan.job_id is None:
+            plan = replace(plan, job_id=job_id)
+            tx.save_plan(plan)
     return plan
+
+
+def _interrupted(store: Store, clock: Clock, plan_id: UUID) -> None:
+    with store.transaction() as tx:
+        plan = tx.plan(plan_id, for_update=True)
+        if plan is not None and plan.status is PlanStatus.GENERATING:
+            tx.save_plan(
+                replace(
+                    plan,
+                    status=PlanStatus.FAILED,
+                    error_code="ERROR",
+                    error_message="Une erreur du serveur a interrompu la génération.",
+                    ended_at=clock.now(),
+                )
+            )
+
+
+def restart_lost_generation(
+    store: Store, jobs: Jobs, clock: Clock, athlete_id: UUID
+) -> None:
+    """The server stopped between the Plan and its job: queued again when the screen
+    asks, instead of « en génération » for ever."""
+    with store.transaction() as tx:
+        lost = [
+            p
+            for p in tx.plans(athlete_id, GENERATING)
+            if p.job_id is None and clock.now() - p.created_at > LOST_AFTER
+        ]
+    for plan in lost:
+        _start(store, jobs, clock, athlete_id, plan.id)
 
 
 def refuse(
@@ -404,7 +466,6 @@ def refuse(
         (*plan.instructions, text),
         plan.id,
         plan.revises_id,
-        plan.revises_digest,
     )
 
 
@@ -435,7 +496,6 @@ def regenerate(
         plan.instructions,
         replaces,
         plan.revises_id,
-        plan.revises_digest,
     )
 
 
@@ -531,19 +591,7 @@ def run_generation(
             store, facts, llm, clock, athlete_id, plan_id, job_id, monotonic
         )
     except Exception:
-        with store.transaction() as tx:
-            plan = tx.plan(plan_id)
-            if plan is not None and plan.status is PlanStatus.GENERATING:
-                tx.save_plan(
-                    replace(
-                        plan,
-                        status=PlanStatus.FAILED,
-                        error_code="ERROR",
-                        error_message="Une erreur du serveur a interrompu la "
-                        "génération.",
-                        ended_at=clock.now(),
-                    )
-                )
+        _interrupted(store, clock, plan_id)
         raise
 
 
@@ -595,6 +643,8 @@ def _run_generation(
         assert plan is not None
         if plan.status is not PlanStatus.GENERATING:
             return plan  # a retried job: already done
+        if job_id is not None:
+            plan = replace(plan, job_id=job_id)  # the request may not have kept it yet
         goal = tx.goal(plan.goal_id)
         profile = tx.profile(athlete_id)
         assert goal is not None and profile is not None
@@ -604,10 +654,7 @@ def _run_generation(
         from running.application.disruption import illness  # disruption uses plans
 
         sick = illness(tx, clock, athlete_id, settings.parameters)
-    done = _done(facts, day, races)
-    if plan.recovery is not None:
-        # The runs before the break never open the run cap (AD-28).
-        done = tuple(r for r in done if r.day >= plan.recovery.started_on)
+    done = _since_comeback(plan, _done(facts, day, races))
     plan = _progress(store, clock, athlete_id, plan, "profile", job_id)
     method = choose(list(done), day, settings.parameters)
     plan = replace(plan, method=method.method.value, method_reason=method.reason)
@@ -751,7 +798,7 @@ def staleness(
     stop = check_stop((r.day for r in _done(facts, day)), day, p)
     if not stop.allowed and plan.recovery is None:
         return Staleness("STOP", stop.message or "")
-    done = _done(facts, day, _races_run(tx, athlete_id))
+    done = _since_comeback(plan, _done(facts, day, _races_run(tx, athlete_id)))
     settings = _settings(tx, athlete_id, plan)
     sessions = [
         BuiltSession(
@@ -776,6 +823,9 @@ def staleness(
         _preferences(profile, goal.goal),
         p,
     )
+    if plan.recovery is not None:
+        # As at the generation: the first Séance has no run to refer to (AD-28).
+        violations = [v for v in violations if not unreferenced(v)]
     safety = [v for v in violations if v.guard in SAFETY]
     if safety:
         return Staleness(

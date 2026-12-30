@@ -5,7 +5,9 @@ const SOURCE: Record<string, string> = {
   INTERVALS_KEY_REFUSED: 'clé intervals.icu refusée',
   INTERVALS_QUOTA: 'quota intervals.icu atteint',
   INTERVALS_UNAVAILABLE: 'intervals.icu ne répond pas',
+  INTERVALS_REFUSED: 'intervals.icu a refusé une Séance',
   IMPORT_FAILED: 'erreur du serveur',
+  SYNC_FAILED: 'le traitement de tes Courses a échoué',
 }
 
 export const sourceCause = (code: string | null | undefined) =>

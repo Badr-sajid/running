@@ -101,6 +101,20 @@ def test_changed_since_it_is_no_longer_up_to_date() -> None:
     assert (refused.status_code, refused.json()["code"]) == (409, "PLAN_STALE")
 
 
+def test_regenerated_after_a_change_it_is_up_to_date_and_can_be_accepted() -> None:
+    api = active()
+    rev = revised(api)
+    w = first_workout(api)
+    assert api.http.post(f"/workouts/{w.id}/cancellation").status_code == 200
+    again = api.http.post(f"/plans/{rev}/regenerations")
+    assert again.status_code == 202, again.json()
+    nxt = again.json()["plan_id"]
+    api.work(nxt)
+    assert api.http.get(f"/plans/{nxt}").json()["stale"] is None
+    accepted = api.http.post(f"/plans/{nxt}/acceptance", json={})
+    assert accepted.status_code == 200, accepted.json()
+
+
 def test_refused_with_a_consigne_the_next_one_is_still_a_revision() -> None:
     api = active()
     rev = revised(api)

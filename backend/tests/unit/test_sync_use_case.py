@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime
 
+import pytest
 from support.fakes import (
     ATHLETE,
     Clock,
@@ -58,6 +59,21 @@ def test_a_failed_sync_keeps_its_progress_and_says_why() -> None:
     assert (status.reception_ok, status.reception_code) == (False, "INTERVALS_QUOTA")
     assert store.memory.progress[8] == ("sync", 0, 3, "ingestion", "INTERVALS_QUOTA")
     assert reader.transformer.builds == builds
+
+
+def test_a_failed_transformation_is_said_and_keeps_the_last_success() -> None:
+    store, jobs, clock, reader = imported()
+    run_sync(store, reader, jobs, clock, ATHLETE, 8)
+    last = store.memory.sync[ATHLETE].last_sync_at
+    clock.instant = datetime(2026, 12, 28, 4, 0, tzinfo=UTC)
+    reader.transformer.fail = True
+
+    with pytest.raises(RuntimeError):
+        run_sync(store, reader, jobs, clock, ATHLETE, 9)
+
+    status = store.memory.sync[ATHLETE]
+    assert (status.reception_ok, status.reception_code) == (False, "SYNC_FAILED")
+    assert status.last_sync_at == last
 
 
 def test_the_daily_sync_is_due_at_three_local_time() -> None:

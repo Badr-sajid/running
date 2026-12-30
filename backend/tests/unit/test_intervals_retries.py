@@ -6,7 +6,7 @@ from support.calendar_contract import TEST_WORKOUT
 from support.fake_intervals import KEY, FakeTime, make_calendar
 
 from running.adapters.intervals.calendar import IntervalsCalendar, RateLimiter
-from running.application.ports.calendar import CalendarUnavailable
+from running.application.ports.calendar import CalendarRefused, CalendarUnavailable
 
 
 def scripted(*answers: int | Exception, retry_after: str | None = None):
@@ -121,3 +121,15 @@ def test_every_attempt_goes_through_the_limiter() -> None:
     # Retry waits do not move this clock, so each new attempt waits its turn.
     assert len(calls) == 3
     assert time.sleeps == [0.125, 0.125]
+
+
+def test_a_refused_workout_is_told_apart_from_an_outage() -> None:
+    for answer in (400, 422):
+        transport, calls = scripted(answer)
+        with pytest.raises(CalendarRefused) as refused:
+            make_calendar(transport).upsert(TEST_WORKOUT)
+        assert refused.value.code == "INTERVALS_REFUSED" and len(calls) == 1
+    transport, _ = scripted(401)
+    with pytest.raises(CalendarUnavailable) as key:
+        make_calendar(transport).upsert(TEST_WORKOUT)
+    assert not isinstance(key.value, CalendarRefused)

@@ -37,7 +37,7 @@ from running.domain.guards import (
 from running.domain.intensity import IntensityRef
 from running.domain.parameters import Parameters
 from running.domain.plan import PlanStatus, StoredWorkout, WorkoutStatus
-from running.domain.recovery import recovery_end_on
+from running.domain.recovery import recovery_end_on, unreferenced
 from running.domain.session import (
     ALLOWED_REFS,
     PURPOSES,
@@ -155,6 +155,8 @@ def judge(c: Context, done, changed: StoredWorkout) -> Judged:
         v
         for v in check(done, _sessions(c, changed), c.prefs, c.p, c.race_day)
         if key(v) not in before
+        # Mode Reprise: the first Séance has no run to refer to, on any day (AD-28).
+        and not (c.recovery_end is not None and unreferenced(v))
     ]
     early = _race_pace_too_early(c, changed)
     return Judged(

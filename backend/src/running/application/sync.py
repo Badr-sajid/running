@@ -50,6 +50,28 @@ def run_sync(
     athlete_id: UUID,
     job_id: int,
 ) -> None:
+    """The job. An unexpected error (dbt, the lake) is said in Synchro too: never a ✅
+    left by the sync before."""
+    try:
+        _run_sync(store, reader, jobs, clock, athlete_id, job_id)
+    except Exception:
+        with store.transaction() as tx:
+            previous = tx.sync_status(athlete_id)
+        last_success = previous.last_sync_at if previous else None
+        _save_status(
+            store, clock, athlete_id, SyncStatus(False, "SYNC_FAILED", last_success)
+        )
+        raise
+
+
+def _run_sync(
+    store: Store,
+    reader: Reader,
+    jobs: Jobs,
+    clock: Clock,
+    athlete_id: UUID,
+    job_id: int,
+) -> None:
     def progress(done: int, error: str | None = None) -> None:
         step = STEPS[done] if done < len(STEPS) else None
         with store.transaction() as tx:

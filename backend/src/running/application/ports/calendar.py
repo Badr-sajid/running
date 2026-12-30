@@ -17,6 +17,13 @@ class CalendarUnavailable(Exception):
         self.code = code
 
 
+class CalendarRefused(CalendarUnavailable):
+    """The calendar answered and refuses this one workout: the others may pass."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, "INTERVALS_REFUSED")
+
+
 class Calendar(Protocol):
     """Each method raises CalendarUnavailable when the calendar cannot answer."""
 
