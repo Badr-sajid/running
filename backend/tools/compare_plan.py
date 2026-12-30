@@ -44,7 +44,9 @@ from running.domain.parameters import Parameters
 from running.domain.plan_generation import BuiltSession, GenerationInput, Goal
 from running.domain.session import Settings
 
-REPO = Path(__file__).resolve().parents[2]
+# The repository, or /app in the image, which has no .git (and whose parents[2] is /).
+_HERE = Path(__file__).resolve()
+REPO = next((d for d in _HERE.parents if (d / ".git").exists()), _HERE.parents[1])
 
 RUN_TYPES = frozenset({"Run", "TrailRun", "VirtualRun"})
 DAY_NAMES = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")

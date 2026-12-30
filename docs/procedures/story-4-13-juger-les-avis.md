@@ -25,13 +25,12 @@ le plan (`role`).
 ## 3. Lancer le rejeu (≈ 1 min par Course, quelques centimes chacune)
 
 ```
-dc --profile trial run --rm \
-  -e ANTHROPIC_API_KEY -v /opt/running/replay:/replay \
-  intervals-trial tools/replay_feedback.py \
+dc run --rm -v /opt/running/replay:/replay \
+  worker /app/.venv/bin/python tools/replay_feedback.py \
   --plan /replay/plan.json --out /replay/report.md
 ```
 
-Le compte intervals.icu lu est celui de `INTERVALS_API_KEY` : pour tes vraies
+Le service `worker` reçoit les deux clés de `/opt/running/.env`. Le compte intervals.icu lu est celui de `INTERVALS_API_KEY` : pour tes vraies
 Courses, le vrai compte (lecture seule, AD-19).
 
 ## 4. Noter chaque avis dans `report.md`
