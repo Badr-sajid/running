@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-14-2026 00:17
-last_updated: 12-30-2026 21:30
+last_updated: 12-30-2026 22:20
 project: running
 project_key: NOKEY
 tracking_system: file-system
@@ -101,7 +101,7 @@ development_status:
   epic-4-retrospective: optional
 
   epic-5: in-progress
-  5-1-viser-une-épreuve: review
+  5-1-viser-une-épreuve: done
   5-2-arriver-frais-le-jour-j: done
   5-3-courir-mon-épreuve: done
   5-4-lire-le-bilan-de-mon-plan: done
@@ -111,26 +111,26 @@ development_status:
   5-8-faire-le-point-après-mon-premier-plan: review
   epic-5-retrospective: optional
 
-  epic-6: in-progress
-  6-1-déplacer-une-séance: review
+  epic-6: done
+  6-1-déplacer-une-séance: done
   6-2-modifier-une-séance-à-la-main: done
   6-3-gérer-un-empêchement-de-dernière-minute: done
   6-4-décider-plus-tard-d-une-proposition: done
   6-5-adapter-mon-plan-quand-je-suis-malade: done
-  6-6-raccourcir-une-sortie-devenue-trop-longue: review
+  6-6-raccourcir-une-sortie-devenue-trop-longue: done
   6-7-demander-un-changement-à-l-ia: done
   epic-6-retrospective: optional
 
-  epic-7: in-progress
+  epic-7: done
   7-1-déclarer-une-blessure: done
   7-2-vivre-avec-un-plan-en-pause: done
-  7-3-demander-et-relire-une-nouvelle-version-de-mon-plan: review
+  7-3-demander-et-relire-une-nouvelle-version-de-mon-plan: done
   7-4-appliquer-une-révision-de-mon-plan: done
   7-5-reprendre-un-plan-en-pause: done
-  7-6-repartir-en-douceur-après-un-long-arrêt: review
+  7-6-repartir-en-douceur-après-un-long-arrêt: done
   7-7-être-prévenu-quand-ma-date-est-trop-proche: done
   7-8-sortir-du-mode-reprise: done
-  7-9-recevoir-un-conseil-quand-le-plan-ne-me-correspond-plus: review
+  7-9-recevoir-un-conseil-quand-le-plan-ne-me-correspond-plus: done
   epic-7-retrospective: optional
 
   epic-8: in-progress

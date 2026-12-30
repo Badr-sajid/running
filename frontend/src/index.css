@@ -1125,11 +1125,17 @@ fieldset.field {
   color: var(--color-ink);
 }
 
-/* Days to move to (chip-choice): round, weekday + date, one active */
+/* Days to move to (chip-choice): round, weekday + date, one active. The week holds on
+   one line; 3px keeps 44px targets from 375px wide. */
 .day-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.day-chips > .day-chip {
+  min-width: 0;
+  padding-inline: 0;
 }
 
 .day-chip {
