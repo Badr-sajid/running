@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from datetime import date
 from typing import Any
 
+from running.adapters.intervals.activities import RUN_TYPES
 from running.adapters.intervals.client import IntervalsClient, IntervalsUnavailable
 from running.application.ports.source import Raw, SourceFailure
 
@@ -45,7 +46,12 @@ class IntervalsSource:
         listed = self._get(
             self._client.athlete("/activities"), oldest=FAR_PAST, newest=FAR_FUTURE
         )
-        days = [str(a.get("start_date_local", ""))[:10] for a in listed]
+        # The history starts with the first run: other sports are never read.
+        days = [
+            str(a.get("start_date_local", ""))[:10]
+            for a in listed
+            if a.get("type") in RUN_TYPES
+        ]
         return min((date.fromisoformat(d) for d in days if d), default=None)
 
     def activities(self, oldest: date, newest: date) -> list[Raw]:

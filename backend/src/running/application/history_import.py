@@ -143,12 +143,15 @@ class Reader:
 def fetch_period(
     source: Source, oldest: date, newest: date, streams_since: date
 ) -> tuple[list[Raw], list[Raw], list[Raw]]:
-    """Activities, the streams of the runs since `streams_since`, and wellness."""
-    activities = source.activities(oldest, newest)
+    """The runs, their streams since `streams_since`, and wellness. Another sport
+    never enters the lake: only running is read (Badr's decision, 2026-12-30)."""
+    activities = [
+        a for a in source.activities(oldest, newest) if a.get("type") in RUN_TYPES
+    ]
     streams = []
     for activity in activities:
         day = date.fromisoformat(str(activity.get("start_date_local", ""))[:10])
-        if activity.get("type") in RUN_TYPES and day >= streams_since:
+        if day >= streams_since:
             run_id = str(activity["id"])
             # The laps travel with the streams they index into (silver_lap).
             streams.append(

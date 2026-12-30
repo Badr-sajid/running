@@ -1,4 +1,5 @@
--- One row per activity: the latest fetch wins (AD-15). An activity missing from a later
+-- One row per run: the latest fetch wins (AD-15). Other sports are not read; one
+-- stored by an older build stays in bronze and goes no further. An activity missing from a later
 -- listing is kept, marked source_deleted. Excluded signals are never extracted (AD-26).
 with latest as (
     select *
@@ -28,3 +29,4 @@ select
     l.fetched_at
 from latest as l
 left join absences as a using (icu_activity_id)
+where l.raw ->> 'type' in ('Run', 'TrailRun', 'VirtualRun')
