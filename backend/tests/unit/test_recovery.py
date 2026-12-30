@@ -11,7 +11,7 @@ from support.fake_athletes import ATHLETE_ID, FixedClock
 from unit.test_api_epic3 import GOAL, MONDAY, TARGET, TODAY, Api
 from unit.test_plan_generation import INPUT
 
-from running.application.edit_workout import _race_pace_too_early
+from running.application.edit_workout import race_pace_too_early
 from running.application.plan_generation import facts_text
 from running.application.ports.facts import RunDay
 from running.application.threshold import correct_threshold
@@ -116,10 +116,10 @@ def test_moving_a_race_pace_seance_before_the_end_is_refused() -> None:
     w = SimpleNamespace(
         kind=SessionType.TEMPO, day=end - timedelta(1), blocks=(goal_step,)
     )
-    (reason,) = _race_pace_too_early(c, w)
+    (reason,) = race_pace_too_early(c, w)
     assert "pas d'allure de course avant le" in reason
-    assert _race_pace_too_early(c, replace_ns(w, day=end)) == ()
-    assert _race_pace_too_early(c, replace_ns(w, kind=SessionType.RACE)) == ()
+    assert race_pace_too_early(c, replace_ns(w, day=end)) == ()
+    assert race_pace_too_early(c, replace_ns(w, kind=SessionType.RACE)) == ()
 
 
 def replace_ns(ns: SimpleNamespace, **changes) -> SimpleNamespace:

@@ -158,7 +158,7 @@ def judge(c: Context, done, changed: StoredWorkout) -> Judged:
         # Mode Reprise: the first Séance has no run to refer to, on any day (AD-28).
         and not (c.recovery_end is not None and unreferenced(v))
     ]
-    early = _race_pace_too_early(c, changed)
+    early = race_pace_too_early(c, changed)
     return Judged(
         blocking=tuple(v.message for v in added if v.guard in BLOCKING) + early,
         warnings=tuple(v.message for v in added if v.guard in WARNING),
@@ -166,7 +166,7 @@ def judge(c: Context, done, changed: StoredWorkout) -> Judged:
     )
 
 
-def _race_pace_too_early(c: Context, changed: StoredWorkout) -> tuple[str, ...]:
+def race_pace_too_early(c: Context, changed: StoredWorkout) -> tuple[str, ...]:
     """In Mode Reprise, a Séance with race pace cannot come before the estimated end
     of the mode; the Épreuve keeps it (story 7.6, AD-12)."""
     if (
@@ -352,14 +352,30 @@ def _rebuilt(c: Context, edit: Edit) -> StoredWorkout:
 
 
 def _lightened_until(c: Context) -> date | None:
-    """A Séance lightened for overload is not made heavier before 7 days (FR22)."""
+    """A Séance lightened for overload is not made heavier before 7 days (FR22).
+    Only the lightening writes `adjusted_on`: a later change does not lift it."""
     w = c.workout
-    if w.snapshot.get("adjusted") != "overload" or "adjusted_on" not in w.snapshot:
+    if "adjusted_on" not in w.snapshot:
         return None
     until = date.fromisoformat(str(w.snapshot["adjusted_on"])) + timedelta(
         days=c.p.overload_light_days
     )
     return until if c.today < until else None
+
+
+def too_heavy(c: Context, edited: StoredWorkout) -> tuple[str, ...]:
+    """By hand or asked to the AI (AD-12): longer, or harder than Z1."""
+    until = _lightened_until(c)
+    w = c.workout
+    harder = edited.ref is not IntensityRef.Z1 and (
+        edited.kind is not w.kind or edited.ref is not w.ref
+    )
+    if until is None or not (edited.distance_m > w.distance_m or harder):
+        return ()
+    return (
+        "Séance allégée pour récupérer : tu pourras l'augmenter à partir "
+        f"du {until:%d/%m}.",
+    )
 
 
 def _judge_edit(c: Context, done, edited: StoredWorkout) -> Judged:
@@ -369,22 +385,7 @@ def _judge_edit(c: Context, done, edited: StoredWorkout) -> Judged:
         judged = replace(
             judged, blocking=(), warnings=judged.warnings + judged.blocking
         )
-    until = _lightened_until(c)
-    heavier = (
-        edited.distance_m > c.workout.distance_m
-        or edited.kind is not c.workout.kind
-        or edited.ref is not c.workout.ref
-    )
-    if until is not None and heavier:
-        judged = replace(
-            judged,
-            blocking=judged.blocking
-            + (
-                "Séance allégée pour récupérer : tu pourras l'augmenter à partir "
-                f"du {until:%d/%m}.",
-            ),
-        )
-    return judged
+    return replace(judged, blocking=judged.blocking + too_heavy(c, edited))
 
 
 def preview_edit(

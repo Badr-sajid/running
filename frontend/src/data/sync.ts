@@ -7,6 +7,8 @@ export type Sync = {
   running: boolean
   // Looks for new Courses (FR-11): one sync at a time on the server (AR24).
   refresh: () => void
+  // The same, waited for at most `ms`: true or not, the caller goes on.
+  refreshed: (ms: number) => Promise<void>
 }
 
 export const SyncContext = createContext<Sync | null>(null)

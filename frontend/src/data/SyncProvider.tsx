@@ -13,12 +13,10 @@ export default function SyncProvider({ children }: { children: ReactNode }) {
   const { reach, refreshAll } = useConnection()
   const status = useResource('sync-status', readSyncStatus)
   const [running, setRunning] = useState(false)
-  const busy = useRef(false)
+  const current = useRef<Promise<void> | null>(null)
   const reload = status.reload
 
-  const refresh = useCallback(async () => {
-    if (busy.current) return
-    busy.current = true
+  const run = useCallback(async () => {
     try {
       const { job_id } = await requestSync()
       setRunning(true)
@@ -31,12 +29,15 @@ export default function SyncProvider({ children }: { children: ReactNode }) {
     } catch {
       // The banner says the server is silent; the status keeps its last answer.
     } finally {
-      busy.current = false
+      current.current = null
       setRunning(false)
       reload()
       refreshAll()
     }
   }, [reload, refreshAll])
+  // One at a time: a second call waits for the one running.
+  const refresh = useCallback(() => (current.current ??= run()), [run])
+  const refreshed = useCallback((ms: number) => Promise.race([refresh(), wait(ms).then(() => {})]), [refresh])
 
   // Opening the app looks for new Courses (FR-3, UX-DR41); a PWA often resumes
   // without reloading, so coming back to the foreground counts as opening.
@@ -59,8 +60,8 @@ export default function SyncProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ status, running, refresh: () => void refresh() }),
-    [status, running, refresh],
+    () => ({ status, running, refresh: () => void refresh(), refreshed }),
+    [status, running, refresh, refreshed],
   )
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>
 }

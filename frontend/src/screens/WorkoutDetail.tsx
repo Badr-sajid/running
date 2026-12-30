@@ -7,7 +7,7 @@ import { useResource } from '../data/useResource'
 import { approxPace, fullDay, km, minutes, pace, type Said } from '../format'
 import Impediment from '../plan/Impediment'
 import { BLOCK_NAMES } from '../plan/names'
-import { StateBadge } from '../plan/SeanceParts'
+import { StatGroup, StateBadge } from '../plan/SeanceParts'
 import RunResult from '../run/RunResult'
 import BackLink from '../ui/BackLink'
 import PrimaryButton from '../ui/PrimaryButton'
@@ -111,6 +111,7 @@ export default function WorkoutDetail({ workoutId, onBack, backLabel }: Props) {
       {w.run_id && <RunResult runId={w.run_id} purpose={w.purpose} sensations={w.sensations} />}
       {!w.run_id && (
         <section className="section" aria-label="But de la séance">
+          <StatGroup workout={w} />
           <p className="body">{w.purpose}</p>
           {w.sensations && (
             <p className="expected-feel">

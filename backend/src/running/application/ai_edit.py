@@ -45,6 +45,7 @@ from running.domain.proposal import (
     ProposalKind,
     ProposalStatus,
 )
+from running.domain.recovery import unreferenced
 from running.domain.session import (
     ALLOWED_REFS,
     PURPOSES,
@@ -246,12 +247,21 @@ def _rebuilt(tx: Tx, athlete_id: UUID, e: Edit) -> StoredWorkout:
 
 def _blocking(
     tx: Tx, facts: DecisionFacts, clock: Clock, athlete_id: UUID, after: list
-) -> list[str]:
-    """The same rule as by hand: a new per-run cap crossed by a rise blocks."""
+) -> tuple[str, list[str]] | None:
+    """The same rules as by hand (AD-12), with the code the screen names: a Séance
+    lightened less than 7 days ago made heavier, race pace before the end of the
+    Mode Reprise, a new per-run cap crossed by a rise."""
     scene_today = today(tx, clock, athlete_id)
     done = _done(facts, scene_today, _races_run(tx, athlete_id))
     first = after[0][0]
     c, _ = edit_workout._context(tx, clock, athlete_id, first.id)
+    of = [(replace(c, workout=old), new) for old, new in after]
+    if heavy := [m for one, new in of for m in edit_workout.too_heavy(one, new)]:
+        return "GUARD_LIGHTENED", heavy
+    if early := [
+        m for one, new in of for m in edit_workout.race_pace_too_early(one, new)
+    ]:
+        return "GUARD_RECOVERY", early
     changed = {old.id: new for old, new in after}
 
     def sessions(use_new: bool) -> list[PlannedSession]:
@@ -268,11 +278,15 @@ def _blocking(
 
     before = {key(v) for v in check(done, sessions(False), c.prefs, c.p, c.race_day)}
     risen = {new.day for old, new in after if new.distance_m > old.distance_m}
-    return [
+    capped = [
         v.message
         for v in check(done, sessions(True), c.prefs, c.p, c.race_day)
-        if v.guard is Guard.RUN_CAP and key(v) not in before and v.day in risen
+        if v.guard is Guard.RUN_CAP
+        and key(v) not in before
+        and v.day in risen
+        and not (c.recovery_end is not None and unreferenced(v))
     ]
+    return ("GUARD_RUN_CAP", capped) if capped else None
 
 
 def request_ai_edit(
@@ -340,7 +354,7 @@ def run_ai_edit(
 
     start = monotonic()
     errors: list[str] = []
-    guard_failed = False
+    guard_failed: str | None = None
     attempt = 0
     while attempt < p.llm_attempts:
         remaining = p.llm_edit_cycle_s - (monotonic() - start)
@@ -383,8 +397,8 @@ def run_ai_edit(
             blocking = _blocking(tx, facts, clock, athlete_id, after)
             if blocking:
                 log(call_log(request, attempt, reply, "GUARD", p.eur_per_usd))
-                errors = [f"Garde-fou franchi : {m}" for m in blocking]
-                guard_failed = True
+                guard_failed, messages = blocking
+                errors = [f"Garde-fou franchi : {m}" for m in messages]
                 continue
             log(call_log(request, attempt, reply, "ok", p.eur_per_usd))
             proposal = Proposal(
@@ -416,7 +430,7 @@ def run_ai_edit(
             )
             replace_open(tx, athlete_id, proposal)
         return end(None, f"proposal:{proposal.id}")
-    return end("GUARD_RUN_CAP" if guard_failed else "REJECTED")
+    return end(guard_failed or "REJECTED")
 
 
 def _edits(tx: Tx, clock: Clock, athlete_id: UUID, p: Proposal) -> list[Edit] | None:

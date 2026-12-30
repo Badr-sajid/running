@@ -9,10 +9,18 @@ from support.fake_athletes import ATHLETE_ID, FixedClock
 from unit.test_api_attachment_answer import TUESDAY, active, first_workout
 from unit.test_api_sick import ran_before
 
-from running.application import cap_breach
+from running.application import adjust, cap_breach
+from running.application.plans import _settings
+from running.domain.intensity import IntensityRef
 from running.domain.plan import WorkoutStatus
 from running.domain.proposal import ProposalStatus
-from running.domain.session import SessionType, Volume, VolumeUnit
+from running.domain.session import (
+    SessionType,
+    Volume,
+    VolumeUnit,
+    build,
+    planned_distance_m,
+)
 
 
 def longer(api, w, metres: int) -> None:
@@ -133,3 +141,33 @@ def test_an_impediment_that_causes_a_passing_carries_its_reductions() -> None:
     assert days[jan10.isoformat()]["after_day"] is None
     assert days[jan17.isoformat()]["after_distance_m"] <= 13200
     assert review(api) is False or pending(api)[0]["kind"] == "disruption"
+
+
+def test_a_fast_seance_is_shortened_only_as_much_as_the_cap_asks() -> None:
+    api = active()
+    w = first_workout(api)
+    with api.store.transaction() as tx:
+        plan = tx.plan(w.plan_id)
+        assert plan is not None
+        settings = _settings(tx, ATHLETE_ID, plan)
+
+        def total(metres: int) -> int:
+            volume = Volume(metres, VolumeUnit.METRES)
+            return planned_distance_m(
+                build(SessionType.THRESHOLD, volume, IntensityRef.T, settings), settings
+            )
+
+        fast = replace(
+            w,
+            kind=SessionType.THRESHOLD,
+            ref=IntensityRef.T,
+            volume=Volume(8000, VolumeUnit.METRES),
+            distance_m=total(8000),
+        )
+        cap = total(8000) * 3 // 4
+        smaller = adjust.shrunk(tx, ATHLETE_ID, fast, cap)
+    ratio = 8000 * cap // fast.distance_m // 100 * 100
+    assert smaller.distance_m <= cap
+    # The first 100 m step under the cap, from the ratio down: no second ratio.
+    fits = next(m for m in range(ratio, 0, -100) if total(m) <= cap)
+    assert smaller.volume.amount == fits
