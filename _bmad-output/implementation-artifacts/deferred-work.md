@@ -106,7 +106,15 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
 - Dumps par propriétaire (`app_rw`, `lake_rw`) : pas de superutilisateur dans le worker.
   Les rôles eux-mêmes ne sont pas sauvegardés : `db-init` les recrée avant restauration.
 - Essai de bout en bout fait dans l'image (dépôt restic local, bases supprimées puis
-  restaurées) ; la restauration réelle sur instance vierge reste à faire par Badr (AR43).
+  restaurées).
+- **Restauration réelle réussie le 2026-12-30 (AR43).** Sauvegarde fraîche du VPS vers
+  Backblaze B2, puis restauration sur une instance vierge (projet Docker `restore-test`
+  sur le Mac, 0.4.5, copie désarmée : publication, clés intervals.icu et Anthropic
+  vides, worker jamais démarré). Comptes identiques au VPS : Profil 1, Plans 8,
+  Séances 37, Courses rattachées 0, Ressentis 0, Courses dans le lac 83 ; l'API lit
+  le Profil validé. Instance effacée ensuite. Pour la porte de lancement :
+  `--restored-on 2026-12-30`, valable 30 jours (`WINDOW_DAYS`) : à refaire
+  avant le lancement, prévu après le marathon d'avril 2027.
 
 ## Story 5.1 — Épreuve
 
@@ -282,7 +290,7 @@ un geste ou un accord de Badr. Le même jour, Badr a donné six accords sur capt
 il en reste 10.
 
 - **1.5** : essais sur la montre avec les trois cas de seuil. **2.2** : import du vrai compte depuis le VPS.
-- **4.13** : rejeu des avis et notes de Badr. **4.14** : restauration réelle sur instance vierge. **4.15** : mesures, restauration et CI notées dans `tools/launch_check.py`. **4.16** : lancement du premier Plan.
+- **4.13** : rejeu des avis et notes de Badr. **4.14** : restauration réelle faite le 2026-12-30. **4.15** : mesures, restauration et CI notées dans `tools/launch_check.py`. **4.16** : lancement du premier Plan.
 - **5.7** : comparaison au plan de marathon d'avril 2027. **5.8** : point après le premier Plan (la story le voulait avant les epics 6 à 8, déjà codés).
 - **Validés par Badr le 2026-12-30** : 5.1 (Épreuve), 6.1 (flèches de semaine, avec les sept jours remis sur une ligne), 6.6 (« plafond dépassé »), 7.3 (« Revoir le plan »), 7.9 (conseil) et la table de désentraînement de 7.6 (95 % à 14 jours, 90 % à 28 jours).
 - **8.1** : vérifier que le sommeil arrive sur le vrai compte (AR10). **8.3** : périodes de fatigue et calibrage.
