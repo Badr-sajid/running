@@ -86,3 +86,24 @@ Le 2026-12-28, Badr valide les pourcentages proposés tels quels :
 - Z5 va jusqu'à 115 %.
 
 Ce sont les valeurs par défaut de `Parameters`. Elles seront affinées avec les Feedbacks (epic 4) et le Bilan du premier Plan. Chaque correction crée une nouvelle version de `parameter_set`, sans redéploiement. Un Plan actif garde la version qu'il a épinglée (AD-8, AD-11).
+
+## Validation sur un ancien plan (story 3.3, AR11) — 2026-12-31
+
+Badr n'a qu'un ancien plan, qu'il juge parfait pour lui : un plan de semi de
+9 semaines, commencé sans plan avant. Il a été passé dans les garde-fous de l'app,
+avec un seuil estimé à partir de l'allure visée, puis avec deux seuils plus lents,
+pour une forme moins bonne au départ. Le plan, le script et les chiffres détaillés
+restent hors du dépôt (AR30).
+
+- **Bandes Daniels confirmées.** Hors affûtage, le plan reste sous les limites. Le
+  seul dépassement de T est en semaine 1, avec le seuil le plus lent. Les « tempos »
+  du plan tombent en Z3, comme l'app les classerait.
+- **Semaines allégées confirmées.** La semaine allégée et l'affûtage passent la
+  règle des 75 % et le rythme de 3 à 4 semaines.
+- **Hausse du volume confirmée à 10 %.** Le seul écart, en semaine 2, vient de
+  l'historique absent avant le plan.
+- **Plafond de sortie : 110 % → 115 %.** Les sorties longues du plan montaient de
+  11 à 13 % d'une fois sur l'autre, et Badr les a bien supportées. `run_cap_pct`
+  passe à 115 dans le code et dans une nouvelle version de paramètres
+  (`tools/run_cap.py`). L'écart plus grand de la première sortie longue vient lui
+  aussi de l'historique absent.

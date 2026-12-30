@@ -80,7 +80,7 @@ def test_only_a_weekly_volume_crossed_warns_and_saves() -> None:
     api = active()
     memory = api.store.memory
     tuesday = first_workout(api)
-    # 13 km is within 110 % of the 12 km reference; the week goes over its cap.
+    # 13 km is within 115 % of the 12 km reference; the week goes over its cap.
     preview = api.http.post(
         f"/workouts/{tuesday.id}/edit-preview", json=edit("easy", "Z2", 13000)
     ).json()

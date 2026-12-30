@@ -46,7 +46,8 @@ class Parameters:
     daniels_r_pct: tuple[float, float] = (114.0, 118.0)
     goal_pace_width_s: int = 3  # GOAL range: race pace ± this (AR35)
     # guards (FR-5, AD-12, AR36)
-    run_cap_pct: int = 110  # of the longest run of the window
+    # of the longest run of the window; 110 until 2026-12-31 (story 3.3, old plan)
+    run_cap_pct: int = 115
     run_cap_window_days: int = 30
     cap_horizon_days: int = 7  # ⚠️ on the Séances of the next 7 days (FR18)
     # Trends of fond (story 4.18): descriptive, shown only (AD-26)

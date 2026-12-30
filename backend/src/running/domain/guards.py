@@ -15,7 +15,7 @@ from running.domain.session import SessionType
 
 
 class Guard(StrEnum):
-    RUN_CAP = "run_cap"  # no run above 110 % of the longest of the last 30 days
+    RUN_CAP = "run_cap"  # no run above run_cap_pct of the longest of the last 30 days
     WEEKLY_VOLUME = "weekly_volume"  # no week above 110 % of the last normal week
     AVAILABLE_DAYS = "available_days"
     LONG_RUN_DAY = "long_run_day"
@@ -140,7 +140,7 @@ def run_cap(
             )
             continue
         longest = max(window)
-        # Integers on purpose: exactly 110 % passes, one metre more does not.
+        # Integers on purpose: exactly the cap passes, one metre more does not.
         if session.distance_m * 100 > longest * p.run_cap_pct:
             out.append(
                 Violation(

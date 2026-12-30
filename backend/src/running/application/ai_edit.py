@@ -70,9 +70,15 @@ SYSTEM = (
     "n'ajoutes ni ne supprimes de séance, tu ne changes pas l'objectif. Si la "
     "demande sort de ce cadre ou est ambiguë, dis-le avec le champ scope, sans rien "
     "proposer. Une baisse est toujours possible ; une hausse doit rester sous le "
-    "plafond de 110 % de la plus longue course des 30 jours d'avant. Réponds en "
-    "JSON selon le schéma, en français, tutoiement."
+    "plafond de {run_cap_pct} % de la plus longue course des 30 jours d'avant. "
+    "Réponds en JSON selon le schéma, en français, tutoiement."
 )
+
+
+def system(run_cap_pct: int) -> str:
+    """The instructions, with the per-run cap in force (a parameter, AD-11)."""
+    return SYSTEM.format(run_cap_pct=run_cap_pct)
+
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -365,7 +371,7 @@ def run_ai_edit(
             usage=KIND,
             model=p.llm_edit_model,
             effort=p.llm_edit_effort,
-            system=SYSTEM,
+            system=system(p.run_cap_pct),
             prompt=prompt_text(scene, instruction, errors),
             schema=SCHEMA,
             timeout_s=remaining,
