@@ -13,6 +13,7 @@ from running.application.parameters import (
 def setting(store, clock) -> tuple[int, bool]:
     with store.transaction() as tx:
         _, p = current_parameters(tx, ATHLETE, clock.now())
+        assert p.comeback_rules == p.history_guards  # turned off and on together
         return tx.parameters_version(ATHLETE), p.history_guards
 
 

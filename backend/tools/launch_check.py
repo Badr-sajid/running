@@ -90,8 +90,10 @@ def history_guards(p: Parameters) -> Check:
     """tools/guards.py turns them off on an account without Courses: never at launch."""
     return Check(
         "Garde-fous d'historique",
-        p.history_guards,
-        "actifs" if p.history_guards else "éteints : tools/guards.py on",
+        p.history_guards and p.comeback_rules,
+        "actifs"
+        if p.history_guards and p.comeback_rules
+        else "éteints : tools/guards.py on",
     )
 
 

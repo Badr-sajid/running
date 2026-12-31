@@ -325,3 +325,13 @@ Badr avait choisi 4 Séances par semaine, et l'IA en plaçait 3 : le champ n'ét
 - Nouveau contrôle `sessions_per_week`, pour la génération seulement (une Séance annulée ensuite n'est jamais refusée). Il autorise une de moins pour une semaine courte (la première ou la dernière), allégée, d'affûtage ou de l'Épreuve, et autant que de jours possibles s'il y en a moins. Les garde-fous de sécurité restent prioritaires : une semaine trop courte est refusée, et l'IA réessaie avec la raison.
 - Pas de contrôle en Mode Reprise ni pendant un protocole « Malade » : leurs règles décident.
 - L'Objectif est refusé si les jours disponibles sont moins nombreux que les Séances choisies.
+
+## Premier Plan du vrai compte sans Mode Reprise ni garde-fous d'historique (décision de Badr, 2026-12-31)
+
+Sur le vrai compte, après une pause du 14/11 au 24/12, le Mode Reprise a produit un Plan de semi trop bas pour Badr : 4,6 puis 10,8 km la première semaine, une sortie longue sous 6 km, puis une montée bornée à +10 % par semaine. Badr a choisi de générer son premier Plan sans ces protections, puis de les rallumer pour les Plans suivants.
+
+- Nouveau paramètre `comeback_rules` (Mode Reprise et refus après un arrêt), éteint et rallumé avec les garde-fous d'historique par `tools/guards.py off|on`. Valeur par défaut : allumé.
+- Les autres garde-fous restent : jours, une Séance par jour, sortie longue, indisponibilités, nombre de Séances, date, semaines allégées, intensité, affûtage.
+- `launch_check.py` reste rouge tant que l'un des deux est éteint.
+- À rallumer après la génération du premier Plan : `tools/guards.py on`. Un Plan généré garde la version de paramètres avec laquelle il a été fait.
+- À corriger plus tard, si le Mode Reprise sert de nouveau : sa consigne affiche « 0 km » de volume récent et ne donne pas de point de départ, donc l'IA démarre au plus bas et les +10 % par semaine l'y gardent (voir la proposition du 2026-12-31 : point de départ près du plafond de reprise, et plancher à 80 %).

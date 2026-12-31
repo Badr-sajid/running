@@ -35,8 +35,9 @@ def _change(store: Store, clock: Clock, athlete_id: UUID, **changes: object) -> 
 
 
 def set_history_guards(store: Store, clock: Clock, athlete_id: UUID, on: bool) -> int:
-    """Turn the two history guards on or off."""
-    return _change(store, clock, athlete_id, history_guards=on)
+    """Turn the protections that read the history on or off together: the two
+    history guards, Mode Reprise and the stop refusal (Badr, 2026-12-31)."""
+    return _change(store, clock, athlete_id, history_guards=on, comeback_rules=on)
 
 
 def set_run_cap(store: Store, clock: Clock, athlete_id: UUID, pct: int) -> int:
