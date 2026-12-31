@@ -17,10 +17,15 @@ from running.application.parameters import current_parameters, set_run_cap
 from running.bootstrap.settings import database
 
 
+def parser() -> argparse.ArgumentParser:
+    built = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    # « %% »: argparse formats help strings, a lone % is refused.
+    built.add_argument("setting", help="status, or the cap in %% (e.g. 115)")
+    return built
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("setting", help="status, or the cap in % (e.g. 115)")
-    args = parser.parse_args(argv)
+    args = parser().parse_args(argv)
     clock = SystemClock()
     engine = create_app_engine(database())
     store = SqlStore(engine)
