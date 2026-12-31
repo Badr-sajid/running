@@ -1,12 +1,14 @@
-"""One deterministic builder per Séance type (AD-9, FR-9, FR-21).
+"""A Séance and its Blocs (AD-9, FR-9, FR-21).
 
-The LLM gives a skeleton per Séance: date, type, volume, intensity reference and a
-justification. This builder turns it into Blocs, the same way for a generation, a
-manual edit or a request to the AI. Fast Blocs (interval, tempo, threshold, race pace)
-target a pace; every other Bloc targets heart rate.
+The LLM writes each Séance's structure: its Blocs, each with a reference, a duration
+or a distance, and repetitions (Badr, 2026-12-31). The code checks it, then resolves
+each reference into a range: the work of a fast type (interval, tempo, threshold,
+race pace) targets a pace, every other Bloc targets heart rate. The code builds alone
+only a plain structure: the Épreuve, a type changed by hand without the AI, an
+Ajustement into a footing.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from running.domain.hr_zones import HrZones as ImportedHrZones
@@ -40,8 +42,8 @@ class VolumeUnit(StrEnum):
 
 @dataclass(frozen=True)
 class Volume:
-    """For an easy, long or recovery Séance: the whole run. For a fast one: the fast
-    part only; the code adds the warm-up, the recoveries and the cool-down."""
+    """The work of a Séance: for an easy, long or recovery one its whole active part;
+    for a fast one the work at its reference only (see `main_volume`)."""
 
     amount: int
     unit: VolumeUnit
@@ -148,40 +150,279 @@ class Settings:
 
 
 class InvalidSkeleton(ValueError):
-    """A Séance of the skeleton the builder refuses; it counts as a failed attempt."""
+    """A Séance the code refuses; for the LLM it counts as a failed attempt."""
+
+
+# What the LLM writes for a Séance: its Blocs in references (AD-9, revised by Badr on
+# 2026-12-31). The code checks them, then only resolves each reference into a pace or
+# heart-rate range; it no longer decides the structure.
+EASY_REFS = frozenset({IntensityRef.Z1, IntensityRef.Z2, IntensityRef.E})
+MAX_REPEAT = 30
+MAX_STEPS = 40
+MAX_EASE_S = 1800  # a warm-up or a cool-down: 30 min at most
+MAX_EASE_M = 6000
+STEP_S = (10, 6 * 3600)
+STEP_M = (50, 60_000)
+
+
+@dataclass(frozen=True)
+class DraftStep:
+    kind: StepKind
+    ref: IntensityRef
+    amount: int
+    unit: VolumeUnit
+
+
+@dataclass(frozen=True)
+class DraftBlock:
+    count: int  # 1: a single Bloc; more: a repetition of its steps
+    steps: tuple[DraftStep, ...]
+
+
+def standard(
+    kind: SessionType, volume: Volume, ref: IntensityRef
+) -> tuple[DraftBlock, ...]:
+    """The plain structure the code gives a Séance it builds alone: the Épreuve, a
+    type changed by hand without the AI, an Ajustement into a footing."""
+    if ref not in ALLOWED_REFS[kind]:
+        raise InvalidSkeleton(f"{kind} ne prend pas la référence {ref}")
+    main = DraftStep(StepKind.ACTIVE, ref, volume.amount, volume.unit)
+    if kind in HR_TYPES or kind is SessionType.RACE:
+        return (DraftBlock(1, (main,)),)
+    warmup = DraftStep(StepKind.WARMUP, IntensityRef.Z2, WARMUP_S, VolumeUnit.SECONDS)
+    cooldown = DraftStep(
+        StepKind.COOLDOWN, IntensityRef.Z1, COOLDOWN_S, VolumeUnit.SECONDS
+    )
+    if kind is SessionType.INTERVAL:
+        metres, seconds, recovery_s = FRACTIONS[ref]
+        one = metres if volume.unit is VolumeUnit.METRES else seconds
+        fast = DraftStep(StepKind.ACTIVE, ref, one, volume.unit)
+        jog = DraftStep(
+            StepKind.RECOVERY, IntensityRef.Z1, recovery_s, VolumeUnit.SECONDS
+        )
+        count = max(2, round(volume.amount / one))
+        return (
+            DraftBlock(1, (warmup,)),
+            DraftBlock(count, (fast, jog)),
+            DraftBlock(1, (cooldown,)),
+        )
+    return (
+        DraftBlock(1, (warmup,)),
+        DraftBlock(1, (main,)),
+        DraftBlock(1, (cooldown,)),
+    )
+
+
+def check_structure(kind: SessionType, drafts: tuple[DraftBlock, ...]) -> None:
+    """What the code accepts of a structure written by the LLM: each Bloc in a sane
+    range, easy references outside the work, and work that matches the type."""
+    if kind is SessionType.RACE:
+        raise InvalidSkeleton("l'Épreuve est posée par l'app")
+    if not drafts:
+        raise InvalidSkeleton(f"{kind} sans aucun bloc")
+    steps = [s for b in drafts for s in b.steps]
+    if len(steps) > MAX_STEPS:
+        raise InvalidSkeleton(f"{kind} : {len(steps)} blocs, {MAX_STEPS} au plus")
+    for b in drafts:
+        if not b.steps or not 1 <= b.count <= MAX_REPEAT:
+            raise InvalidSkeleton(
+                f"{kind} : une répétition va de 1 à {MAX_REPEAT} fois, avec au "
+                "moins un bloc"
+            )
+    allowed = ALLOWED_REFS[kind] | EASY_REFS
+    for s in steps:
+        low, high = STEP_S if s.unit is VolumeUnit.SECONDS else STEP_M
+        if not low <= s.amount <= high:
+            raise InvalidSkeleton(
+                f"{kind} : bloc de {s.amount} {s.unit}, entre {low} et {high}"
+            )
+        if s.kind is StepKind.ACTIVE:
+            if s.ref not in allowed:
+                raise InvalidSkeleton(f"{kind} ne prend pas la référence {s.ref}")
+            continue
+        if s.ref not in EASY_REFS:
+            raise InvalidSkeleton(
+                f"{kind} : {s.kind} en {s.ref}, seulement Z1, Z2 ou E hors du travail"
+            )
+        if s.kind in (StepKind.WARMUP, StepKind.COOLDOWN):
+            most = MAX_EASE_S if s.unit is VolumeUnit.SECONDS else MAX_EASE_M
+            if s.amount > most:
+                raise InvalidSkeleton(
+                    f"{kind} : {s.kind} de {s.amount} {s.unit}, trop long"
+                )
+    if not any(
+        s.kind is StepKind.ACTIVE and s.ref in ALLOWED_REFS[kind] for s in steps
+    ):
+        refs = ", ".join(sorted(r.value for r in ALLOWED_REFS[kind]))
+        raise InvalidSkeleton(f"{kind} sans bloc de travail en {refs}")
+
+
+def resolve(
+    kind: SessionType, drafts: tuple[DraftBlock, ...], settings: Settings
+) -> tuple[PlannedBlock, ...]:
+    """The translation only: each reference into its range from the pinned threshold,
+    the HR zones and the race pace (AD-8). Work in a fast type targets a pace; any
+    other Bloc targets heart rate, from zone 1 up to its own outside the work."""
+    out: list[PlannedBlock] = []
+    for b in drafts:
+        steps = tuple(_resolved(kind, s, settings) for s in b.steps)
+        if b.count == 1:
+            out.extend(steps)
+        else:
+            out.append(PlannedRepeat(count=b.count, steps=steps))
+    return tuple(out)
+
+
+def _resolved(kind: SessionType, s: DraftStep, settings: Settings) -> PlannedStep:
+    volume = Volume(s.amount, s.unit)
+    if s.kind is StepKind.ACTIVE and kind not in HR_TYPES and s.ref not in EASY_REFS:
+        return _pace_step(s.kind, s.ref, volume, settings)
+    zone = 2 if s.ref is IntensityRef.E else s.ref.zone
+    assert zone is not None
+    first = zone if s.kind is StepKind.ACTIVE else 1
+    return _hr_step(s.kind, first, zone, volume, settings)
 
 
 def build(
     kind: SessionType, volume: Volume, ref: IntensityRef, settings: Settings
 ) -> tuple[PlannedBlock, ...]:
+    """A Séance in the plain structure of `standard`."""
+    return resolve(kind, standard(kind, volume, ref), settings)
+
+
+def drafts_of(blocks: tuple[PlannedBlock, ...]) -> tuple[DraftBlock, ...]:
+    """Blocs back into references: to show them to the LLM, or to resolve them again
+    when the threshold or the race pace changes."""
+
+    def one(s: PlannedStep) -> DraftStep:
+        if s.distance_m is not None:
+            return DraftStep(s.kind, s.ref, s.distance_m, VolumeUnit.METRES)
+        assert s.duration_s is not None
+        return DraftStep(s.kind, s.ref, s.duration_s, VolumeUnit.SECONDS)
+
+    return tuple(
+        DraftBlock(b.count, tuple(one(s) for s in b.steps))
+        if isinstance(b, PlannedRepeat)
+        else DraftBlock(1, (one(b),))
+        for b in blocks
+    )
+
+
+def re_resolved(
+    kind: SessionType, blocks: tuple[PlannedBlock, ...], settings: Settings
+) -> tuple[PlannedBlock, ...]:
+    """The same structure with its ranges resolved again (a new threshold, Mode
+    Reprise): the code never rebuilds what the LLM wrote."""
+    return resolve(kind, drafts_of(blocks), settings)
+
+
+def main_ref(kind: SessionType, blocks: tuple[PlannedBlock, ...]) -> IntensityRef:
+    """The reference the type is named for: its work."""
+    for _, s in _steps(blocks):
+        if s.kind is StepKind.ACTIVE and s.ref in ALLOWED_REFS[kind]:
+            return s.ref
+    if kind in HR_TYPES:
+        return min(ALLOWED_REFS[kind], key=lambda r: r.value)
+    raise InvalidSkeleton(f"{kind} sans bloc de travail")
+
+
+def _is_main(kind: SessionType, s: PlannedStep, ref: IntensityRef) -> bool:
+    if kind in HR_TYPES or kind is SessionType.RACE:
+        return s.kind is StepKind.ACTIVE
+    return s.kind is StepKind.ACTIVE and s.ref is ref
+
+
+def main_volume(
+    kind: SessionType, blocks: tuple[PlannedBlock, ...], settings: Settings
+) -> Volume:
+    """For an easy, long or recovery Séance its work; for a fast one the work at its
+    reference. In the unit of that work, converted at its pace when units mix."""
+    ref = main_ref(kind, blocks)
+    main = [(n, s) for n, s in _steps(blocks) if _is_main(kind, s, ref)]
+    if all(s.distance_m is not None for _, s in main):
+        return Volume(sum(n * (s.distance_m or 0) for n, s in main), VolumeUnit.METRES)
+    if all(s.duration_s is not None for _, s in main):
+        return Volume(sum(n * (s.duration_s or 0) for n, s in main), VolumeUnit.SECONDS)
+    total = 0.0
+    for n, s in main:
+        total += n * (
+            s.distance_m or (s.duration_s or 0) * 1000 / step_pace(s, settings)
+        )
+    return Volume(round(total), VolumeUnit.METRES)
+
+
+def rescale(
+    kind: SessionType,
+    blocks: tuple[PlannedBlock, ...],
+    volume: Volume,
+    settings: Settings,
+) -> tuple[PlannedBlock, ...]:
+    """The same structure for another volume of work, without the AI: fewer or more
+    repetitions, a shorter or longer work Bloc; warm-up, recoveries and cool-down
+    stay."""
+    ref = main_ref(kind, blocks)
+    current = main_volume(kind, blocks, settings)
+    wanted = float(volume.amount)
+    if volume.unit is not current.unit:
+        pace = next(
+            step_pace(s, settings) for _, s in _steps(blocks) if _is_main(kind, s, ref)
+        )
+        wanted = (
+            wanted * 1000 / pace
+            if volume.unit is VolumeUnit.SECONDS
+            else wanted * pace / 1000
+        )
+    factor = wanted / current.amount
+
+    def scaled(s: PlannedStep) -> PlannedStep:
+        if not _is_main(kind, s, ref):
+            return s
+        if s.distance_m is not None:
+            return replace(
+                s, distance_m=max(STEP_M[0], round(s.distance_m * factor / 100) * 100)
+            )
+        assert s.duration_s is not None
+        return replace(
+            s, duration_s=max(STEP_S[0], round(s.duration_s * factor / 10) * 10)
+        )
+
+    out: list[PlannedBlock] = []
+    for b in blocks:
+        if isinstance(b, PlannedRepeat):
+            if any(_is_main(kind, s, ref) for s in b.steps):
+                out.append(
+                    replace(b, count=max(1, min(MAX_REPEAT, round(b.count * factor))))
+                )
+            else:
+                out.append(b)
+        else:
+            out.append(scaled(b))
+    return tuple(out)
+
+
+def with_ref(
+    kind: SessionType,
+    blocks: tuple[PlannedBlock, ...],
+    ref: IntensityRef,
+    settings: Settings,
+) -> tuple[PlannedBlock, ...]:
+    """The same structure with its work at another reference of the type."""
     if ref not in ALLOWED_REFS[kind]:
         raise InvalidSkeleton(f"{kind} ne prend pas la référence {ref}")
-    if kind in HR_TYPES:
-        zone = 2 if ref is IntensityRef.E else ref.zone
-        assert zone is not None
-        return (_hr_step(StepKind.ACTIVE, zone, zone, volume, settings),)
-    if kind is SessionType.RACE:
-        return (_pace_step(StepKind.ACTIVE, ref, volume, settings),)
-    warmup = _hr_step(
-        StepKind.WARMUP, 1, 2, Volume(WARMUP_S, VolumeUnit.SECONDS), settings
+    old = main_ref(kind, blocks)
+    drafts = tuple(
+        replace(
+            b,
+            steps=tuple(
+                replace(s, ref=ref)
+                if s.kind is StepKind.ACTIVE and (s.ref is old or kind in HR_TYPES)
+                else s
+                for s in b.steps
+            ),
+        )
+        for b in drafts_of(blocks)
     )
-    cooldown = _hr_step(
-        StepKind.COOLDOWN, 1, 1, Volume(COOLDOWN_S, VolumeUnit.SECONDS), settings
-    )
-    if kind is SessionType.INTERVAL:
-        return (warmup, _fractions(ref, volume, settings), cooldown)
-    return (warmup, _pace_step(StepKind.ACTIVE, ref, volume, settings), cooldown)
-
-
-def _fractions(ref: IntensityRef, volume: Volume, settings: Settings) -> PlannedRepeat:
-    metres, seconds, recovery_s = FRACTIONS[ref]
-    one = metres if volume.unit is VolumeUnit.METRES else seconds
-    count = max(2, round(volume.amount / one))
-    fast = _pace_step(StepKind.ACTIVE, ref, Volume(one, volume.unit), settings)
-    jog = _hr_step(
-        StepKind.RECOVERY, 1, 1, Volume(recovery_s, VolumeUnit.SECONDS), settings
-    )
-    return PlannedRepeat(count=count, steps=(fast, jog))
+    return resolve(kind, drafts, settings)
 
 
 def _amount(volume: Volume) -> dict[str, int]:
@@ -300,7 +541,9 @@ def title(kind: SessionType, volume: Volume, blocks: tuple[PlannedBlock, ...]) -
     """The Séance name the watch and the app show: « Fractionné 5 × 1000 m »."""
     repeat = next((b for b in blocks if isinstance(b, PlannedRepeat)), None)
     if repeat is not None:
-        fast = repeat.steps[0]
+        fast = next(
+            (s for s in repeat.steps if s.kind is StepKind.ACTIVE), repeat.steps[0]
+        )
         part = _amount_text(fast.distance_m, fast.duration_s)
         return f"{TITLES[kind]} {repeat.count} × {part}"
     metres = volume.amount if volume.unit is VolumeUnit.METRES else None

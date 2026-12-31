@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 from datetime import date, timedelta
 
-from support.llm import FakeLlm, history
+from support.llm import FakeLlm, blocks, history
 from support.llm import good_plan as plan_json
 from support.llm import race_plan as race_plan_json
 from support.llm import too_long_run as long_run_json
@@ -23,7 +23,14 @@ from running.domain.intensity import IntensityRef, goal_pace
 from running.domain.method import choose
 from running.domain.parameters import Parameters
 from running.domain.plan_generation import GenerationInput, Goal
-from running.domain.session import SessionType, Settings
+from running.domain.session import (
+    PlannedRepeat,
+    PlannedStep,
+    SessionType,
+    Settings,
+    Volume,
+    VolumeUnit,
+)
 
 P = Parameters()
 TODAY = date(2027, 1, 4)  # a Monday
@@ -213,7 +220,7 @@ def test_a_race_plan_without_taper_is_rejected_naming_it() -> None:
     taper = "2027-01-25"
     for s in flat["sessions"]:
         if s["date"] >= taper and s["type"] in ("easy", "long"):
-            s["volume"] = {"amount": 12000, "unit": "m"}
+            s["blocks"] = blocks(s["type"], {"amount": 12000, "unit": "m"}, "E")
     outcome = generate(RACE, FakeLlm(*[json.dumps(flat)] * 3), [].append)
     assert isinstance(outcome, Failed)
     assert any(v.guard is Guard.TAPER for v in outcome.violations)
@@ -243,3 +250,55 @@ def test_a_week_short_of_the_chosen_number_is_refused_and_told() -> None:
     # Badr: constructive Séances, never shortened to fit one more (2026-12-31).
     assert "chaque séance a un vrai rôle dans la semaine" in first
     assert "raccourcis" not in first
+
+
+def test_the_llm_structures_its_seances_and_the_code_keeps_it() -> None:
+    """Badr, 2026-12-31: the LLM writes the warm-up, the work and the cool-down; the
+    code no longer adds its own."""
+    plan = json.loads(good_plan())
+    threshold = next(s for s in plan["sessions"] if s["type"] == "threshold")
+    threshold["blocks"] = [
+        {"repeat": 1, "steps": [_step("warmup", "Z2", 1200)]},
+        {
+            "repeat": 2,
+            "steps": [_step("active", "T", 480), _step("recovery", "Z1", 120)],
+        },
+        {"repeat": 1, "steps": [_step("cooldown", "Z1", 480)]},
+    ]
+    outcome, _ = run(FakeLlm(json.dumps(plan)))
+    assert isinstance(outcome, Generated), outcome
+    built = next(
+        s for s in outcome.candidate.sessions if s.day.isoformat() == threshold["date"]
+    )
+    warmup, work, cooldown = built.blocks
+    assert isinstance(warmup, PlannedStep) and warmup.duration_s == 1200
+    assert isinstance(work, PlannedRepeat) and work.count == 2
+    assert isinstance(cooldown, PlannedStep) and cooldown.duration_s == 480
+    assert built.volume == Volume(960, VolumeUnit.SECONDS)
+
+
+def test_a_structure_refused_by_the_code_costs_an_attempt_and_is_told() -> None:
+    plan = json.loads(good_plan())
+    threshold = next(s for s in plan["sessions"] if s["type"] == "threshold")
+    bad = dict(plan)
+    bad["sessions"] = [
+        {**s, "blocks": [{"repeat": 1, "steps": [_step("warmup", "Z2", 3600)]}]}
+        if s is threshold
+        else s
+        for s in plan["sessions"]
+    ]
+    llm = FakeLlm(json.dumps(bad), json.dumps(plan))
+    outcome, _ = run(llm)
+    assert isinstance(outcome, Generated) and outcome.attempts == 2
+    assert "Ta proposition précédente a été refusée" in llm.requests[1].prompt
+
+
+def test_the_prompt_no_longer_says_the_app_adds_a_warm_up() -> None:
+    llm = FakeLlm(good_plan())
+    run(llm)
+    assert "l'application ajoute" not in llm.requests[0].prompt
+    assert "blocks" in llm.requests[0].prompt
+
+
+def _step(kind: str, ref: str, amount: int, unit: str = "s") -> dict:
+    return {"kind": kind, "intensity_ref": ref, "amount": amount, "unit": unit}

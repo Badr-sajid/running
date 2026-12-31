@@ -1,7 +1,7 @@
 """What the LLM may write, and the check that rejects the rest (AD-7, AD-9, AR32).
 
-The LLM proposes a skeleton: per Séance a date, a type, a volume, an intensity
-reference and a justification, plus the Plan's story. The domain checks it before
+The LLM proposes a skeleton: per Séance a date, a type, its Blocs in references and a
+justification, plus the Plan's story. The domain checks it before
 anything is kept. Any number in a text that is absent from the facts it was given
 rejects the whole reply, which counts as an attempt.
 """
@@ -14,14 +14,48 @@ from datetime import date
 
 from running.domain.intensity import IntensityRef
 from running.domain.session import (
-    ALLOWED_REFS,
+    DraftBlock,
+    DraftStep,
+    InvalidSkeleton,
     SessionType,
-    Volume,
     VolumeUnit,
+    check_structure,
 )
+from running.domain.workout import StepKind
 
 # Types the LLM may place: the Épreuve is placed by the code alone (AD-9).
 LLM_TYPES = tuple(t for t in SessionType if t is not SessionType.RACE)
+
+# A Séance's Blocs: a list of blocks, each its steps repeated `repeat` times (1 for a
+# single Bloc). The same for a generation and a request to the AI.
+BLOCKS_SCHEMA = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "repeat": {"type": "integer"},
+            "steps": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "kind": {"type": "string", "enum": [k.value for k in StepKind]},
+                        "intensity_ref": {
+                            "type": "string",
+                            "enum": [r.value for r in IntensityRef],
+                        },
+                        "amount": {"type": "integer"},
+                        "unit": {"type": "string", "enum": ["m", "s"]},
+                    },
+                    "required": ["kind", "intensity_ref", "amount", "unit"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["repeat", "steps"],
+        "additionalProperties": False,
+    },
+}
 
 SKELETON_SCHEMA = {
     "type": "object",
@@ -34,28 +68,10 @@ SKELETON_SCHEMA = {
                 "properties": {
                     "date": {"type": "string", "format": "date"},
                     "type": {"type": "string", "enum": [t.value for t in LLM_TYPES]},
-                    "volume": {
-                        "type": "object",
-                        "properties": {
-                            "amount": {"type": "integer"},
-                            "unit": {"type": "string", "enum": ["m", "s"]},
-                        },
-                        "required": ["amount", "unit"],
-                        "additionalProperties": False,
-                    },
-                    "intensity_ref": {
-                        "type": "string",
-                        "enum": [r.value for r in IntensityRef],
-                    },
+                    "blocks": BLOCKS_SCHEMA,
                     "justification": {"type": "string"},
                 },
-                "required": [
-                    "date",
-                    "type",
-                    "volume",
-                    "intensity_ref",
-                    "justification",
-                ],
+                "required": ["date", "type", "blocks", "justification"],
                 "additionalProperties": False,
             },
         },
@@ -69,8 +85,7 @@ SKELETON_SCHEMA = {
 class SkeletonSession:
     day: date
     kind: SessionType
-    volume: Volume
-    ref: IntensityRef
+    blocks: tuple[DraftBlock, ...]
     justification: str
 
 
@@ -103,13 +118,15 @@ def parse_skeleton(text: str, first_day: date, last_day: date) -> Skeleton:
     for s in sessions:
         if not first_day <= s.day <= last_day:
             raise RejectedOutput("OUT_OF_PLAN", f"séance du {s.day} hors du plan")
-        if s.ref not in ALLOWED_REFS[s.kind]:
-            raise RejectedOutput("BAD_REF", f"{s.kind} avec la référence {s.ref}")
+        try:
+            check_structure(s.kind, s.blocks)
+        except InvalidSkeleton as error:
+            raise RejectedOutput("BAD_STRUCTURE", f"{s.day} : {error}") from error
     return Skeleton(rationale, sessions)
 
 
 def _session(raw: dict) -> SkeletonSession:
-    expected = {"date", "type", "volume", "intensity_ref", "justification"}
+    expected = {"date", "type", "blocks", "justification"}
     if set(raw) != expected:
         raise ValueError(f"champs d'une séance : {sorted(raw)}")
     kind = SessionType(raw["type"])
@@ -118,10 +135,72 @@ def _session(raw: dict) -> SkeletonSession:
     return SkeletonSession(
         day=date.fromisoformat(raw["date"]),
         kind=kind,
-        volume=Volume(int(raw["volume"]["amount"]), VolumeUnit(raw["volume"]["unit"])),
-        ref=IntensityRef(raw["intensity_ref"]),
+        blocks=parse_blocks(raw["blocks"]),
         justification=str(raw["justification"]),
     )
+
+
+def parse_blocks(raw: list) -> tuple[DraftBlock, ...]:
+    """The Blocs as the LLM wrote them; ValueError for an unknown field or value."""
+    out = []
+    for block in raw:
+        if set(block) != {"repeat", "steps"}:
+            raise ValueError(f"champs d'un bloc : {sorted(block)}")
+        steps = []
+        for step in block["steps"]:
+            if set(step) != {"kind", "intensity_ref", "amount", "unit"}:
+                raise ValueError(f"champs d'une étape : {sorted(step)}")
+            steps.append(
+                DraftStep(
+                    kind=StepKind(step["kind"]),
+                    ref=IntensityRef(step["intensity_ref"]),
+                    amount=int(step["amount"]),
+                    unit=VolumeUnit(step["unit"]),
+                )
+            )
+        out.append(DraftBlock(int(block["repeat"]), tuple(steps)))
+    return tuple(out)
+
+
+def blocks_json(drafts: tuple[DraftBlock, ...]) -> list[dict]:
+    """The inverse of parse_blocks: Blocs shown to the LLM in its own format."""
+    return [
+        {
+            "repeat": b.count,
+            "steps": [
+                {
+                    "kind": s.kind.value,
+                    "intensity_ref": s.ref.value,
+                    "amount": s.amount,
+                    "unit": s.unit.value,
+                }
+                for s in b.steps
+            ],
+        }
+        for b in drafts
+    ]
+
+
+def structure_numbers(drafts: tuple[DraftBlock, ...]) -> set[float]:
+    """What a structure fixes, so a justification may say it: repetitions, metres
+    and km, seconds and minutes, and the totals of each repetition."""
+    amounts: set[tuple[int, VolumeUnit]] = set()
+    totals = {(work, unit): 0 for work in (True, False) for unit in VolumeUnit}
+    out: set[float] = set()
+    for b in drafts:
+        out.add(float(b.count))
+        for s in b.steps:
+            amounts |= {(s.amount, s.unit), (s.amount * b.count, s.unit)}
+            totals[(True, s.unit)] += s.amount * b.count * (s.kind is StepKind.ACTIVE)
+            totals[(False, s.unit)] += s.amount * b.count
+    amounts |= {(n, unit) for (_, unit), n in totals.items() if n}
+    for n, unit in amounts:
+        out.add(float(n))
+        if unit is VolumeUnit.METRES:
+            out |= {round(n / 1000, 1), round(n / 1000, 2)}
+        else:
+            out |= {float(round(n / 60)), round(n / 60, 1)}
+    return out
 
 
 # --- the number extractor (AD-7) ----------------------------------------------------
@@ -168,8 +247,5 @@ def allowed_numbers(facts_text: str, skeleton: Skeleton, weeks: int) -> set[floa
     allowed = numbers(facts_text) | {float(n) for n in range(1, weeks + 1)}
     for s in skeleton.sessions:
         allowed |= {float(s.day.day), float(s.day.month)}
-        if s.volume.unit is VolumeUnit.METRES:
-            allowed |= {round(s.volume.amount / 1000, 1), float(s.volume.amount)}
-        else:
-            allowed |= {round(s.volume.amount / 60), float(s.volume.amount)}
+        allowed |= structure_numbers(s.blocks)
     return allowed

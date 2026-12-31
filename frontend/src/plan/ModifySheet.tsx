@@ -21,6 +21,7 @@ export default function ModifySheet({ plan, onClose, onChanged }: Props) {
   const [mode, setMode] = useState<Mode | 'ai' | null>(null)
   const [workout, setWorkout] = useState<WorkoutOut | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [asked, setAsked] = useState('')
   // A past day is never « planned » any more (story 4.9): the server has the last word.
   const choices = plan.weeks.flatMap((w) => w.workouts).filter((w) => w.status === 'planned' && w.kind !== 'race')
 
@@ -35,6 +36,7 @@ export default function ModifySheet({ plan, onClose, onChanged }: Props) {
   if (mode === 'ai')
     return (
       <AiEditSheet
+        initial={asked}
         onClose={(message) => {
           onChanged(message ? [message] : [])
           onClose()
@@ -54,6 +56,10 @@ export default function ModifySheet({ plan, onClose, onChanged }: Props) {
       <EditSheet
         workout={workout}
         onEdited={(_, said) => onChanged(['Séance modifiée. Elle part sur ta montre.', ...said])}
+        onAskAi={(text) => {
+          setAsked(text)
+          setMode('ai')
+        }}
         onClose={onClose}
       />
     )

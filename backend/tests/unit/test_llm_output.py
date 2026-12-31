@@ -13,17 +13,32 @@ from running.domain.llm_output import (
     parse_skeleton,
 )
 from running.domain.session import SessionType
+from running.domain.workout import StepKind
 
 FIRST, LAST = date(2027, 1, 5), date(2027, 3, 1)
+
+
+def step(kind: str, ref: str, amount: int, unit: str = "s") -> dict:
+    return {"kind": kind, "intensity_ref": ref, "amount": amount, "unit": unit}
+
+
+# The LLM's own structure: 20 min of warm-up, 6 × 800 m in I, 12 min of cool-down.
+SIX_800 = [
+    {"repeat": 1, "steps": [step("warmup", "Z2", 1200)]},
+    {
+        "repeat": 6,
+        "steps": [step("active", "I", 800, "m"), step("recovery", "Z1", 120)],
+    },
+    {"repeat": 1, "steps": [step("cooldown", "Z1", 720)]},
+]
 
 
 def reply(**overrides) -> str:
     session = {
         "date": "2027-01-07",
         "type": "interval",
-        "volume": {"amount": 5000, "unit": "m"},
-        "intensity_ref": "I",
-        "justification": "Fractionné de 5 km pour la VO2max.",
+        "blocks": SIX_800,
+        "justification": "Six fois 800 m pour la VO2max.",
     }
     session.update(overrides)
     return json.dumps({"plan_rationale": "Récit.", "sessions": [session]})
@@ -32,7 +47,11 @@ def reply(**overrides) -> str:
 def test_a_reply_holds_only_the_fields_of_the_skeleton() -> None:
     skeleton = parse_skeleton(reply(), FIRST, LAST)
     (s,) = skeleton.sessions
-    assert s.kind is SessionType.INTERVAL and s.volume.amount == 5000
+    assert s.kind is SessionType.INTERVAL
+    warmup, fractions, cooldown = s.blocks
+    assert warmup.steps[0].kind is StepKind.WARMUP and warmup.steps[0].amount == 1200
+    assert fractions.count == 6 and fractions.steps[0].amount == 800
+    assert cooldown.steps[0].amount == 720
 
     with pytest.raises(RejectedOutput) as extra:
         parse_skeleton(reply(pace="4:05"), FIRST, LAST)
@@ -48,9 +67,46 @@ def test_a_session_outside_the_plan_or_with_a_wrong_reference_is_rejected() -> N
     with pytest.raises(RejectedOutput) as outside:
         parse_skeleton(reply(date="2027-03-02"), FIRST, LAST)
     assert outside.value.code == "OUT_OF_PLAN"
+    easy_only = [{"repeat": 1, "steps": [step("active", "E", 3000, "m")]}]
     with pytest.raises(RejectedOutput) as ref:
-        parse_skeleton(reply(intensity_ref="E"), FIRST, LAST)
-    assert ref.value.code == "BAD_REF"
+        parse_skeleton(reply(blocks=easy_only), FIRST, LAST)
+    assert ref.value.code == "BAD_STRUCTURE"
+
+
+@pytest.mark.parametrize(
+    "blocks",
+    [
+        [],  # no Bloc at all
+        [{"repeat": 31, "steps": [step("active", "I", 400, "m")]}],  # too many
+        [{"repeat": 0, "steps": [step("active", "I", 400, "m")]}],
+        [{"repeat": 2, "steps": []}],
+        [  # a recovery at a fast pace
+            {
+                "repeat": 5,
+                "steps": [step("active", "I", 400, "m"), step("recovery", "T", 60)],
+            }
+        ],
+        [  # a warm-up of 45 min
+            {"repeat": 1, "steps": [step("warmup", "Z2", 2700)]},
+            {"repeat": 5, "steps": [step("active", "I", 1000, "m")]},
+        ],
+        [{"repeat": 1, "steps": [step("active", "T", 1200)]}],  # threshold in interval
+        [{"repeat": 1, "steps": [step("active", "I", 5, "s")]}],  # a 5 s Bloc
+    ],
+)
+def test_a_structure_out_of_its_bounds_is_rejected(blocks) -> None:
+    """The LLM writes the structure; the code still refuses a risky or meaningless
+    one, and the attempt is told why."""
+    with pytest.raises(RejectedOutput) as rejected:
+        parse_skeleton(reply(blocks=blocks), FIRST, LAST)
+    assert rejected.value.code in ("BAD_STRUCTURE", "MALFORMED")
+
+
+def test_an_unknown_field_in_a_bloc_is_malformed() -> None:
+    bad = [{"repeat": 1, "steps": [{**step("active", "I", 800, "m"), "pace": 240}]}]
+    with pytest.raises(RejectedOutput) as rejected:
+        parse_skeleton(reply(blocks=bad), FIRST, LAST)
+    assert rejected.value.code == "MALFORMED"
 
 
 def test_not_json_is_rejected() -> None:
@@ -80,6 +136,15 @@ def test_a_number_absent_from_the_facts_rejects_the_reply() -> None:
     assert rejected.value.code == "UNKNOWN_NUMBER"
 
 
-def test_a_session_may_cite_its_own_volume() -> None:
+def test_a_session_may_cite_the_numbers_of_its_own_blocs() -> None:
     skeleton = parse_skeleton(reply(), FIRST, LAST)
-    check_numbers(["Fractionné de 5 km."], allowed_numbers("", skeleton, weeks=8))
+    allowed = allowed_numbers("", skeleton, weeks=8)
+    check_numbers(
+        [
+            "6 × 800 m, soit 4,8 km de fractions, après 20 min d'échauffement et avec "
+            "2 min de récupération, puis 12 min de retour au calme."
+        ],
+        allowed,
+    )
+    with pytest.raises(RejectedOutput):
+        check_numbers(["8 × 400 m."], allowed)

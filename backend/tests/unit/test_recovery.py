@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 from support.fake_athletes import ATHLETE_ID, FixedClock
+from support.llm import blocks
 from unit.test_api_epic3 import GOAL, MONDAY, TARGET, TODAY, Api
 from unit.test_plan_generation import INPUT
 
@@ -229,8 +230,11 @@ def gentle_plan() -> str:
         {
             "date": (MONDAY + timedelta(weeks=w, days=d)).isoformat(),
             "type": "long" if d == 6 else "easy",
-            "volume": {"amount": round(km * 1000), "unit": "m"},
-            "intensity_ref": "E" if d == 6 else "Z2",
+            "blocks": blocks(
+                "long" if d == 6 else "easy",
+                {"amount": round(km * 1000), "unit": "m"},
+                "E" if d == 6 else "Z2",
+            ),
             "justification": "Reprise.",
         }
         for w, kms in enumerate(GENTLE_WEEKS)

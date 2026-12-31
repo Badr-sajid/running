@@ -7,7 +7,7 @@ import SecondaryButton from '../ui/SecondaryButton'
 import TextArea from '../ui/TextArea'
 import ProposalSheet from './ProposalSheet'
 
-type Props = { onClose: (message: string | null) => void }
+type Props = { onClose: (message: string | null) => void; initial?: string }
 type Phase = 'write' | 'waiting' | 'said' | 'failed'
 
 const POLL_MS = 1000
@@ -32,12 +32,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // « Demander un changement à l'IA » (story 6.7, FR22): one sentence, one week. Closed
 // while waiting, the answer waits on the Accueil until the end of the day.
-export default function AiEditSheet({ onClose }: Props) {
+export default function AiEditSheet({ onClose, initial = '' }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const open = useRef(true)
   const { reach } = useConnection()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initial)
   const [phase, setPhase] = useState<Phase>('write')
   const [said, setSaid] = useState<string | null>(null)
   const [proposal, setProposal] = useState<ProposalOut | null>(null)

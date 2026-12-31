@@ -2,9 +2,23 @@
 
 from dataclasses import replace
 
+from support.fake_athletes import ATHLETE_ID
 from unit.test_api_attachment_answer import TUESDAY, active, first_workout
 
-from running.domain.session import PURPOSES, SessionType
+from running.application.plans import _settings
+from running.domain.intensity import IntensityRef
+from running.domain.session import (
+    PURPOSES,
+    DraftBlock,
+    DraftStep,
+    SessionType,
+    Volume,
+    VolumeUnit,
+    resolve,
+)
+from running.domain.workout import StepKind
+
+S = VolumeUnit.SECONDS
 
 
 def edit(kind: str, ref: str, amount: int, unit: str = "m") -> dict:
@@ -91,3 +105,39 @@ def test_only_a_weekly_volume_crossed_warns_and_saves() -> None:
     )
     assert saved.status_code == 200
     assert memory.workouts[tuesday.id].day == TUESDAY
+
+
+def test_without_the_ai_the_same_type_keeps_the_structure_the_ai_wrote() -> None:
+    """Badr, 2026-12-31: by hand, a shorter fractionné drops repetitions; the warm-up
+    and the cool-down the AI chose stay."""
+    api = active()
+    w = first_workout(api)
+    memory = api.store.memory
+    six = (
+        DraftBlock(1, (DraftStep(StepKind.WARMUP, IntensityRef.Z2, 1200, S),)),
+        DraftBlock(
+            6,
+            (
+                DraftStep(StepKind.ACTIVE, IntensityRef.I, 800, VolumeUnit.METRES),
+                DraftStep(StepKind.RECOVERY, IntensityRef.Z1, 120, S),
+            ),
+        ),
+        DraftBlock(1, (DraftStep(StepKind.COOLDOWN, IntensityRef.Z1, 720, S),)),
+    )
+    with api.store.transaction() as tx:
+        plan = tx.plan(w.plan_id)
+        assert plan is not None
+        settings = _settings(tx, ATHLETE_ID, plan)
+    blocks = resolve(SessionType.INTERVAL, six, settings)
+    memory.workouts[w.id] = replace(
+        memory.workouts[w.id],
+        kind=SessionType.INTERVAL,
+        ref=IntensityRef.I,
+        volume=Volume(4800, VolumeUnit.METRES),
+        blocks=blocks,
+    )
+    saved = api.http.post(f"/workouts/{w.id}/edit", json=edit("interval", "I", 3200))
+    assert saved.status_code == 200, saved.json()
+    assert saved.json()["workout"]["name"] == "Fractionné 4 × 800 m"
+    after = memory.workouts[w.id].blocks
+    assert after[0] == blocks[0] and after[2] == blocks[2]

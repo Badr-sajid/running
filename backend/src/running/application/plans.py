@@ -80,9 +80,9 @@ from running.domain.runner_profile import check as check_profile
 from running.domain.session import (
     SessionType,
     Settings,
-    build,
     planned_distance_m,
     planned_duration_s,
+    re_resolved,
     title,
 )
 from running.domain.stop import check_stop
@@ -1329,7 +1329,7 @@ def reresolve(
                 continue
             if plan.status is PlanStatus.ACTIVE and w.day < first_day:
                 continue
-            blocks = build(w.kind, w.volume, w.ref, settings)
+            blocks = re_resolved(w.kind, w.blocks, settings)
             if blocks == w.blocks:
                 continue
             changed.append(

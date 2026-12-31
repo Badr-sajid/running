@@ -1,12 +1,12 @@
 """« Demander un changement à l'IA » (story 6.7, FR22): one sentence, one week.
 
-The LLM only proposes changes to existing Séances of one week, in references (type,
-volume, intensity), never a resolved value. The code checks each change with the
-same builder and the same guards as « Modifier à la main »: what would be refused
-by hand is refused here (AD-12). A request out of scope (several weeks, an added or
-removed Séance, the Objectif, an ambiguous sentence) changes nothing and costs no
-attempt. The proposal expires at the end of the day; a Séance changed meanwhile
-makes the request one to redo (AD-4).
+The LLM only proposes changes to existing Séances of one week: their type and their
+whole structure in Blocs, in references, never a resolved value. The code checks
+each Bloc, resolves it, and runs the same guards as « Modifier à la main »: what
+would be refused by hand is refused here (AD-12). A request out of scope (several
+weeks, an added or removed Séance, the Objectif, an ambiguous sentence) changes
+nothing and costs no attempt. The proposal expires at the end of the day; a Séance
+changed meanwhile makes the request one to redo (AD-4).
 """
 
 import json
@@ -37,6 +37,7 @@ from running.application.ports.store import Store, Tx
 from running.application.proposals import Handler, replace_open
 from running.domain.guards import Guard, PlannedSession, check, monday
 from running.domain.intensity import IntensityRef
+from running.domain.llm_output import BLOCKS_SCHEMA, blocks_json, parse_blocks
 from running.domain.plan import LlmCallRecord, PlanStatus, StoredWorkout, WorkoutStatus
 from running.domain.proposal import (
     Change,
@@ -49,13 +50,19 @@ from running.domain.recovery import unreferenced
 from running.domain.session import (
     ALLOWED_REFS,
     PURPOSES,
+    DraftBlock,
     InvalidSkeleton,
     SessionType,
     Volume,
     VolumeUnit,
-    build,
+    check_structure,
+    drafts_of,
+    main_ref,
+    main_volume,
     planned_distance_m,
     planned_duration_s,
+    resolve,
+    standard,
     title,
 )
 
@@ -66,7 +73,9 @@ DAY_NAMES = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "diman
 SYSTEM = (
     "Tu es l'assistant d'un coureur. Il demande en une phrase un changement de son "
     "plan d'entraînement. Tu ne changes qu'une seule semaine, et seulement les "
-    "séances qui y existent déjà : type, volume et référence d'intensité. Tu "
+    "séances qui y existent déjà : leur type et leur structure en blocs "
+    "(échauffement, travail, récupérations, retour au calme, répétitions), chaque "
+    "bloc avec sa référence d'intensité, jamais une allure. Tu "
     "n'ajoutes ni ne supprimes de séance, tu ne changes pas l'objectif. Si la "
     "demande sort de ce cadre ou est ambiguë, dis-le avec le champ scope, sans rien "
     "proposer. Une baisse est toujours possible ; une hausse doit rester sous le "
@@ -93,20 +102,11 @@ SCHEMA: dict[str, Any] = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["date", "type", "volume", "intensity_ref"],
+                "required": ["date", "type", "blocks"],
                 "properties": {
                     "date": {"type": "string"},
                     "type": {"type": "string"},
-                    "volume": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "required": ["amount", "unit"],
-                        "properties": {
-                            "amount": {"type": "integer"},
-                            "unit": {"type": "string", "enum": ["m", "s"]},
-                        },
-                    },
-                    "intensity_ref": {"type": "string"},
+                    "blocks": BLOCKS_SCHEMA,
                 },
             },
         },
@@ -123,6 +123,7 @@ def fingerprint(w: StoredWorkout) -> str:
             w.kind.value,
             w.ref.value,
             f"{w.volume.amount}{w.volume.unit.value}",
+            json.dumps(blocks_json(drafts_of(w.blocks)), sort_keys=True),
         ]
     )
 
@@ -167,23 +168,27 @@ def prompt_text(scene: Scene, instruction: str, errors: list[str]) -> str:
             continue
         lines.append(f"Semaine {week.number} (du {week.monday.isoformat()}) :")
         for w in week.seances:
+            blocks = json.dumps(blocks_json(drafts_of(w.blocks)), ensure_ascii=False)
             lines.append(
                 f"- {w.day.isoformat()} ({DAY_NAMES[w.day.weekday()]}) : type "
-                f"{w.kind.value}, volume {w.volume.amount} {w.volume.unit.value}, "
-                f"référence {w.ref.value}."
+                f"{w.kind.value}, blocs {blocks}."
             )
     lines += [
         "",
         "Types : easy, long, recovery, tempo, threshold, interval, race_pace. "
-        "Références permises : "
+        "Le travail (active) prend la référence de son type : "
         + "; ".join(
             f"{k.value} → {', '.join(sorted(r.value for r in refs))}"
             for k, refs in ALLOWED_REFS.items()
             if k is not SessionType.RACE
         )
-        + ".",
-        "Pour chaque séance changée, donne-la entière (date, type, volume, "
-        "référence) ; n'inclus pas celles qui ne changent pas. « why » explique le "
+        + " ; il peut aussi avoir des parties en Z1, Z2 ou E. Échauffement, "
+        "récupérations et retour au calme sont en Z1, Z2 ou E, un échauffement ou "
+        "un retour au calme dure au plus 30 min ou 6 km, un bloc se répète au plus "
+        "30 fois. Les blocs ont le même format que ci-dessus : « repeat » et ses "
+        'étapes (kind, intensity_ref, amount, unit "m" ou "s").',
+        "Pour chaque séance changée, donne-la entière (date, type, tous ses "
+        "blocs) ; n'inclus pas celles qui ne changent pas. « why » explique le "
         "changement en une ou deux phrases, sans chiffre inventé.",
         "",
         f"Demande du coureur : {instruction}",
@@ -197,8 +202,7 @@ def prompt_text(scene: Scene, instruction: str, errors: list[str]) -> str:
 class Edit:
     workout: StoredWorkout
     kind: SessionType
-    ref: IntensityRef
-    volume: Volume
+    drafts: tuple[DraftBlock, ...]
 
 
 def _parse(scene: Scene, raw: dict[str, Any]) -> tuple[Week, list[Edit]]:
@@ -214,13 +218,14 @@ def _parse(scene: Scene, raw: dict[str, Any]) -> tuple[Week, list[Edit]]:
             raise ValueError(f"{s['date']} : pas une séance modifiable de la semaine.")
         try:
             kind = SessionType(s["type"])
-            ref = IntensityRef(s["intensity_ref"])
-            volume = Volume(s["volume"]["amount"], VolumeUnit(s["volume"]["unit"]))
-        except ValueError as bad:
+            drafts = parse_blocks(s["blocks"])
+        except (ValueError, KeyError, TypeError) as bad:
             raise ValueError(f"{s['date']} : valeur inconnue ({bad}).") from bad
-        if kind is SessionType.RACE or ref not in ALLOWED_REFS[kind]:
-            raise ValueError(f"{s['date']} : {kind.value} ne prend pas {ref.value}.")
-        edits.append(Edit(w, kind, ref, volume))
+        try:
+            check_structure(kind, drafts)
+        except InvalidSkeleton as bad:
+            raise ValueError(f"{s['date']} : {bad}.") from bad
+        edits.append(Edit(w, kind, drafts))
     if not edits or len({e.workout.id for e in edits}) != len(edits):
         raise ValueError("Aucune séance changée, ou une séance deux fois.")
     return week, edits
@@ -230,14 +235,15 @@ def _rebuilt(tx: Tx, athlete_id: UUID, e: Edit) -> StoredWorkout:
     plan = tx.plan(e.workout.plan_id)
     assert plan is not None
     settings = _settings(tx, athlete_id, plan)
-    blocks = build(e.kind, e.volume, e.ref, settings)
+    blocks = resolve(e.kind, e.drafts, settings)
+    volume = main_volume(e.kind, blocks, settings)
     w = e.workout
     kind_changed = e.kind is not w.kind
     return replace(
         w,
         kind=e.kind,
-        ref=e.ref,
-        volume=e.volume,
+        ref=main_ref(e.kind, blocks),
+        volume=volume,
         blocks=blocks,
         distance_m=planned_distance_m(blocks, settings),
         duration_s=planned_duration_s(blocks, settings),
@@ -245,7 +251,7 @@ def _rebuilt(tx: Tx, athlete_id: UUID, e: Edit) -> StoredWorkout:
         justification=None if kind_changed else w.justification,
         snapshot={
             **w.snapshot,
-            "name": title(e.kind, e.volume, blocks),
+            "name": title(e.kind, volume, blocks),
             "adjusted": KIND,
         },
     )
@@ -420,9 +426,7 @@ def run_ai_edit(
                         {
                             "workout_id": str(e.workout.id),
                             "kind": e.kind.value,
-                            "ref": e.ref.value,
-                            "amount": e.volume.amount,
-                            "unit": e.volume.unit.value,
+                            "blocks": blocks_json(e.drafts),
                             "fingerprint": fingerprint(e.workout),
                         }
                         for e in edits
@@ -449,14 +453,13 @@ def _edits(tx: Tx, clock: Clock, athlete_id: UUID, p: Proposal) -> list[Edit] | 
             or not cancellable(tx, clock, athlete_id, w)
         ):
             return None  # changed since: the request is to redo
-        out.append(
-            Edit(
-                w,
-                SessionType(raw["kind"]),
-                IntensityRef(raw["ref"]),
-                Volume(raw["amount"], VolumeUnit(raw["unit"])),
-            )
-        )
+        kind = SessionType(raw["kind"])
+        if "blocks" in raw:
+            drafts = parse_blocks(raw["blocks"])
+        else:  # a proposal made before the LLM wrote the Blocs (2026-12-31)
+            volume = Volume(raw["amount"], VolumeUnit(raw["unit"]))
+            drafts = standard(kind, volume, IntensityRef(raw["ref"]))
+        out.append(Edit(w, kind, drafts))
     return out
 
 

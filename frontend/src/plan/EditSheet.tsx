@@ -17,7 +17,13 @@ import PrimaryButton from '../ui/PrimaryButton'
 import SecondaryButton from '../ui/SecondaryButton'
 import Sheet from '../ui/Sheet'
 
-type Props = { workout: WorkoutOut; onEdited: (next: WorkoutOut, notes: string[]) => void; onClose: () => void }
+type Props = {
+  workout: WorkoutOut
+  onEdited: (next: WorkoutOut, notes: string[]) => void
+  onClose: () => void
+  // the same change, asked to the AI: it restructures the Séance (Badr, 2026-12-31)
+  onAskAi?: (sentence: string) => void
+}
 
 function target(step: StepOut): string {
   if (step.pace) return pace(step.pace.display_s_per_km).text
@@ -25,10 +31,19 @@ function target(step: StepOut): string {
   return step.hr_high_bpm !== null ? `${zones} (${step.hr_low_bpm || '…'}–${step.hr_high_bpm} bpm)` : zones
 }
 
+// The change as one sentence for « Demander à l'IA », which then structures it.
+function sentence(workout: WorkoutOut, draft: EditIn): string {
+  const amount = draft.volume_unit === 'm' ? `${draft.volume_amount / 1000} km` : `${Math.round(draft.volume_amount / 60)} min`
+  return (
+    `Séance du ${weekdayDayMonth(workout.day)} (${workout.name}) : je veux : ${KIND_NAMES[draft.kind]} ` +
+    `en ${REF_NAMES[draft.ref] ?? draft.ref}, ${amount} de travail. Structure-la toi-même.`
+  )
+}
+
 // « Modifier à la main » (story 6.2, FR22): the type, the volume, and an intensity
 // from a named list with the target it gives. Judged live by the server: a rise
 // over a safety cap is refused with its gap; a lower distance never is.
-export default function EditSheet({ workout, onEdited, onClose }: Props) {
+export default function EditSheet({ workout, onEdited, onClose, onAskAi }: Props) {
   const options = useResource(`edit:${workout.id}`, () => readEditOptions(workout.id))
   const { reach } = useConnection()
   const [draft, setDraft] = useState<EditIn | null>(null)
@@ -172,9 +187,19 @@ export default function EditSheet({ workout, onEdited, onClose }: Props) {
           <b>⚠️ {blocking}</b>
         </p>
       )}
+      {draft && (
+        <p className="meta">
+          {draft.kind === o.kind
+            ? 'Sans l’IA, la structure de la séance reste : seules les répétitions ou la durée du travail changent.'
+            : 'Sans l’IA, la séance prend une structure simple. Avec l’IA, elle est structurée pour son rôle.'}
+        </p>
+      )}
       <PrimaryButton onPress={save} busy={busy} disabledReason={blocking ? 'Choisis une autre valeur pour enregistrer.' : disabledReason}>
-        Enregistrer
+        Enregistrer sans l’IA
       </PrimaryButton>
+      {draft && onAskAi && (
+        <SecondaryButton onPress={() => onAskAi(sentence(workout, draft))}>Faire avec l’IA</SecondaryButton>
+      )}
       <SecondaryButton onPress={onClose}>Annuler</SecondaryButton>
     </Sheet>
   )

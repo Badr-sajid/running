@@ -392,7 +392,7 @@ test('editing by hand: a named intensity with its target, a rise over the cap re
   )
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Distance (km)' }), { target: { value: '16' } })
   expect(await screen.findByText(/Footing à 16 km : \+33 %/)).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer sans l’IA' }))
   expect(postEdit).not.toHaveBeenCalled()
 
   vi.mocked(postEditPreview).mockResolvedValue(
@@ -403,9 +403,23 @@ test('editing by hand: a named intensity with its target, a rise over the cap re
   vi.mocked(postEdit).mockResolvedValue(
     answered({ workout: toCome({ name: 'Footing 9 km', distance_m: 9000 }), judged: { blocking: [], warnings: [], infos: [] } }),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer sans l’IA' }))
   expect(postEdit).toHaveBeenCalledWith(expect.objectContaining({ body: { kind: 'easy', ref: 'Z2', volume_amount: 9000, volume_unit: 'm' } }))
   expect(await screen.findByText('Séance modifiée. Elle part sur ta montre.')).toBeDefined()
+})
+
+test('editing by hand: the same change may be asked to the AI, which structures it', async () => {
+  vi.mocked(getEditOptions).mockResolvedValue(answered(editOptions))
+  await openModify('Modifier à la main', toCome())
+  vi.mocked(postEditPreview).mockResolvedValue(
+    answered({ name: 'Footing 9 km', distance_m: 9000, duration_s: 3100, judged: { blocking: [], warnings: [], infos: [] } }),
+  )
+  fireEvent.change(await screen.findByRole('spinbutton', { name: 'Distance (km)' }), { target: { value: '9' } })
+  expect(await screen.findByText(/Sans l’IA, la structure de la séance reste/)).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Faire avec l’IA' }))
+  const asked = (await screen.findByRole('textbox', { name: /Ce que tu veux changer/ })) as HTMLTextAreaElement
+  expect(asked.value).toMatch(/Footing 8 km\) : je veux : Footing en Zone 2, 9 km de travail\. Structure-la toi-même\./)
+  expect(postEdit).not.toHaveBeenCalled()
 })
 
 const disruption = (changes: Partial<PendingProposalOut> = {}): PendingProposalOut => ({

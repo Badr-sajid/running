@@ -5,6 +5,9 @@ from datetime import date, timedelta
 
 from running.application.ports.llm import LlmReply, LlmRequest
 from running.domain.guards import DoneRun
+from running.domain.intensity import IntensityRef
+from running.domain.llm_output import blocks_json
+from running.domain.session import SessionType, Volume, VolumeUnit, standard
 
 
 def history(first_monday: date, weeks: int = 4) -> tuple[DoneRun, ...]:
@@ -36,12 +39,21 @@ def week(monday: date, scale: float = 1.0) -> list[dict]:
     ]
 
 
+def blocks(kind: str, volume: dict, ref: str) -> list[dict]:
+    """The Blocs the LLM writes, here in the code's plain structure (`standard`)."""
+    drafts = standard(
+        SessionType(kind),
+        Volume(volume["amount"], VolumeUnit(volume["unit"])),
+        IntensityRef(ref),
+    )
+    return blocks_json(drafts)
+
+
 def _s(day: date, kind: str, volume: dict, ref: str, why: str) -> dict:
     return {
         "date": day.isoformat(),
         "type": kind,
-        "volume": volume,
-        "intensity_ref": ref,
+        "blocks": blocks(kind, volume, ref),
         "justification": why,
     }
 
@@ -57,7 +69,7 @@ def good_plan(first_monday: date, target_day: date) -> str:
 
 def too_long_run(first_monday: date, target_day: date) -> str:
     plan = json.loads(good_plan(first_monday, target_day))
-    plan["sessions"][3]["volume"]["amount"] = 20000
+    plan["sessions"][3]["blocks"][0]["steps"][0]["amount"] = 20000
     return json.dumps(plan)
 
 

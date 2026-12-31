@@ -1,7 +1,7 @@
 """From a validated skeleton to a candidate Plan, and its checks (AD-7, AD-9, AD-12).
 
 The domain gives the LLM the Méthode, the guard limits and the intensity budget; it
-builds the Blocs from the skeleton, then runs every guard. A violation is never shown:
+resolves the Blocs the LLM wrote, then runs every guard. A violation is never shown:
 it starts a new attempt.
 """
 
@@ -37,8 +37,11 @@ from running.domain.session import (
     Volume,
     VolumeUnit,
     build,
+    main_ref,
+    main_volume,
     planned_distance_m,
     planned_duration_s,
+    resolve,
     time_by_ref,
 )
 from running.domain.taper import check_taper, taper_from
@@ -137,15 +140,17 @@ def build_candidate(skeleton: Skeleton, inp: GenerationInput) -> Candidate:
     sessions = []
     for s in skeleton.sessions:
         try:
-            blocks = build(s.kind, s.volume, s.ref, inp.settings)
+            blocks = resolve(s.kind, s.blocks, inp.settings)
+            ref = main_ref(s.kind, blocks)
+            volume = main_volume(s.kind, blocks, inp.settings)
         except InvalidSkeleton as error:
-            raise RejectedOutput("BAD_REF", str(error)) from error
+            raise RejectedOutput("BAD_STRUCTURE", f"{s.day} : {error}") from error
         sessions.append(
             BuiltSession(
                 day=s.day,
                 kind=s.kind,
-                ref=s.ref,
-                volume=s.volume,
+                ref=ref,
+                volume=volume,
                 blocks=blocks,
                 distance_m=planned_distance_m(blocks, inp.settings),
                 duration_s=planned_duration_s(blocks, inp.settings),
