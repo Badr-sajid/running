@@ -562,6 +562,17 @@ test('a new Objectif is an Épreuve by default, a target date stays possible', a
   expect(screen.getByText('Ton plan finira au plus tard ce jour-là, sans affûtage.')).toBeDefined()
 })
 
+test('the number of Séances is a target: it needs as many available days', async () => {
+  serve('done')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Définir un objectif' }))
+  const sessions = await screen.findByLabelText('Jours de course par semaine')
+  fireEvent.change(screen.getByLabelText('Date', { selector: 'input[type="date"]' }), { target: { value: '2027-06-06' } })
+  fireEvent.change(sessions, { target: { value: '7' } })
+  expect(screen.getByText('7 séances chaque semaine ; une de moins pour une semaine allégée ou l’affûtage.')).toBeDefined()
+  expect(screen.getByText('Choisis au moins 7 jours disponibles pour 7 séances par semaine.')).toBeDefined()
+})
+
 test('after the Épreuve without its run, the Accueil waits for it', async () => {
   serve('done')
   vi.mocked(getPlanState).mockResolvedValue(

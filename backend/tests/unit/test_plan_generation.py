@@ -217,3 +217,29 @@ def test_a_race_plan_without_taper_is_rejected_naming_it() -> None:
     outcome = generate(RACE, FakeLlm(*[json.dumps(flat)] * 3), [].append)
     assert isinstance(outcome, Failed)
     assert any(v.guard is Guard.TAPER for v in outcome.violations)
+
+
+def test_a_week_short_of_the_chosen_number_is_refused_and_told() -> None:
+    # Badr chose 4 Séances a week (2026-12-31): a full week with 3 is a Plan to redo.
+    short = json.loads(good_plan())
+    second = TODAY + timedelta(days=7)
+    gone = next(
+        s
+        for s in short["sessions"]
+        if second <= date.fromisoformat(s["date"]) < second + timedelta(days=7)
+        and s["type"] != "long"
+    )
+    short["sessions"].remove(gone)
+    llm = FakeLlm(json.dumps(short), good_plan())
+    outcome, logs = run(llm)
+
+    assert isinstance(outcome, Generated) and outcome.attempts == 2
+    assert [c.outcome for c in logs] == ["GUARD", "ok"]
+    assert (
+        "Semaine du 11/01 : 3 séances au lieu de 4 demandées." in llm.requests[1].prompt
+    )
+    first = llm.requests[0].prompt
+    assert "chaque semaine a exactement 4 séances" in first
+    # Badr: constructive Séances, never shortened to fit one more (2026-12-31).
+    assert "chaque séance a un vrai rôle dans la semaine" in first
+    assert "raccourcis" not in first

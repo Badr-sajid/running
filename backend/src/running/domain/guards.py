@@ -268,6 +268,62 @@ def preferences(
     return out
 
 
+def sessions_per_week(
+    done: Sequence[DoneRun],
+    planned: Sequence[PlannedSession],
+    prefs: Preferences,
+    p: Parameters,
+    first_day: date,
+    last_day: date,
+    race_day: date | None = None,
+    taper_start: date | None = None,
+) -> list[Violation]:
+    """The number of Séances chosen in the Objectif is a target, not only a maximum:
+    each week of a new Plan holds it. One fewer is allowed in a week that is short
+    (the first and the last), light, in the taper or with the Épreuve; a week with
+    fewer possible days than the target holds as many as it can. Generation only: a
+    Séance cancelled later is never refused for it."""
+    weeks: dict[date, int] = {}
+    for s in planned:
+        if s.kind is not SessionType.RACE:
+            weeks[monday(s.day)] = weeks.get(monday(s.day), 0) + 1
+    light = light_weeks(weekly_volumes(done, planned), p)
+    target = prefs.max_sessions_per_week
+    out = []
+    week = monday(first_day)
+    while week <= last_day:
+        days = [week + timedelta(days=i) for i in range(7)]
+        inside = [d for d in days if first_day <= d <= last_day]
+        possible = [
+            d
+            for d in inside
+            if d.weekday() in prefs.available_days
+            and d != race_day
+            and not any(start <= d <= end for start, end in prefs.unavailable)
+        ]
+        eased = (
+            len(inside) < 7
+            or week in light
+            or (taper_start is not None and week >= taper_start)
+            or (race_day is not None and race_day in days)
+        )
+        wanted = min(target - (1 if eased else 0), len(possible))
+        n = weeks.get(week, 0)
+        if n < wanted:
+            out.append(
+                Violation(
+                    Guard.MAX_SESSIONS,
+                    f"Semaine du {week:%d/%m} : {n} séance{'s' if n > 1 else ''} au "
+                    f"lieu de {target} demandées"
+                    + (f" ({wanted} au moins cette semaine)" if wanted < target else "")
+                    + ".",
+                    week,
+                )
+            )
+        week += timedelta(days=7)
+    return out
+
+
 def check(
     done: Sequence[DoneRun],
     planned: Sequence[PlannedSession],

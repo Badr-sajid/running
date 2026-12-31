@@ -18,6 +18,7 @@ from running.domain.guards import (
     Preferences,
     Violation,
     check,
+    sessions_per_week,
 )
 from running.domain.intensity import IntensityRef
 from running.domain.llm_output import RejectedOutput, Skeleton
@@ -210,6 +211,19 @@ def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
     if race_day is not None:
         start = taper_from(race_day, inp.goal.distance_m, p)
         out += check_taper(list(inp.done), planned, race_day, inp.goal.distance_m, p)
+    if inp.recovery is None and inp.illness is None:
+        # Badr's choice is a target (2026-12-31); Mode Reprise and « Malade » may
+        # need fewer Séances, their own rules lead.
+        out += sessions_per_week(
+            list(inp.done),
+            planned,
+            inp.preferences,
+            p,
+            inp.first_day,
+            inp.goal.target_day,
+            race_day,
+            start,
+        )
     if inp.short_revision:
         return out + _after_target(candidate, inp)
     out += bands(
