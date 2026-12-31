@@ -100,10 +100,13 @@ test('a proposed Plan is reviewed week by week, then accepted', async () => {
   fireEvent.click(week)
   expect(week.getAttribute('aria-expanded')).toBe('false')
   expect(screen.getByRole('button', { name: 'Valider le plan' })).toBeDefined() // still in reach
+  // The usage rule above the button, then on the Plan actuel (AR61).
+  expect(screen.getByText('Malade : annule les séances. Blessé : arrête le plan.')).toBeDefined()
 
   fireEvent.click(screen.getByRole('button', { name: 'Valider le plan' }))
   expect(await screen.findByRole('heading', { name: 'Plan actuel' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Modifier' })).toBeDefined()
+  expect(screen.getByText('Malade : annule les séances. Blessé : arrête le plan.')).toBeDefined()
   expect(postAcceptance).toHaveBeenCalledWith(expect.objectContaining({ body: { replace_active: false } }))
 })
 

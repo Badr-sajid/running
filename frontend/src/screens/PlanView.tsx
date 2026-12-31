@@ -15,7 +15,7 @@ import { useSync } from '../data/sync'
 import { useResource } from '../data/useResource'
 import { dayMonth, dayMonthYearLong, distanceName, km, pace, raceTime, todayIso } from '../format'
 import Impediment from '../plan/Impediment'
-import { METHOD_NAMES } from '../plan/names'
+import { METHOD_NAMES, USAGE_RULE } from '../plan/names'
 import ModifySheet from '../plan/ModifySheet'
 import { StateBadge, TypeChip } from '../plan/SeanceParts'
 import { useNavigation } from '../shell/navigation'
@@ -342,6 +342,7 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
             </>
           ) : (
             <>
+              <p className="meta">{USAGE_RULE}</p>
               <PrimaryButton onPress={() => accept(false)} busy={busy}>
                 Valider le plan
               </PrimaryButton>
@@ -398,6 +399,7 @@ export default function PlanView({ planId, onBack, backLabel }: Props) {
           </div>
         ) : (
           <div className="stack-10">
+            <p className="meta">{USAGE_RULE}</p>
             <SecondaryButton onPress={() => push('goal')}>Nouvel objectif</SecondaryButton>
             <SecondaryButton onPress={() => setConfirm('stop')}>Arrêter le plan</SecondaryButton>
           </div>
