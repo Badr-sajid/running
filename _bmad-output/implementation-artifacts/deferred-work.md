@@ -316,3 +316,12 @@ Restent ouverts, sans bloquer :
 
 - Si la file de tâches est en panne, `_start` passe le Plan en échec puis relance l'exception : `/plan-state` répond une fois en 500. Correctif : `try/except` qui journalise sans relancer.
 - Deux lectures simultanées d'un Plan perdu depuis plus d'une minute peuvent lancer deux générations, donc deux appels payants. Correctif : `queueing_lock=str(plan_id)` dans `enqueue_generation`, ou relire le Plan verrouillé avant de lancer la tâche.
+
+## Nombre de Séances par semaine : une cible (décision de Badr, 2026-12-31)
+
+Badr avait choisi 4 Séances par semaine, et l'IA en plaçait 3 : le champ n'était qu'un maximum. Il devient une cible, sans changer le nom du champ (`max_sessions_per_week`, ni base ni API touchées).
+
+- La consigne de génération demande exactement N séances par semaine, chacune avec un vrai rôle (sortie longue, qualité, endurance, récupération) et une durée utile pour ce rôle, et une progression d'une semaine à l'autre. Badr a refusé une première version qui demandait de raccourcir les séances pour tenir les plafonds.
+- Nouveau contrôle `sessions_per_week`, pour la génération seulement (une Séance annulée ensuite n'est jamais refusée). Il autorise une de moins pour une semaine courte (la première ou la dernière), allégée, d'affûtage ou de l'Épreuve, et autant que de jours possibles s'il y en a moins. Les garde-fous de sécurité restent prioritaires : une semaine trop courte est refusée, et l'IA réessaie avec la raison.
+- Pas de contrôle en Mode Reprise ni pendant un protocole « Malade » : leurs règles décident.
+- L'Objectif est refusé si les jours disponibles sont moins nombreux que les Séances choisies.

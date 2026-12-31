@@ -46,7 +46,7 @@ Conventions :
 - Il est consultable : records, CTL, FC au repos, durée de sommeil, Seuil d'allure daté, et leurs tendances. Une tendance est une ligne de texte (valeur actuelle et écart sur 28 jours), sans graphe.
 - Le modèle de données réserve un emplacement nutrition, vide en v1.
 
-**FR4 : Saisie de l'Objectif.** L'utilisateur saisit un Objectif principal (chrono sur une distance, à la date d'une Épreuve ou à une date cible), des Objectifs secondaires en texte libre et un nombre maximal de Séances par semaine.
+**FR4 : Saisie de l'Objectif.** L'utilisateur saisit un Objectif principal (chrono sur une distance, à la date d'une Épreuve ou à une date cible), des Objectifs secondaires en texte libre et un nombre de Séances par semaine : une cible que chaque semaine tient, une de moins au plus pour une semaine courte, allégée, d'affûtage ou de l'Épreuve (décision de Badr, 2026-12-31).
 - Le Plan va d'aujourd'hui à la date de l'Objectif. Une date à moins de 4 semaines est refusée à la saisie.
 - Disponibilités et jour de la sortie longue viennent du Profil ; les modifier dans ce formulaire modifie le Profil.
 - Si le chrono visé s'écarte de l'équivalence de performance des 6 derniers mois, un avertissement non bloquant donne le chrono réaliste et rappelle les limites de la méthode. L'utilisateur peut garder son chrono.

@@ -155,7 +155,8 @@ def facts_text(inp: GenerationInput) -> str:
         f"- plus longue course des 30 derniers jours : {km(longest)}.",
         f"- jours disponibles : {', '.join(DAY_NAMES[d] for d in sorted(inp.preferences.available_days))}.",  # noqa: E501
         f"- jour de la sortie longue : {DAY_NAMES[inp.preferences.long_run_day]}.",
-        f"- au plus {goal.max_sessions_per_week} séances par semaine.",
+        f"- {goal.max_sessions_per_week} séances par semaine, choisi par le coureur : "
+        "place-les toutes, sur des jours disponibles différents.",
     ]
     for start, end in inp.preferences.unavailable:
         lines.append(f"- indisponible du {start.isoformat()} au {end.isoformat()}.")
@@ -182,6 +183,16 @@ def facts_text(inp: GenerationInput) -> str:
         f"{p.light_week_every[1]} semaines ;",
         "- une séance par jour au plus, seulement les jours disponibles, la sortie "
         "longue seulement son jour, rien pendant une indisponibilité ;",
+        f"- chaque semaine a exactement {goal.max_sessions_per_week} séances, "
+        "l'épreuve non comptée ; une de moins au plus pour la première et la "
+        "dernière semaine si elles sont incomplètes, une semaine allégée, "
+        "l'affûtage et la semaine de l'épreuve, ou autant que de jours possibles "
+        "s'il y en a moins ;",
+        "- chaque séance a un vrai rôle dans la semaine (sortie longue, séance de "
+        "qualité, footing d'endurance, récupération) et une durée utile pour ce "
+        "rôle ; construis la semaine autour de ces rôles et fais progresser le "
+        "plan de semaine en semaine, sans réduire une séance à un trajet de "
+        "quelques minutes pour en caser une de plus ;",
         "- la répartition de l'intensité se vérifie dans CHAQUE semaine, y compris "
         "la première et la dernière, sur le temps total prévu de la semaine "
         "(échauffements et retours au calme compris) : une semaine courte a donc "

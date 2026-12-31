@@ -111,9 +111,11 @@ export default function NewGoal({ onBack, backLabel }: Props) {
         ? 'Indique ton chrono.'
         : chosenDays.length === 0
           ? 'Choisis au moins un jour.'
-          : chosenLongRun === null || !chosenDays.includes(chosenLongRun)
-            ? 'Choisis le jour de ta sortie longue parmi tes jours.'
-            : undefined
+          : chosenDays.length < maxSessions
+            ? `Choisis au moins ${maxSessions} jours disponibles pour ${maxSessions} séances par semaine.`
+            : chosenLongRun === null || !chosenDays.includes(chosenLongRun)
+              ? 'Choisis le jour de ta sortie longue parmi tes jours.'
+              : undefined
 
   const fields = JSON.stringify([race, distance, timeS, target, maxSessions, secondary, chosenDays, chosenLongRun])
 
@@ -266,7 +268,7 @@ export default function NewGoal({ onBack, backLabel }: Props) {
           options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))}
           onChange={setMaxSessions}
         />
-        <p className="field__help">{`${maxSessions} séance${maxSessions > 1 ? 's' : ''} par semaine au maximum.`}</p>
+        <p className="field__help">{`${maxSessions} séance${maxSessions > 1 ? 's' : ''} chaque semaine ; une de moins pour une semaine allégée ou l’affûtage.`}</p>
         <DayToggles
           label="Jours disponibles"
           help="Repris de ton Profil coureur : changer ici le change aussi là-bas."
