@@ -292,7 +292,8 @@ def request_generation(
             first_possible_day=first,
         )
     done = _done(facts, day)
-    brk = recent_break((r.day for r in done), day, p)
+    # tools/guards.py off: neither Mode Reprise nor the stop refusal.
+    brk = recent_break((r.day for r in done), day, p) if p.comeback_rules else None
     marks: Marks | None = None
     recovery_threshold: ThresholdVersion | None = None
     kept = None
@@ -308,8 +309,10 @@ def request_generation(
             # replaces, a new one would be out of date from the start (FR6).
             revises_digest = digest(tx.workouts(revises_id), clock.now().date())
         kept = revised.recovery
-    if kept is not None and (
-        brk is None or brk.last_run_before == kept.last_run_before
+    if (
+        kept is not None
+        and p.comeback_rules
+        and (brk is None or brk.last_run_before == kept.last_run_before)
     ):
         marks = kept  # a revision keeps the mode and its marks (AD-28)
     elif brk is not None:
@@ -328,7 +331,7 @@ def request_generation(
             None,
             None,
         )
-    else:
+    elif p.comeback_rules:
         stop = check_stop((r.day for r in done), day, p)
         if not stop.allowed:
             raise PlanError(
@@ -796,7 +799,7 @@ def staleness(
     p = tx.parameters(plan.parameter_set_id)
     assert p is not None
     stop = check_stop((r.day for r in _done(facts, day)), day, p)
-    if not stop.allowed and plan.recovery is None:
+    if not stop.allowed and plan.recovery is None and p.comeback_rules:
         return Staleness("STOP", stop.message or "")
     done = _since_comeback(plan, _done(facts, day, _races_run(tx, athlete_id)))
     settings = _settings(tx, athlete_id, plan)

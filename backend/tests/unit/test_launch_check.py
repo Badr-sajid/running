@@ -31,6 +31,7 @@ def test_history_guards_turned_off_block_the_launch() -> None:
     assert gate.history_guards(Parameters()).ok
     off = gate.history_guards(Parameters(history_guards=False))
     assert not off.ok and "guards.py on" in off.detail
+    assert not gate.history_guards(Parameters(comeback_rules=False)).ok
 
 
 def test_a_recent_restore_is_required() -> None:

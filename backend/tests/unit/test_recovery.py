@@ -265,3 +265,35 @@ def test_a_plan_of_reprise_can_be_accepted_however_long_the_break(
     wednesday = (MONDAY + timedelta(2)).isoformat()
     moved = api.http.post(f"/workouts/{first}/move", json={"day": wednesday})
     assert moved.status_code == 200, moved.json()
+
+
+# --- turned off by tools/guards.py for a first Plan (Badr, 2026-12-31) ---
+
+
+def protections_off(api: Api) -> None:
+    from running.application.parameters import set_history_guards
+
+    set_history_guards(api.store, FixedClock(), ATHLETE_ID, on=False)
+
+
+def test_with_the_protections_off_a_break_is_not_a_reprise() -> None:
+    api = Api()
+    after_a_break(api)
+    protections_off(api)
+    plan = record(api, generated(api))
+    assert plan.recovery is None
+    assert threshold(api, plan.pace_threshold_id).origin is not Origin.RECOVERY
+
+
+def test_with_the_protections_off_a_long_stop_does_not_refuse_the_plan() -> None:
+    api = Api()
+    api.facts.run_days = [
+        r for r in api.facts.run_days if r.day < TODAY - timedelta(60)
+    ]
+    protections_off(api)
+    assert (
+        api.http.post(
+            f"/goals/{api.http.post('/goals', json=GOAL).json()['goal']['id']}/plans"
+        ).status_code
+        == 202
+    )

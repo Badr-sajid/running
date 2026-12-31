@@ -141,6 +141,10 @@ class Parameters:
     # The two guards that compare with the history (RUN_CAP, WEEKLY_VOLUME). Off only
     # for an account without recent runs, by tools/guards.py: never by default.
     history_guards: bool = True
+    # The rules after a break: Mode Reprise and the stop refusal (AR54, AD-28). Off
+    # with the history guards, by tools/guards.py, for a first Plan Badr wants
+    # built on his choices alone (2026-12-31): never by default.
+    comeback_rules: bool = True
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
