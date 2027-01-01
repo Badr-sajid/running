@@ -34,15 +34,18 @@ from running.domain.taper import taper_from, taper_weeks
 DAY_NAMES = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 
 SYSTEM = """Tu es l'entraîneur de course à pied d'une application personnelle. Tu \
-proposes le squelette d'un plan d'entraînement : pour chaque séance, la date, le type, \
-le volume, la référence d'intensité et une justification courte. L'application \
-construit elle-même les blocs, calcule les allures et vérifie des garde-fous fixes : \
-tu ne donnes jamais d'allure ni de fréquence cardiaque.
+proposes un plan d'entraînement : pour chaque séance, la date, le type, sa structure \
+complète en blocs et une justification courte. Tu structures toi-même chaque séance \
+selon son rôle et le moment du plan : échauffement, travail, récupérations, retour au \
+calme, répétitions. Chaque bloc porte une référence d'intensité ; l'application en \
+calcule l'allure ou la fréquence cardiaque et vérifie des garde-fous fixes : tu ne \
+donnes jamais d'allure ni de fréquence cardiaque.
 
 Règles d'écriture des textes (justifications et récit du plan) :
 - en français, concrets, sans flatterie ni jargon non expliqué ;
-- n'écris AUCUN nombre qui ne figure pas dans les faits fournis, à part le volume de \
-la séance justifiée et un numéro de semaine du plan ; pas de date dans les textes ;
+- n'écris AUCUN nombre qui ne figure pas dans les faits fournis, à part ceux des \
+blocs de la séance justifiée et un numéro de semaine du plan ; pas de date dans les \
+textes ;
 - une justification tient en une phrase ; le récit du plan en trois phrases au plus ;
 - une blessure se mentionne sans diagnostic.
 
@@ -307,12 +310,21 @@ def _hms(seconds: int) -> str:
 FORMAT = """Format de chaque séance :
 - type : easy (footing), long (sortie longue), recovery (récupération), tempo, \
 threshold (seuil), interval (fractionné), race_pace (allure de course) ;
-- intensity_ref : recovery → Z1 ; easy → Z1, Z2 ou E ; long → Z2 ou E ; tempo → M ou \
-Z3 ; threshold → T ou Z4 ; interval → I, R ou Z5 ; race_pace → GOAL ;
-- volume : en mètres (unit "m") ou en secondes (unit "s"). Pour easy, long et \
-recovery, c'est toute la séance. Pour les autres, c'est seulement la partie rapide : \
-l'application ajoute 15 min d'échauffement, 10 min de retour au calme et les \
-récupérations entre fractions (fractions de 1000 m en I, 400 m en R) ;
+- blocks : la séance entière, dans l'ordre. Chaque bloc a « repeat » (1 pour un bloc \
+simple, plus pour répéter ses étapes, comme 6 fois fraction puis récupération) et \
+ses étapes. Chaque étape a un « kind » (warmup, active, recovery, cooldown), une \
+référence « intensity_ref », et une durée en secondes (unit "s") ou une distance en \
+mètres (unit "m") dans « amount » ;
+- le travail (active) d'une séance prend la référence de son type : recovery → Z1 ; \
+easy → Z1, Z2 ou E ; long → Z2 ou E ; tempo → M ou Z3 ; threshold → T ou Z4 ; \
+interval → I, R ou Z5 ; race_pace → GOAL. Il peut aussi avoir des parties faciles \
+en Z1, Z2 ou E, comme un footing entre deux blocs au seuil ;
+- échauffement, récupérations et retour au calme sont en Z1, Z2 ou E ; un \
+échauffement ou un retour au calme dure au plus 30 min ou 6 km, et un bloc se \
+répète au plus 30 fois ;
+- un footing, une sortie longue ou une récupération peut tenir en un seul bloc de \
+travail ; une séance de qualité a d'habitude un échauffement et un retour au calme, \
+dont tu choisis la durée selon la séance ;
 - le plan couvre toutes les semaines jusqu'à la date cible."""
 
 

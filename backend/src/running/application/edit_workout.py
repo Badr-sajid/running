@@ -49,9 +49,12 @@ from running.domain.session import (
     Volume,
     VolumeUnit,
     build,
+    main_volume,
     planned_distance_m,
     planned_duration_s,
+    rescale,
     title,
+    with_ref,
 )
 from running.domain.workout import StepKind
 
@@ -330,24 +333,33 @@ def _rebuilt(c: Context, edit: Edit) -> StoredWorkout:
     ):
         raise PlanError("EDIT_INVALID", "Cette modification n'est pas possible.")
     try:
-        blocks = build(edit.kind, edit.volume, edit.ref, c.settings)
+        if edit.kind is w.kind:
+            # Without the AI, the structure it wrote stays: only its work changes.
+            blocks = w.blocks
+            if edit.ref is not w.ref:
+                blocks = with_ref(w.kind, blocks, edit.ref, c.settings)
+            if edit.volume != w.volume:
+                blocks = rescale(w.kind, blocks, edit.volume, c.settings)
+        else:
+            blocks = build(edit.kind, edit.volume, edit.ref, c.settings)
     except InvalidSkeleton as refused:
         raise PlanError(
             "EDIT_INVALID", "Choisis une intensité de la liste pour ce type."
         ) from refused
     kind_changed = edit.kind is not w.kind
+    volume = main_volume(edit.kind, blocks, c.settings)
     return replace(
         w,
         kind=edit.kind,
         ref=edit.ref,
-        volume=edit.volume,
+        volume=volume,
         blocks=blocks,
         distance_m=planned_distance_m(blocks, c.settings),
         duration_s=planned_duration_s(blocks, c.settings),
         # The purpose follows the new type; the LLM's reason no longer holds.
         purpose=PURPOSES[edit.kind] if kind_changed else w.purpose,
         justification=None if kind_changed else w.justification,
-        snapshot={**w.snapshot, "name": title(edit.kind, edit.volume, blocks)},
+        snapshot={**w.snapshot, "name": title(edit.kind, volume, blocks)},
     )
 
 

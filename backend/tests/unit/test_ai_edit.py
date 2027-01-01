@@ -7,7 +7,7 @@ from datetime import date
 from uuid import UUID
 
 from support.fake_athletes import ATHLETE_ID, FixedClock
-from support.llm import FakeLlm
+from support.llm import FakeLlm, blocks
 from unit.test_api_attachment_answer import active
 from unit.test_api_sick import ran_before
 
@@ -15,7 +15,7 @@ from running.application.ai_edit import run_ai_edit
 from running.application.ports.llm import LlmUnavailable
 from running.domain.plan import PlanStatus
 from running.domain.recovery import Marks
-from running.domain.session import Volume, VolumeUnit
+from running.domain.session import PlannedStep, Volume, VolumeUnit
 
 SUNDAY = date(2027, 1, 3)  # the long run of week 1
 
@@ -30,8 +30,7 @@ def long_run(metres: int, day: date = SUNDAY) -> dict:
     return {
         "date": day.isoformat(),
         "type": "long",
-        "volume": {"amount": metres, "unit": "m"},
-        "intensity_ref": "E",
+        "blocks": blocks("long", {"amount": metres, "unit": "m"}, "E"),
     }
 
 
@@ -179,6 +178,50 @@ def test_no_race_pace_from_the_ai_in_mode_reprise() -> None:
             ),
         ),
     )
-    race_pace = {**long_run(5000), "type": "race_pace", "intensity_ref": "GOAL"}
+    race_pace = {
+        **long_run(5000),
+        "type": "race_pace",
+        "blocks": blocks("race_pace", {"amount": 5000, "unit": "m"}, "GOAL"),
+    }
     out, _, _ = ask(api, *(reply(sessions=[race_pace]) for _ in range(3)))
     assert out == "GUARD_RECOVERY"
+
+
+def test_the_ai_may_restructure_a_seance_and_its_blocs_are_kept() -> None:
+    """Badr, 2026-12-31: the AI writes the whole structure, here a long run with an
+    easy start and a steadier end; the code only checks and resolves it."""
+    api = world()
+    structured = {
+        "date": SUNDAY.isoformat(),
+        "type": "long",
+        "blocks": [
+            {
+                "repeat": 1,
+                "steps": [
+                    {
+                        "kind": "warmup",
+                        "intensity_ref": "Z1",
+                        "amount": 600,
+                        "unit": "s",
+                    },
+                    {
+                        "kind": "active",
+                        "intensity_ref": "E",
+                        "amount": 9000,
+                        "unit": "m",
+                    },
+                ],
+            }
+        ],
+    }
+    out, llm, _ = ask(api, reply(sessions=[structured]))
+    assert out.startswith("proposal:")
+    assert '"kind": "active"' in llm.requests[0].prompt  # the current Blocs shown
+    (proposal,) = api.http.get("/pending-actions").json()["proposals"]
+    api.http.post(
+        f"/proposals/{proposal['id']}/confirmation",
+        json={"digest": proposal["digest"]},
+    )
+    warmup, work = sunday(api).blocks
+    assert isinstance(warmup, PlannedStep) and warmup.duration_s == 600
+    assert isinstance(work, PlannedStep) and work.distance_m == 9000

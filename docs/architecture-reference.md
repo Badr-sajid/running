@@ -88,14 +88,14 @@ Chaque décision indique l'AD du spine qui la porte.
 ### 2.4 Le LLM propose, le domaine valide (AD-7, AD-9)
 
 **Ce qui a été décidé.**
-- Claude produit seulement un **squelette** de Plan : date, type, volume, référence d'intensité et justification de chaque Séance. Le code construit les Blocs et résout les allures.
+- Claude produit chaque Séance : date, type, **structure complète en Blocs** (échauffement, travail, récupérations, retour au calme, répétitions), chacun avec une référence d'intensité, et une justification. Le code vérifie la structure, puis résout seulement les références en allures ou en FC ([ADR 0007](decisions/0007-seances-structurees-par-le-llm.md), depuis le 31/12/2026). Il ne construit lui-même qu'une structure simple : l'Épreuve, un type changé à la main sans l'IA, un Ajustement en footing.
 - Tout texte produit par le LLM passe par un **extracteur de nombres** unique : un nombre absent des faits fournis fait rejeter la sortie, avec 3 tentatives au plus.
 - La Méthode d'entraînement est choisie par une règle fixe, jamais par le LLM.
 
 **Pourquoi.**
 - La crédibilité (SM-5) : un seul chiffre inventé détruit la confiance.
-- Le coût et la latence (NFR-4, NFR-9) : un squelette coûte moins de tokens qu'un Plan complet.
-- La reproductibilité : deux Séances du même type ont toujours la même structure.
+- Le coût et la latence (NFR-4, NFR-9) : le LLM écrit des références, jamais des allures, donc une sortie courte et vérifiable.
+- La pertinence : chaque Séance est structurée pour son rôle dans la semaine, et non plus sur un modèle fixe par type.
 
 ### 2.5 Les cibles sont des plages résolues par le code (AD-8)
 

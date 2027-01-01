@@ -17,8 +17,10 @@ from running.domain.session import (
     Volume,
     VolumeUnit,
     build,
+    main_volume,
     planned_distance_m,
     planned_duration_s,
+    rescale,
     title,
 )
 
@@ -55,8 +57,8 @@ def footing(
 
 
 def shrunk(tx: Tx, athlete_id: UUID, w: StoredWorkout, cap_m: int) -> StoredWorkout:
-    """Same type and intensity, its volume lowered until the whole run fits the
-    cap: for a fast Séance the volume is the fast part only."""
+    """Same type and structure, its work lowered until the whole run fits the cap:
+    fewer repetitions or a shorter work Bloc, warm-up and cool-down kept."""
     plan = tx.plan(w.plan_id)
     assert plan is not None
     settings = _settings(tx, athlete_id, plan)
@@ -64,12 +66,12 @@ def shrunk(tx: Tx, athlete_id: UUID, w: StoredWorkout, cap_m: int) -> StoredWork
     # The ratio once, then step by step: never shorter than the cap asks for.
     amount = max(step, w.volume.amount * cap_m // max(w.distance_m, 1) // step * step)
     while True:
-        volume = Volume(amount, w.volume.unit)
-        blocks = build(w.kind, volume, w.ref, settings)
+        blocks = rescale(w.kind, w.blocks, Volume(amount, w.volume.unit), settings)
         distance = planned_distance_m(blocks, settings)
         if distance <= cap_m or amount <= step:
             break
         amount -= step
+    volume = main_volume(w.kind, blocks, settings)
     return replace(
         w,
         volume=volume,

@@ -162,6 +162,12 @@ def test_a_fast_seance_is_shortened_only_as_much_as_the_cap_asks() -> None:
             kind=SessionType.THRESHOLD,
             ref=IntensityRef.T,
             volume=Volume(8000, VolumeUnit.METRES),
+            blocks=build(
+                SessionType.THRESHOLD,
+                Volume(8000, VolumeUnit.METRES),
+                IntensityRef.T,
+                settings,
+            ),
             distance_m=total(8000),
         )
         cap = total(8000) * 3 // 4
