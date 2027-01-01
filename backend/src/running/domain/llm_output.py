@@ -215,7 +215,16 @@ def structure_numbers(drafts: tuple[DraftBlock, ...]) -> set[float]:
 
 # 4:25, 1:30:00, 12,5, 12.5, 42195, 10 — not the digit of Z2 or VO2max.
 NUMBER = re.compile(r"(?<![\w.,:])(\d+(?::\d{2}){1,2}|\d+(?:[.,]\d+)?)(?![\w:])")
+# « 12km », « 45min », « 3x10 », « 2min30 »: a number stuck to its unit counts too.
+GLUED = re.compile(r"(?<![\w.,:])\d[\w.,:×]*")
+ORDINAL = re.compile(r"(?<!\w)\d+(?:ers?|res?|nde?s?|e|è?mes?|ièmes?|èmes?)(?!\w)")
+UNIT_DIGIT = re.compile(r"(?<=[xX×hns])(?=\d)")  # x10, h05, min30, s5
 HOURS_MINUTES = re.compile(r"(?<![\w.,:])(\d+) ?h ?(\d{2})(?!\d)")
+
+
+def _unglued(found: re.Match[str]) -> str:
+    apart = re.sub(r"(?<=\d)(?=[^\W\d_]|×)", " ", found.group())
+    return UNIT_DIGIT.sub(" ", apart)
 
 
 def numbers(text: str) -> set[float]:
@@ -225,7 +234,8 @@ def numbers(text: str) -> set[float]:
     for h, m in HOURS_MINUTES.findall(text):
         out.add(float(int(h) * 60 + int(m)))
         out.add(float((int(h) * 60 + int(m)) * 60))
-    cleaned = HOURS_MINUTES.sub(" ", text)
+    cleaned = ORDINAL.sub(" ", HOURS_MINUTES.sub(" ", text))
+    cleaned = GLUED.sub(_unglued, cleaned)
     for token in NUMBER.findall(cleaned):
         if ":" in token:
             parts = [int(p) for p in token.split(":")]

@@ -154,9 +154,16 @@ def _save_status(
 
 
 def daily_sync_due(store: Store, clock: Clock, athlete_id: UUID) -> bool:
-    """True during the 03:00 hour of the athlete's local time (AD-20)."""
+    """True from 03:00 of the athlete's local time (AD-20) until a sync succeeds: a
+    server stopped or a source down at 03:00 is caught up in the next hours."""
     with store.transaction() as tx:
         profile = tx.profile(athlete_id)
+        status = tx.sync_status(athlete_id)
     if profile is None:
         return False
-    return clock.now().astimezone(ZoneInfo(profile.timezone)).hour == DAILY_HOUR
+    now = clock.now().astimezone(ZoneInfo(profile.timezone))
+    if now.hour < DAILY_HOUR:
+        return False
+    due_at = now.replace(hour=DAILY_HOUR, minute=0, second=0, microsecond=0)
+    last = status.last_sync_at if status else None
+    return last is None or last < due_at

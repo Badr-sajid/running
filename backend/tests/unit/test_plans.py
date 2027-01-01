@@ -14,6 +14,7 @@ from running.application.plans import (
     PlanError,
     abandon,
     accept,
+    chrono_check,
     create_goal,
     plan_detail,
     plan_state,
@@ -358,6 +359,56 @@ def test_a_seance_refused_by_the_calendar_lets_the_others_leave() -> None:
     assert [r["workout_id"] for r in world.m.outbox if not r["sent_at"]] == [bad]
     status = world.m.publication[ATHLETE]
     assert status.ok is False and status.code == "INTERVALS_REFUSED"
+
+
+def test_a_seance_that_cannot_be_written_lets_the_others_leave() -> None:
+    world = World()
+    world.accept(world.proposed())
+    bad = world.m.outbox[0]["workout_id"]
+    world.m.workouts[bad] = replace(world.m.workouts[bad], blocks=())
+    calendar = InMemoryCalendar()
+    sent = publish_pending(world.store, lambda: calendar, world.clock, ATHLETE, True)
+    assert sent == 19 and bad not in calendar.workouts
+    status = world.m.publication[ATHLETE]
+    assert status.ok is False and status.code == "WORKOUT_INVALID"
+
+
+def test_an_active_plan_pins_the_corrected_threshold() -> None:
+    world = World()
+    active = world.accept(world.proposed())
+    correct_threshold(world.store, world.clock, ATHLETE, 240)
+    pinned = world.m.plans[active.id][1].pace_threshold_id
+    newest = next(v for v in world.m.thresholds[ATHLETE] if v.id == pinned)
+    assert newest.s_per_km == 240
+
+
+def test_a_gap_effort_is_never_a_chrono() -> None:
+    world = World()
+    day = TODAY - timedelta(20)
+    world.facts.efforts = [
+        BestEffort("i1", day, 10000, 3000, "real"),
+        BestEffort("i1", day, 10000, 2640, "gap"),
+    ]
+    found = chrono_check(
+        world.store,
+        world.facts,
+        world.clock,
+        ATHLETE,
+        10000,
+        2700,
+        TODAY + timedelta(60),
+    )
+    assert found.record is not None and found.record.time_s == 3000
+
+
+def test_a_new_plan_takes_the_place_of_the_seance_of_today_too() -> None:
+    world = World()
+    old = world.accept(world.proposed())
+    workouts = [w for w in world.m.workouts.values() if w.plan_id == old.id]
+    first = min(workouts, key=lambda w: w.day)
+    world.m.workouts[first.id] = replace(first, day=TODAY)
+    world.accept(world.proposed(), replace_active=True)
+    assert world.m.workouts[first.id].status is WorkoutStatus.CANCELLED
 
 
 def test_a_job_that_cannot_be_queued_fails_the_plan_which_can_be_retried() -> None:

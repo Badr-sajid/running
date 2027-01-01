@@ -1,5 +1,6 @@
 """Story 4.1: attach_runs with the fakes, from received runs to réalisée (AD-22)."""
 
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -95,3 +96,15 @@ def test_the_trial_reset_is_refused_while_publication_is_on() -> None:
     with pytest.raises(TrialResetRefused):
         reset_trial_state(world.store, world.facts, world.clock, ATHLETE, True)
     assert ATHLETE in world.m.profiles
+
+
+def test_a_run_received_late_makes_a_missed_seance_done() -> None:
+    """Marked missed in the night, its run arrives in the morning (AD-21)."""
+    world, w = active_world()
+    world.m.workouts[w.id] = replace(w, status=WorkoutStatus.MISSED)
+    at = datetime(w.day.year, w.day.month, w.day.day, 18, 0)
+    world.facts.received = [received("late", at, w.distance_m)]
+    assert attach(world) == 1
+    (a,) = world.m.attachments.values()
+    assert (a.workout_id, a.status) == (w.id, AttachmentStatus.CONFIRMED)
+    assert world.m.workouts[w.id].status is WorkoutStatus.DONE

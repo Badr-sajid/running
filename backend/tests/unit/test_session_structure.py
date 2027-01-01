@@ -29,6 +29,7 @@ from running.domain.session import (
     resolve,
     standard,
     title,
+    to_published,
     with_ref,
 )
 from running.domain.workout import StepKind
@@ -174,3 +175,33 @@ def test_without_the_ai_another_intensity_keeps_the_structure() -> None:
     assert [s.ref for s in fractions.steps] == [R.R, R.Z1]
     with pytest.raises(InvalidSkeleton):
         with_ref(SessionType.INTERVAL, blocks, R.T, SETTINGS)
+
+
+def test_a_repetition_cut_to_one_leaves_its_steps_and_stays_publishable() -> None:
+    """One repetition is no repetition: the calendar refuses it (revue, bug 1)."""
+    short = (
+        DraftBlock(1, (step(StepKind.WARMUP, R.Z2, 1200),)),
+        DraftBlock(
+            2,
+            (step(StepKind.ACTIVE, R.T, 2000, M), step(StepKind.RECOVERY, R.Z1, 120)),
+        ),
+    )
+    blocks = resolve(SessionType.THRESHOLD, short, SETTINGS)
+    cut = rescale(SessionType.THRESHOLD, blocks, Volume(2000, M), SETTINGS)
+    assert all(isinstance(b, PlannedStep) for b in cut) and len(cut) == 3
+    assert len(to_published(cut)) == 3
+    # A Séance stored before the fix leaves too.
+    repeat = next(b for b in blocks if isinstance(b, PlannedRepeat))
+    assert len(to_published((replace(repeat, count=1),))) == 2
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"),
+    [(45, "45 s"), (90, "1 min 30"), (150, "2 min 30"), (180, "3 min"), (1000, "17")],
+)
+def test_a_fraction_is_named_to_the_second(seconds: int, text: str) -> None:
+    drafts = (DraftBlock(5, (step(StepKind.ACTIVE, R.I, seconds),)),)
+    blocks = resolve(SessionType.INTERVAL, drafts, SETTINGS)
+    volume = main_volume(SessionType.INTERVAL, blocks, SETTINGS)
+    name = title(SessionType.INTERVAL, volume, blocks)
+    assert f"5 × {text}" in name

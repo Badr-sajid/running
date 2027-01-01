@@ -8,6 +8,7 @@ retries transient errors itself. Prompts are never logged (NFR4).
 import time
 
 import anthropic
+import httpx2
 
 from running.application.ports.llm import LlmReply, LlmRequest, LlmUnavailable
 
@@ -57,6 +58,13 @@ class AnthropicLlm:
             ) from error
         except anthropic.APIConnectionError as error:
             raise LlmUnavailable("LLM_UNREACHABLE", "API injoignable") from error
+        except anthropic.APIError as error:
+            raise LlmUnavailable("LLM_ERROR", "erreur de l'API") from error
+        # Once the answer streams, the SDK lets the errors of httpx2 through.
+        except httpx2.TimeoutException as error:
+            raise LlmUnavailable("LLM_TIMEOUT", "délai dépassé") from error
+        except httpx2.HTTPError as error:
+            raise LlmUnavailable("LLM_UNREACHABLE", "connexion coupée") from error
         usage = message.usage
         text = None
         if message.stop_reason not in ("refusal", "max_tokens"):

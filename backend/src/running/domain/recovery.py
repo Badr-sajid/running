@@ -50,6 +50,23 @@ def recent_break(run_days: Iterable[date], today: date, p: Parameters) -> Break 
     return None
 
 
+def comeback_of(
+    accepted_on: date, run_days: Iterable[date], p: Parameters
+) -> date | None:
+    """The first Course after the break of a Mode Reprise accepted on that day: run
+    at most `stop_days` before the acceptance, or after it (AD-28)."""
+    days = sorted(set(run_days))
+    gap = timedelta(days=p.stop_days)
+    return min(
+        (
+            b
+            for a, b in zip(days, days[1:], strict=False)
+            if b - a >= gap and b > accepted_on - gap
+        ),
+        default=None,
+    )
+
+
 def recovery_end_on(marks: Marks, p: Parameters) -> date:
     """The first day D with D − 30 days after the last run before the break and
     D at least `recovery_min_days` after the comeback (AD-28)."""
@@ -80,14 +97,16 @@ def _monday(day: date) -> date:
 def marks_for(
     brk: Break, done: Sequence[DoneRun], first_day: date, p: Parameters
 ) -> Marks:
-    """The last normal week before the break: the last complete ISO week up to the
-    last run, skipping a light one (at most `light_week_pct` of the week before)."""
+    """The last normal week before the break: the last ISO week over by the last run,
+    skipping a light one (at most `light_week_pct` of the week before). The week the
+    break cut short only serves when there is no other."""
     weeks: dict[date, list[int]] = {}
     for r in done:
         if r.day <= brk.last_run_before:
             weeks.setdefault(_monday(r.day), []).append(r.distance_m)
     chosen = _monday(brk.last_run_before)
-    for monday in sorted(weeks, reverse=True):
+    complete = [w for w in weeks if w + timedelta(days=6) <= brk.last_run_before]
+    for monday in sorted(complete or weeks, reverse=True):
         before = weeks.get(monday - timedelta(days=7))
         if before and sum(weeks[monday]) * 100 <= sum(before) * p.light_week_pct:
             continue
@@ -109,11 +128,27 @@ def first_week(marks: Marks) -> date:
     return start if start.weekday() == 0 else _monday(start) + timedelta(days=7)
 
 
+def first_periods(marks: Marks, p: Parameters) -> tuple[tuple[date, date, int], ...]:
+    """(start, end, metres at most): the days before the first complete week, capped
+    in proportion, then that week (AD-28)."""
+    week = first_week(marks)
+    cap = marks.last_normal_week_volume_m * p.recovery_volume_pct // 100
+    days_before = (week - marks.started_on).days
+    return (
+        (marks.started_on, week, cap * days_before // 7),
+        (week, week + timedelta(days=7), cap),
+    )
+
+
 def check(
-    marks: Marks, planned: Sequence[PlannedSession], p: Parameters
+    marks: Marks,
+    planned: Sequence[PlannedSession],
+    p: Parameters,
+    done: Sequence[DoneRun] = (),
 ) -> list[Violation]:
-    """Half the last normal week, the first Séance no longer than its longest run,
-    and no race pace before the end of the mode, the Épreuve aside (AD-8)."""
+    """Half the last normal week, the Courses run since the comeback included, the
+    first Séance no longer than its longest run, and no race pace before the end of
+    the mode, the Épreuve aside (AD-8)."""
     out: list[Violation] = []
     others = sorted(
         (s for s in planned if s.kind is not SessionType.RACE), key=lambda s: s.day
@@ -128,21 +163,17 @@ def check(
                 others[0].day,
             )
         )
-    week = first_week(marks)
-    cap = marks.last_normal_week_volume_m * p.recovery_volume_pct // 100
-    days_before = (week - marks.started_on).days
-    for start, end, limit in (
-        (marks.started_on, week, cap * days_before // 7),
-        (week, week + timedelta(days=7), cap),
-    ):
-        volume = sum(s.distance_m for s in others if start <= s.day < end)
-        if end > start and volume > limit:
+    for start, end, limit in first_periods(marks, p):
+        coming = sum(s.distance_m for s in others if start <= s.day < end)
+        run = sum(r.distance_m for r in done if start <= r.day < end)
+        if coming and coming + run > limit:
+            already = f", dont {km(run)} déjà courus" if run else ""
             out.append(
                 Violation(
                     Guard.WEEKLY_VOLUME,
-                    f"Reprise : {km(volume)} la première semaine, au-delà de "
-                    f"{p.recovery_volume_pct} % de ta dernière semaine normale "
-                    f"({km(limit)}).",
+                    f"Reprise : {km(coming + run)} la première semaine{already}, "
+                    f"au-delà de {p.recovery_volume_pct} % de ta dernière semaine "
+                    f"normale ({km(limit)}).",
                     start,
                 )
             )

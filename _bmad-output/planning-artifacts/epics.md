@@ -218,7 +218,7 @@ NFR10 : **Hiérarchie des données.** Seules l'allure GPS, la FC en effort stabl
 - AR58 : **Réestimation unique à la sortie du Mode Reprise** (AD-28) : livrée dans l'epic 7, avec la proposition associée. L'epic 8 ajoute les déclencheurs automatiques.
 - AR59 : **Publication désactivée sur le VPS jusqu'au lancement**, hors Séance de test de l'epic 1, car un athlète n'a qu'un seul compte intervals.icu. Les essais de publication se font depuis le Mac, sur le compte de test.
 - AR60 : **Procédure de lancement en fin d'epic 4** : effacer l'état d'essai, relancer l'estimation du Seuil d'allure (elle ne repart pas seule, l'import étant déjà fini), valider le Profil, puis activer la publication.
-- AR61 : **Règle d'usage affichée au lancement**, tant que les epics 6 et 7 ne sont pas livrés : malade, annuler les Séances ; blessé, arrêter le Plan.
+- AR61 : **Règle d'usage affichée au lancement**, tant que les epics 6 et 7 ne sont pas livrés : malade, annuler les Séances ; blessé, arrêter le Plan. Depuis, elle renvoie vers « Empêchement ».
 - AR62 : **Condition de la pause (précise AR52)** : à la fin ou à l'arrêt du premier Plan, après au moins 2 semaines courues ; sinon, un autre Plan est d'abord lancé.
 - AR63 : **Limite du jugement du Plan (précise AR48)** : après 3 corrections sans Plan jugé crédible, l'approche de génération est revue avec Badr.
 - AR64 : **Lancement après le marathon d'avril 2027 et la récupération** : la préparation suit l'ancienne méthode. D'ici là, les séances structurées de Badr alimentent le rejeu du Feedback (AR49).
@@ -1051,9 +1051,9 @@ So that aucun Plan dangereux ne me soit proposé.
 
 **Given** un Plan candidat
 **When** les garde-fous s'exécutent
-**Then** ils couvrent plafond de 110 % par sortie, volume hebdomadaire et préférences du Profil, nombre maximal de Séances compris (FR5, AR36).
+**Then** ils couvrent plafond de 115 % par sortie (paramètre, ADR 0005), volume hebdomadaire et préférences du Profil, nombre maximal de Séances compris (FR5, AR36).
 
-**Given** une Séance à 110 % exactement de la plus longue des 30 jours précédents, puis une autre juste au-dessus
+**Given** une Séance à 115 % exactement de la plus longue des 30 jours précédents, puis une autre juste au-dessus
 **When** elles sont vérifiées
 **Then** la première passe et la seconde est refusée, avec le nom du garde-fou et l'écart.
 
@@ -1851,7 +1851,7 @@ So that je puisse lever le pied moi-même.
 **Acceptance Criteria:**
 
 **Given** une sortie longue manquée
-**When** une Séance des 7 prochains jours dépasse alors 110 %
+**When** une Séance des 7 prochains jours dépasse alors 115 %
 **Then** elle porte ⚠️ et l'écart en une ligne, sans proposition (FR18).
 
 **Given** une Séance qui ne dépasse plus le plafond
@@ -2025,7 +2025,7 @@ So that je coure enfin un Plan créé par mon application.
 **Given** le premier Plan de 4 semaines accepté
 **When** il est publié
 **Then** sa première Séance arrive sur ma montre
-**And** la règle d'usage « malade : annuler, blessé : arrêter » est affichée (AR61).
+**And** la règle d'usage est affichée (AR61) : « malade : annuler, blessé : arrêter » au lancement, puis, depuis les epics 6 et 7, « Malade ou blessé : passe par « Empêchement », ton plan s'adapte ».
 
 ### Story 4.17: Visualiser ma Course
 

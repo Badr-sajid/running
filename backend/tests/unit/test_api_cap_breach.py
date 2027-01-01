@@ -9,7 +9,8 @@ from support.fake_athletes import ATHLETE_ID, FixedClock
 from unit.test_api_attachment_answer import TUESDAY, active, first_workout
 from unit.test_api_sick import ran_before
 
-from running.application import adjust, cap_breach
+from running.application import adjust, cap_breach, cap_warning
+from running.application.parameters import set_run_cap
 from running.application.plans import _settings
 from running.domain.intensity import IntensityRef
 from running.domain.plan import WorkoutStatus
@@ -177,3 +178,16 @@ def test_a_fast_seance_is_shortened_only_as_much_as_the_cap_asks() -> None:
     # The first 100 m step under the cap, from the ratio down: no second ratio.
     fits = next(m for m in range(ratio, 0, -100) if total(m) <= cap)
     assert smaller.volume.amount == fits
+
+
+def test_the_warning_reads_the_cap_pinned_by_the_plan() -> None:
+    """A cap changed in the settings serves the next Plan only (AD-11)."""
+    api = breached()
+    before = cap_warning.plan_cap_warnings(
+        api.store, api.facts, FixedClock(), ATHLETE_ID
+    )
+    set_run_cap(api.store, FixedClock(), ATHLETE_ID, 130)
+    assert before
+    assert before == cap_warning.plan_cap_warnings(
+        api.store, api.facts, FixedClock(), ATHLETE_ID
+    )

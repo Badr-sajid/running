@@ -563,9 +563,11 @@ def rescale(
     for b in blocks:
         if isinstance(b, PlannedRepeat):
             if any(_is_main(kind, s, ref) for s in b.steps):
-                out.append(
-                    replace(b, count=max(1, min(MAX_REPEAT, round(b.count * factor))))
-                )
+                count = max(1, min(MAX_REPEAT, round(b.count * factor)))
+                if count == 1:  # a repetition runs at least twice: its steps alone
+                    out.extend(b.steps)
+                else:
+                    out.append(replace(b, count=count))
             else:
                 out.append(b)
         else:
@@ -738,6 +740,9 @@ def _amount_text(metres: int | None, seconds: int | None) -> str:
     assert seconds is not None
     if seconds < 90:  # a hill, a stride, a 30/30
         return f"{seconds} s"
+    minutes, rest = divmod(seconds, 60)
+    if rest and seconds < 600:  # a fraction to the second, « 1 min 30 »
+        return f"{minutes} min {rest:02d}"
     return f"{round(seconds / 60)} min"
 
 
@@ -777,12 +782,15 @@ def title(
 def to_published(blocks: tuple[PlannedBlock, ...]) -> tuple[Step | Repeat, ...]:
     """Blocs as published: pace in absolute s/km, heart rate in intervals.icu zones
     (AD-8, ADR 0003)."""
-    return tuple(
-        Repeat(block.count, tuple(_published(s) for s in block.steps))
-        if isinstance(block, PlannedRepeat)
-        else _published(block)
-        for block in blocks
-    )
+    out: list[Step | Repeat] = []
+    for block in blocks:
+        if isinstance(block, PlannedStep):
+            out.append(_published(block))
+        elif block.count == 1:  # kept by an edit made before 2027-01-01
+            out.extend(_published(s) for s in block.steps)
+        else:
+            out.append(Repeat(block.count, tuple(_published(s) for s in block.steps)))
+    return tuple(out)
 
 
 def _published(step: PlannedStep) -> Step:

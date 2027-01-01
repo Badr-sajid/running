@@ -409,6 +409,11 @@ def run_ai_edit(
                 log(call_log(request, attempt, reply, "REJECTED", p.eur_per_usd))
                 errors = [str(bad)]
                 continue
+            except KeyError, TypeError, AttributeError:
+                # Valid JSON of another shape: one attempt, never a crash (AD-7).
+                log(call_log(request, attempt, reply, "REJECTED", p.eur_per_usd))
+                errors = ["Réponse incomplète : respecte le schéma JSON."]
+                continue
             blocking = _blocking(tx, facts, clock, athlete_id, after)
             if blocking:
                 log(call_log(request, attempt, reply, "GUARD", p.eur_per_usd))

@@ -45,7 +45,7 @@ dc exec worker printenv PUBLICATION_ENABLED          # true
    à partir de laquelle la génération redevient possible (AR54) : attends ce jour.
 3. Relis le Plan proposé, puis « Valider le plan ». La règle d'usage s'affiche
    au-dessus du bouton, puis sur le Plan actuel (AR61) :
-   **malade : annule les séances ; blessé : arrête le plan.**
+   **malade ou blessé : passe par « Empêchement », ton plan s'adapte.**
 4. Synchro → Publication : ✅ en moins d'une minute ; la première Séance apparaît
    dans le calendrier intervals.icu, puis sur la montre après son envoi par HealthFit (comme en story 1.5).
 

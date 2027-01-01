@@ -101,12 +101,12 @@ test('a proposed Plan is reviewed week by week, then accepted', async () => {
   expect(week.getAttribute('aria-expanded')).toBe('false')
   expect(screen.getByRole('button', { name: 'Valider le plan' })).toBeDefined() // still in reach
   // The usage rule above the button, then on the Plan actuel (AR61).
-  expect(screen.getByText('Malade : annule les séances. Blessé : arrête le plan.')).toBeDefined()
+  expect(screen.getByText('Malade ou blessé : passe par « Empêchement », ton plan s’adapte.')).toBeDefined()
 
   fireEvent.click(screen.getByRole('button', { name: 'Valider le plan' }))
   expect(await screen.findByRole('heading', { name: 'Plan actuel' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Modifier' })).toBeDefined()
-  expect(screen.getByText('Malade : annule les séances. Blessé : arrête le plan.')).toBeDefined()
+  expect(screen.getByText('Malade ou blessé : passe par « Empêchement », ton plan s’adapte.')).toBeDefined()
   expect(postAcceptance).toHaveBeenCalledWith(expect.objectContaining({ body: { replace_active: false } }))
 })
 
@@ -608,6 +608,7 @@ test('after the Épreuve without its run, the Accueil waits for it', async () =>
   )
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'J’attends ta dernière course' })).toBeDefined()
+  expect(screen.getByText('Passée')).toBeDefined() // the Épreuve, no longer « Aujourd’hui »
   expect(screen.getByRole('button', { name: 'Rafraîchir' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Définir un objectif' })).toBeDefined()
 })
@@ -834,6 +835,14 @@ test('a revision to read names the Séances it does not keep, and the Plan can b
   vi.mocked(postAbandon).mockResolvedValue(answered({}))
   fireEvent.click(screen.getByRole('button', { name: 'Garder mon plan actuel' }))
   expect(postAbandon).toHaveBeenCalledWith(expect.objectContaining({ path: { plan_id: 'r1' } }))
+})
+
+test('a revision whose Plan stopped meanwhile says so instead of waiting', async () => {
+  await openCurrentPlan()
+  vi.mocked(postRevision).mockResolvedValue(answered({ plan_id: 'r1', job_id: 4, status: 'generating' }))
+  vi.mocked(getPlan).mockResolvedValue(answered(plan({ id: 'r1', status: 'abandoned', revises_id: 'p1', not_kept: [] })))
+  fireEvent.click(screen.getByRole('button', { name: 'Revoir le plan' }))
+  expect(await screen.findByText(/cette révision est abandonnée/)).toBeDefined()
 })
 
 test('a failed revision says why, and « Revenir au plan » changes nothing', async () => {

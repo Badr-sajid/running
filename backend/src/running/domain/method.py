@@ -127,6 +127,15 @@ def bands(
                 ("R", p.daniels_r_max_pct),
             )
             total = sum(x.duration_s for x in sessions)
+            easy = share.get("Z1", 0) + share.get("Z2", 0)
+            if share and easy * 100 < p.daniels_easy_min_pct:
+                out.append(
+                    _band(
+                        week,
+                        f"endurance (Z1-Z2) à {pct(easy, p.daniels_easy_min_pct)} du "
+                        f"temps, {p.daniels_easy_min_pct} % min",
+                    )
+                )
             for key, limit in limits:
                 if share.get(key, 0) * 100 > limit:
                     # In minutes too, so the next attempt knows how much to cut.

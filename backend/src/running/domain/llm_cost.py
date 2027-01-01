@@ -20,7 +20,11 @@ class Usage:
 
 
 def cost_usd(usage: Usage) -> float:
-    price_in, price_out, price_read, price_write = PRICES_USD[usage.model]
+    # The server-side fallback may answer with a model not listed here: the call is
+    # paid, so it is counted at the highest price rather than lost (NFR4).
+    price_in, price_out, price_read, price_write = PRICES_USD.get(
+        usage.model, max(PRICES_USD.values())
+    )
     return (
         usage.input_tokens * price_in
         + usage.output_tokens * price_out

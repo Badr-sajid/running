@@ -83,6 +83,11 @@ export default function Generating({ planId, onBack, backLabel }: Props) {
             <PrimaryButton onPress={retry}>Réessayer</PrimaryButton>
           )}
         </>
+      ) : data?.status === 'abandoned' ? (
+        <>
+          <p className="body">Ton Plan n’est plus en cours : cette révision est abandonnée.</p>
+          <PrimaryButton onPress={onBack}>Revenir</PrimaryButton>
+        </>
       ) : (
         <>
           <ol className="steps" aria-live="polite">

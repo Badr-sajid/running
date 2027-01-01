@@ -6,6 +6,7 @@ const SOURCE: Record<string, string> = {
   INTERVALS_QUOTA: 'quota intervals.icu atteint',
   INTERVALS_UNAVAILABLE: 'intervals.icu ne répond pas',
   INTERVALS_REFUSED: 'intervals.icu a refusé une Séance',
+  WORKOUT_INVALID: 'une Séance n’a pas pu être écrite, les autres sont parties',
   IMPORT_FAILED: 'erreur du serveur',
   SYNC_FAILED: 'le traitement de tes Courses a échoué',
 }

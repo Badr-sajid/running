@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from uuid import UUID, uuid7
 
 from running.application import adjust
-from running.application.calendar_day import today
+from running.application.calendar_day import local_day, today
 from running.application.parameters import current_parameters
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
@@ -116,7 +116,8 @@ def _recently_lightened(
         p.kind is ProposalKind.OVERLOAD
         and p.status is ProposalStatus.CONFIRMED
         and p.decided_at is not None
-        and (day - p.decided_at.date()).days < parameters.overload_light_days
+        and (day - local_day(tx, athlete_id, p.decided_at)).days
+        < parameters.overload_light_days
         for p in tx.proposals(athlete_id, open_only=False)
     )
 

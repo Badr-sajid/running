@@ -116,7 +116,9 @@ export default function Home({ me }: { me: Me }) {
                   said={
                     active.days_to_goal > 0
                       ? { text: `J-${active.days_to_goal}`, spoken: `dans ${active.days_to_goal} jours` }
-                      : { text: 'Aujourd’hui', spoken: 'aujourd’hui' }
+                      : active.days_to_goal === 0
+                        ? { text: 'Aujourd’hui', spoken: 'aujourd’hui' }
+                        : { text: 'Passée', spoken: 'passée' }
                   }
                 />
               </b>

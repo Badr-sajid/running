@@ -15,6 +15,7 @@ from support.fakes import (
 
 from running.application.history_import import Reader, run_batch, start_import
 from running.application.ports.source import SourceFailure
+from running.application.ports.store import SyncStatus
 from running.application.sync import daily_sync_due, run_sync
 from running.domain.runner_profile import RunnerProfile
 
@@ -98,8 +99,22 @@ def test_the_daily_sync_is_due_at_three_local_time() -> None:
         store, Clock(datetime(2026, 12, 27, 2, 15, tzinfo=UTC)), ATHLETE
     )
     assert not daily_sync_due(
-        store, Clock(datetime(2026, 12, 27, 3, 15, tzinfo=UTC)), ATHLETE
+        store, Clock(datetime(2026, 12, 27, 1, 45, tzinfo=UTC)), ATHLETE
     )
+
+
+def test_a_daily_sync_missed_at_three_is_caught_up_once() -> None:
+    store = FakeStore()
+    store.memory.profiles[ATHLETE] = RunnerProfile(
+        "", "", frozenset({"sun"}), "sun", (), "Europe/Paris"
+    )
+    later = Clock(datetime(2026, 12, 27, 7, 15, tzinfo=UTC))
+    evening = datetime(2026, 12, 26, 20, 0, tzinfo=UTC)
+    store.memory.sync[ATHLETE] = SyncStatus(False, "INTERVALS_UNAVAILABLE", evening)
+    assert daily_sync_due(store, later, ATHLETE)  # the server was down at 03:00
+    done = datetime(2026, 12, 27, 2, 5, tzinfo=UTC)  # 03:05 in Paris
+    store.memory.sync[ATHLETE] = SyncStatus(True, None, done)
+    assert not daily_sync_due(store, later, ATHLETE)
 
 
 def test_the_window_starts_a_week_before_the_last_successful_sync() -> None:

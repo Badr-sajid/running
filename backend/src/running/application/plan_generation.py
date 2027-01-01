@@ -28,7 +28,7 @@ from running.domain.plan_generation import (
     PreviousPlan,
     build_candidate,
 )
-from running.domain.recovery import recovery_end_on
+from running.domain.recovery import first_periods, recovery_end_on
 from running.domain.taper import taper_from, taper_weeks
 
 DAY_NAMES = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
@@ -203,7 +203,8 @@ def facts_text(inp: GenerationInput) -> str:
     ]
     if inp.method.method == "daniels":
         lines.append(
-            f"- par semaine, au plus {p.daniels_t_max_pct} % du temps en T (seuil), "
+            f"- par semaine, au moins {p.daniels_easy_min_pct} % du temps en "
+            f"endurance (Z1, Z2 ou E), au plus {p.daniels_t_max_pct} % en T (seuil), "
             f"{p.daniels_i_max_pct} % en I et {p.daniels_r_max_pct} % en R : pour "
             f"{weekly:.0f} km par semaine, environ {budget['T']} min de T, "
             f"{budget['I']} min de I et {budget['R']} min de R au plus."
@@ -238,6 +239,7 @@ def facts_text(inp: GenerationInput) -> str:
             f"(dernière course le {m.last_run_before.isoformat()}). Première "
             "semaine complète au plus "
             f"{m.last_normal_week_volume_m * p.recovery_volume_pct // 100} m, "
+            f"{_already_run(inp)}"
             "première séance au plus "
             f"{m.last_normal_week_longest_m} m, aucun bloc à allure de course "
             f"(GOAL) avant le {end.isoformat()}, l'Épreuve exceptée. Les allures "
@@ -253,6 +255,20 @@ def facts_text(inp: GenerationInput) -> str:
         lines += ["", "Consignes du coureur, de la plus ancienne à la plus récente :"]
         lines += [f"- {c}" for c in inp.instructions]
     return "\n".join(lines)
+
+
+def _already_run(inp: GenerationInput) -> str:
+    """What the runs since the comeback leave of the first week's volume (AD-28)."""
+    assert inp.recovery is not None
+    out = ""
+    for start, end, limit in first_periods(inp.recovery, inp.settings.parameters):
+        run = sum(r.distance_m for r in inp.done if start <= r.day < end)
+        if run and end > inp.first_day:
+            out += (
+                f"du {start.isoformat()} au {(end - timedelta(days=1)).isoformat()}, "
+                f"{run} m sont déjà courus : il reste {max(0, limit - run)} m, "
+            )
+    return out
 
 
 FEELING_WORDS = {"easy": "facile", "normal": "normal", "hard": "dur"}

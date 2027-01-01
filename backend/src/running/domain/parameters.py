@@ -65,6 +65,7 @@ class Parameters:
     method_weeks: int = 8  # mean of the last 8 weeks that were not light
     method_lookback_weeks: int = 12
     polarized_above_km: int = 70
+    daniels_easy_min_pct: int = 50  # « la majorité du temps en allure E » (AD-12)
     daniels_t_max_pct: int = 10
     daniels_i_max_pct: int = 8
     daniels_r_max_pct: int = 5

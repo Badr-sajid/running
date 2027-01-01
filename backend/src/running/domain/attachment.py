@@ -117,7 +117,12 @@ def _decide(
         AttachmentStatus.UNPLANNED,
         None,
     )
-    same_day = _on(workouts, run.day, (WorkoutStatus.PLANNED, WorkoutStatus.DONE))
+    # A missed Séance too: its run may arrive after the night's sync (AD-21).
+    same_day = _on(
+        workouts,
+        run.day,
+        (WorkoutStatus.PLANNED, WorkoutStatus.MISSED, WorkoutStatus.DONE),
+    )
     for w in same_day:
         held = holders.get(w.workout_id)
         if w.status is WorkoutStatus.DONE and held is None:

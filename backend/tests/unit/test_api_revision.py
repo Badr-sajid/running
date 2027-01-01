@@ -4,12 +4,13 @@ from dataclasses import replace
 from datetime import timedelta
 from uuid import UUID
 
-from support.fake_athletes import ATHLETE_ID
+from support.fake_athletes import ATHLETE_ID, FixedClock
 from unit.test_api_attachment_answer import active, first_workout
 from unit.test_plan_generation import INPUT
 
 from running.application import revision
 from running.application.plan_generation import facts_text
+from running.application.plans import stop_plan
 from running.application.ports.llm import LlmUnavailable
 from running.domain.plan import PlanStatus, WorkoutStatus
 
@@ -157,3 +158,21 @@ def test_under_4_weeks_neither_light_week_nor_intensity_band() -> None:
     assert "pas de semaine allégée" in facts_text(near)
     assert "Révision" in facts_text(replace(INPUT, revision=True))
     assert "Révision" not in facts_text(INPUT)
+
+
+def test_stopped_during_the_generation_the_revision_is_abandoned() -> None:
+    api = active()
+    plan_id = current_id(api)
+    rev = api.http.post("/revisions").json()["plan_id"]
+    stop_plan(api.store, api.jobs, FixedClock(), ATHLETE_ID, UUID(plan_id))
+    api.work(rev)
+    assert record(api, rev).status is PlanStatus.ABANDONED
+    assert api.http.get("/plan-state").json()["card"] != "proposed"
+
+
+def test_a_revision_waiting_goes_with_its_stopped_plan() -> None:
+    api = active()
+    plan_id = current_id(api)
+    rev = revised(api)
+    stop_plan(api.store, api.jobs, FixedClock(), ATHLETE_ID, UUID(plan_id))
+    assert record(api, rev).status is PlanStatus.ABANDONED
