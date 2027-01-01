@@ -13,7 +13,7 @@ from typing import Literal
 from uuid import UUID
 
 from running.application import adjust, cap_breach, edit_workout
-from running.application.calendar_day import today
+from running.application.calendar_day import local_day, today
 from running.application.plans import PlanError, _done, cancellable
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
@@ -537,7 +537,9 @@ def suspension(tx: Tx, athlete_id: UUID, plan_id: UUID) -> Suspension | None:
         if x.plan_id == plan_id and x.payload["severity"] != "light"
     ]
     if not pausing:
-        return Suspension("Plan mis en pause.", plan.created_at.date(), False)
+        return Suspension(
+            "Plan mis en pause.", local_day(tx, athlete_id, plan.created_at), False
+        )
     last = pausing[-1]
     serious = last.payload["severity"] == "serious"
     return Suspension(

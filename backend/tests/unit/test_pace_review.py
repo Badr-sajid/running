@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from support.fakes import ATHLETE, Clock, FakeFacts, FakeStore
 
 from running.application import pace_review, proposals
-from running.application.ports.facts import BestEffort
+from running.application.ports.facts import BestEffort, RunDay
 from running.domain.pace_threshold import Origin, ThresholdStatus, ThresholdVersion
 from running.domain.proposal import ProposalKind
 
@@ -158,3 +158,18 @@ def test_confirmed_the_new_threshold_is_in_force_with_its_reason():
     assert view.in_force.origin is Origin.BEST_EFFORT
     assert view.in_force.effective_from == TODAY
     assert view.history[0].reason.startswith("Nouveau meilleur effort.")
+
+
+def test_after_a_mode_reprise_the_efforts_from_before_the_break_are_left_out():
+    """Else the next review gives back the paces of before the break (AR58)."""
+    back = TODAY - timedelta(days=12)
+    store = store_with(300, back, Origin.RECOVERY)
+    facts = efforts()  # only the last one since the comeback
+    facts.run_days = [
+        RunDay(back - timedelta(days=20), 10000),
+        RunDay(back, 5000),
+        RunDay(TODAY - timedelta(days=7), 5000),
+    ]
+    assert not pace_review.review(store, facts, Clock(), ATHLETE)
+    normal = store_with(300, back)  # no Mode Reprise: the whole window
+    assert pace_review.review(normal, facts, Clock(), ATHLETE)

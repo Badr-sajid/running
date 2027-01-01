@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from running.application import plans, revision
-from running.application.calendar_day import today
+from running.application.calendar_day import local_day, today
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
@@ -34,7 +34,7 @@ def _since(tx: Tx, athlete_id: UUID, plan: PlanRecord) -> date:
         for r in tx.plans(athlete_id, frozenset({PlanStatus.REPLACED}))
         if r.revises_id == plan.id and r.activated_at is not None
     ]
-    return max(starts).date()
+    return local_day(tx, athlete_id, max(starts))
 
 
 def signal(tx: Tx, facts: DecisionFacts, clock: Clock, athlete_id: UUID) -> str | None:

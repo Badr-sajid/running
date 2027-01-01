@@ -8,6 +8,7 @@ from dataclasses import replace
 from datetime import timedelta
 from uuid import UUID
 
+from running.application import revision
 from running.application.calendar_day import today
 from running.application.ports.clock import Clock
 from running.application.ports.store import Store, Tx
@@ -57,6 +58,7 @@ def advance_calendar(store: Store, clock: Clock, athlete_id: UUID) -> int:
                 replace(plan, status=PlanStatus.FINISHED, ended_at=clock.now())
             )
             obsolete_for_plan(tx, athlete_id, plan.id)
+            revision.drop(tx, clock, athlete_id, plan.id)
             # The Bilan (AD-24) is asked for here from epic 5.
             changed += 1
     return changed
@@ -88,4 +90,5 @@ def _expire_suspended(tx: Tx, clock: Clock, athlete_id: UUID) -> int:
         return 0
     tx.save_plan(replace(plan, status=PlanStatus.CANCELLED, ended_at=clock.now()))
     obsolete_for_plan(tx, athlete_id, plan.id)
+    revision.drop(tx, clock, athlete_id, plan.id)
     return 1

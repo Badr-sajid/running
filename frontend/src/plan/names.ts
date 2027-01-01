@@ -51,9 +51,9 @@ export const STATUS_NAMES: Record<string, string | null> = {
   cancelled: 'annulée',
 }
 
-// Until the Mode Reprise and the adjustments exist (epics 6 and 7): the usage rule,
-// shown when the Plan is validated and while it runs (AR61).
-export const USAGE_RULE = 'Malade : annule les séances. Blessé : arrête le plan.'
+// The usage rule, shown when the Plan is validated and while it runs (AR61). Since the
+// epics 6 and 7, « Empêchement » adapts the Plan: nothing to cancel nor stop by hand.
+export const USAGE_RULE = 'Malade ou blessé : passe par « Empêchement », ton plan s’adapte.'
 
 // The named intensities of « Modifier à la main » (story 6.2): never a free value.
 export const REF_NAMES: Record<string, string> = {

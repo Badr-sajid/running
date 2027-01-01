@@ -215,7 +215,7 @@ def verify(candidate: Candidate, inp: GenerationInput) -> list[Violation]:
     out = check(list(inp.done), planned, inp.preferences, p, race_day)
     if inp.recovery is not None:
         out = [v for v in out if not recovery.unreferenced(v)]
-        out += recovery.check(inp.recovery, planned, p)
+        out += recovery.check(inp.recovery, planned, p, inp.done)
     start = None
     if race_day is not None:
         start = taper_from(race_day, inp.goal.distance_m, p)

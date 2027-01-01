@@ -5,6 +5,7 @@ order. Upserts and deletes are idempotent by external_id, so a row sent twice af
 a crash never makes a second event (story 3.12).
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from uuid import UUID
@@ -18,14 +19,23 @@ from running.application.ports.calendar import (
 from running.application.ports.clock import Clock
 from running.application.ports.jobs import Jobs
 from running.application.ports.store import Store
-from running.domain.plan import PlanStatus, PublicationStatus, WorkoutStatus
+from running.domain.plan import (
+    PlanStatus,
+    PublicationStatus,
+    StoredWorkout,
+    WorkoutStatus,
+)
 from running.domain.session import to_published
 from running.domain.workout import Workout
+
+log = logging.getLogger(__name__)
 
 BATCH = 1000  # a whole Plan replaced by another, in one run
 
 
 DISABLED = "PUBLICATION_DISABLED"
+# A Séance the app cannot write as a calendar event: a bug of ours, not an outage.
+INVALID = "WORKOUT_INVALID"
 
 
 @dataclass(frozen=True)
@@ -58,6 +68,20 @@ def mark_enabled(store: Store, clock: Clock, athlete_id: UUID) -> None:
             )
 
 
+def _event(workout: StoredWorkout) -> Workout:
+    try:
+        return Workout(
+            id=workout.id,
+            day=workout.day,
+            name=str(workout.snapshot.get("name", "Séance")),
+            blocks=to_published(workout.blocks),
+        )
+    except ValueError as error:
+        # One unreadable Séance never holds back the others (FR10).
+        log.exception("workout %s cannot be published", workout.id)
+        raise CalendarRefused(str(error), INVALID) from error
+
+
 def publish_pending(
     store: Store,
     calendar: Callable[[], Calendar],
@@ -84,14 +108,7 @@ def publish_pending(
         assert workout is not None
         try:
             if row.operation == "upsert" and workout.status is WorkoutStatus.PLANNED:
-                target.upsert(
-                    Workout(
-                        id=workout.id,
-                        day=workout.day,
-                        name=str(workout.snapshot.get("name", "Séance")),
-                        blocks=to_published(workout.blocks),
-                    )
-                )
+                target.upsert(_event(workout))
             else:
                 target.delete(workout.id)
         except CalendarUnavailable as error:

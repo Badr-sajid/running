@@ -13,7 +13,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 from running.application import plans
-from running.application.calendar_day import today
+from running.application.calendar_day import local_day, today
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
 from running.application.ports.jobs import Jobs
@@ -104,7 +104,7 @@ def not_kept(tx: Tx, revision: PlanRecord) -> list[str]:
     ]
 
 
-def staleness(tx: Tx, revision: PlanRecord) -> plans.Staleness | None:
+def staleness(tx: Tx, athlete_id: UUID, revision: PlanRecord) -> plans.Staleness | None:
     """Changed since its generation: an Imprévu, an Ajustement or a modification."""
     assert revision.revises_id is not None
     plan = tx.plan(revision.revises_id)
@@ -113,7 +113,8 @@ def staleness(tx: Tx, revision: PlanRecord) -> plans.Staleness | None:
             "PLAN_CHANGED",
             "Ton Plan n'est plus en cours : cette révision ne tient plus.",
         )
-    seen = digest(tx.workouts(plan.id), revision.created_at.date())
+    asked_on = local_day(tx, athlete_id, revision.created_at)
+    seen = digest(tx.workouts(plan.id), asked_on)
     if seen != revision.revises_digest:
         return plans.Staleness(
             "PLAN_CHANGED",
@@ -173,6 +174,15 @@ def apply(
     plans.settle_recovery(tx, athlete_id, revision, ThresholdStatus.CONFIRMED, clock)
     tx.save_plan(went_on)
     return went_on
+
+
+def drop(tx: Tx, clock: Clock, athlete_id: UUID, plan_id: UUID) -> None:
+    """Its Plan stopped or ended: a revision waiting to be read goes with it. One
+    being generated is dropped when its generation ends."""
+    for r in tx.plans(athlete_id, frozenset({PlanStatus.PROPOSED})):
+        if r.revises_id == plan_id:
+            tx.save_plan(replace(r, status=PlanStatus.ABANDONED, ended_at=clock.now()))
+            plans.settle_recovery(tx, athlete_id, r, ThresholdStatus.REJECTED, clock)
 
 
 def back_to_plan(store: Store, athlete_id: UUID, revision_id: UUID, now) -> None:

@@ -27,6 +27,7 @@ from running.domain.pace_threshold import (
 )
 from running.domain.parameters import Parameters
 from running.domain.plan import PlanStatus
+from running.domain.recovery import comeback_of
 
 WAITING = frozenset({PlanStatus.ACTIVE, PlanStatus.PROPOSED, PlanStatus.GENERATING})
 
@@ -62,6 +63,29 @@ def new_best(efforts: list[Effort], after: date, parameters: Parameters) -> bool
     return False
 
 
+def _window_days(
+    facts: DecisionFacts, versions: list[ThresholdVersion], day: date, p: Parameters
+) -> int:
+    """16 weeks, cut at the comeback of the last Mode Reprise: the efforts from
+    before the break would undo its detraining factor (AD-27, AR58)."""
+    accepted = max(
+        (
+            v.effective_from
+            for v in versions
+            if v.origin is Origin.RECOVERY
+            and v.status is ThresholdStatus.CONFIRMED
+            and v.effective_from is not None
+        ),
+        default=None,
+    )
+    if accepted is None:
+        return p.threshold_window_days
+    since = day - timedelta(days=p.threshold_window_days)
+    runs = [r.day for r in facts.runs(since) if r.day <= day]
+    back = comeback_of(accepted, runs, p)
+    return (day - back).days if back else p.threshold_window_days
+
+
 def review(store: Store, facts: DecisionFacts, clock: Clock, athlete_id: UUID) -> bool:
     """True when new paces were proposed."""
     with store.transaction() as tx:
@@ -81,7 +105,7 @@ def review(store: Store, facts: DecisionFacts, clock: Clock, athlete_id: UUID) -
         origin = Origin.PERIODIC
     else:
         return False
-    found = estimate(efforts, day, p, p.threshold_window_days)
+    found = estimate(efforts, day, p, _window_days(facts, versions, day, p))
     if not isinstance(found, Estimate):
         return False  # too few distances: the review waits for more runs
     reason = (

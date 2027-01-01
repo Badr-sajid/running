@@ -156,7 +156,9 @@ def _compute(
             )
         )
     efforts = [
-        Effort(e.distance_m, e.time_s, e.day) for e in facts.best_efforts(SINCE_EVER)
+        Effort(e.distance_m, e.time_s, e.day)
+        for e in facts.best_efforts(SINCE_EVER)
+        if e.basis == "real"  # a record is a time really run, never a GAP
     ]
     ctl = [
         d.ctl

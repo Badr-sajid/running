@@ -155,7 +155,7 @@ def publish_retry(timestamp: int) -> None:
 @tasks.periodic(cron="0 * * * *", periodic_id="daily_sync")
 @tasks.task(name="daily_sync", queue="lake")
 def daily_sync(timestamp: int) -> None:
-    """Every hour; the sync is queued only at 03:00 local time (AD-20)."""
+    """Every hour; the sync is queued once a day, from 03:00 local time (AD-20)."""
     s = _s()
     athlete = s.current_athlete()
     if daily_sync_due(s.store, s.clock, athlete):

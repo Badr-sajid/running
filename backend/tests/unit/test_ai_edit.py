@@ -228,3 +228,11 @@ def test_the_ai_may_restructure_a_seance_and_its_blocs_are_kept() -> None:
     warmup, work = sunday(api).blocks
     assert isinstance(warmup, PlannedStep) and warmup.duration_s == 600
     assert isinstance(work, PlannedStep) and work.distance_m == 9000
+
+
+def test_an_answer_of_another_shape_costs_an_attempt_never_a_crash() -> None:
+    api = world()
+    bad = json.dumps({"scope": "ok", "week": 1, "why": "x"})  # no sessions
+    worse = reply(sessions=["lundi"])
+    out, llm, _ = ask(api, bad, worse, reply(sessions=[long_run(9000)]))
+    assert out.startswith("proposal:")

@@ -159,6 +159,7 @@ def test_a_race_shows_its_chrono_and_records_are_kept() -> None:
     world.facts.efforts = [
         BestEffort("old", ordered[0].day - timedelta(days=60), 5000, 1300, "real"),
         BestEffort("race", race.day, 5000, 1250, "real"),
+        BestEffort("race", race.day, 5000, 1100, "gap"),  # never a real time
     ]
     at(world, race.day + timedelta(days=1))
     attach(world)

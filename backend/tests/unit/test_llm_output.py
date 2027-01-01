@@ -161,3 +161,29 @@ def test_the_llm_names_a_format_that_fits_the_type() -> None:
     with pytest.raises(RejectedOutput) as unknown:
         parse_skeleton(reply(format="marche"), FIRST, LAST)
     assert unknown.value.code == "MALFORMED"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["cours 99km", "tiens 77min", "fais 9x10", "99×1000m", "à 99km/h", "99min30"],
+)
+def test_a_number_stuck_to_its_unit_is_checked_too(text: str) -> None:
+    with pytest.raises(RejectedOutput):
+        check_numbers([text], set())
+
+
+@pytest.mark.parametrize("text", ["en Z2", "la VO2max", "ta 2e semaine", "le 1er bloc"])
+def test_a_name_or_a_rank_is_no_number(text: str) -> None:
+    assert numbers(text) == set()
+
+
+def test_a_stuck_number_reads_like_a_spaced_one() -> None:
+    for stuck, spaced in [
+        ("12km", "12 km"),
+        ("45min", "45 min"),
+        ("3x10", "3 x 10"),
+        ("5×1000m", "5 × 1000 m"),
+        ("4:25/km", "4:25 /km"),
+        ("2min30", "2 min 30"),
+    ]:
+        assert numbers(stuck) == numbers(spaced) != set(), stuck

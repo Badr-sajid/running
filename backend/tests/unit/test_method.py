@@ -102,3 +102,11 @@ def test_a_light_week_is_at_most_75_percent_and_comes_every_3_or_4_weeks() -> No
 def test_the_intensity_allowed_per_week_is_computed_before_generation() -> None:
     # 5 h a week in Daniels: T 30 min, I 24 min, R 15 min
     assert intensity_budget(18000, Method.DANIELS, P) == {"T": 30, "I": 24, "R": 15}
+
+
+def test_daniels_keeps_most_of_the_time_easy() -> None:
+    steady = planned_week(MON, 40000, {"Z2": 3000, "Z3": 6000})
+    (violation,) = bands([steady], Method.DANIELS, 265, P)
+    assert "endurance (Z1-Z2) à 33 % du temps, 50 % min" in violation.message
+    half = planned_week(MON, 40000, {"Z2": 4500, "Z3": 4500})
+    assert bands([half], Method.DANIELS, 265, P) == []

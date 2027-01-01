@@ -25,6 +25,7 @@ from running.domain.recovery import (
     Break,
     Marks,
     check,
+    comeback_of,
     factor_pct,
     marks_for,
     recent_break,
@@ -302,3 +303,32 @@ def test_with_the_protections_off_a_long_stop_does_not_refuse_the_plan() -> None
         ).status_code
         == 202
     )
+
+
+def test_the_week_cut_by_the_break_is_not_the_last_normal_one() -> None:
+    full = week(D - timedelta(42), 8, 10, 8, 14)
+    full = [replace(r, day=D - timedelta(42 - 2 * i)) for i, r in enumerate(full)]
+    cut = week(D - timedelta(35), 12, 12, 9)  # 33 km by Wednesday, then nothing
+    marks = marks_for(Break(D - timedelta(33), None), full + cut, D, P)
+    assert marks.last_normal_week_start == D - timedelta(42)
+    assert marks.last_normal_week_volume_m == 40000
+    alone = marks_for(Break(D - timedelta(33), None), cut, D, P)
+    assert alone.last_normal_week_start == D - timedelta(35)  # no other week
+
+
+def test_the_runs_since_the_comeback_count_in_the_first_week() -> None:
+    m = Marks(D, D - timedelta(20), D - timedelta(28), 40000, 14000)
+    coming = [planned(D + timedelta(4), 6000)]
+    done = [DoneRun(D, 8000), DoneRun(D + timedelta(1), 7000)]
+    assert check(m, coming, P, done[:1]) == []
+    (violation,) = check(m, coming, P, done)
+    assert violation.guard is Guard.WEEKLY_VOLUME
+    assert "15 km déjà courus" in violation.message
+    assert check(m, [], P, [DoneRun(D, 30000)]) == []  # nothing left to change
+
+
+def test_the_comeback_of_a_mode_reprise_is_found_in_the_runs() -> None:
+    runs = [D - timedelta(60), D - timedelta(40), D - timedelta(38), D]
+    assert comeback_of(D - timedelta(39), runs, P) == D - timedelta(40)
+    assert comeback_of(D - timedelta(42), runs, P) == D - timedelta(40)
+    assert comeback_of(D - timedelta(39), runs[:1], P) is None

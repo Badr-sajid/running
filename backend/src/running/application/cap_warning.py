@@ -6,7 +6,6 @@ from uuid import UUID
 
 from running.application.calendar_day import today
 from running.application.feelings import hidden
-from running.application.parameters import current_parameters
 from running.application.ports.clock import Clock
 from running.application.ports.facts import DecisionFacts
 from running.application.ports.store import Store
@@ -22,7 +21,9 @@ def plan_cap_warnings(
         if not active:
             return {}
         day = today(tx, clock, athlete_id)
-        _, p = current_parameters(tx, athlete_id, clock.now())
+        # The version the Plan pins (AD-11), as « Plafond dépassé » reads it.
+        p = tx.parameters(active[0].parameter_set_id)
+        assert p is not None
         waiting = hidden(tx, athlete_id).activity_ids
         races = {
             a.icu_activity_id
