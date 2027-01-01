@@ -219,9 +219,9 @@ NFR10 : **Hiérarchie des données.** Seules l'allure GPS, la FC en effort stabl
 - AR59 : **Publication désactivée sur le VPS jusqu'au lancement**, hors Séance de test de l'epic 1, car un athlète n'a qu'un seul compte intervals.icu. Les essais de publication se font depuis le Mac, sur le compte de test.
 - AR60 : **Procédure de lancement en fin d'epic 4** : effacer l'état d'essai, relancer l'estimation du Seuil d'allure (elle ne repart pas seule, l'import étant déjà fini), valider le Profil, puis activer la publication.
 - AR61 : **Règle d'usage affichée au lancement**, tant que les epics 6 et 7 ne sont pas livrés : malade, annuler les Séances ; blessé, arrêter le Plan. Depuis, elle renvoie vers « Empêchement ».
-- AR62 : **Condition de la pause (précise AR52)** : à la fin ou à l'arrêt du premier Plan, après au moins 2 semaines courues ; sinon, un autre Plan est d'abord lancé.
+- AR62 : **Condition de la pause (précise AR52)** : après environ 3 semaines d'usage du premier Plan (jalon 1 du PRD §10), 2 semaines courues au moins ; s'il s'arrête avant, un autre Plan est d'abord lancé. Le Plan continue pendant la pause. Modifiée le 01/01/2027.
 - AR63 : **Limite du jugement du Plan (précise AR48)** : après 3 corrections sans Plan jugé crédible, l'approche de génération est revue avec Badr.
-- AR64 : **Lancement après le marathon d'avril 2027 et la récupération** : la préparation suit l'ancienne méthode. D'ici là, les séances structurées de Badr alimentent le rejeu du Feedback (AR49).
+- AR64 : **Lancement sans attendre avril 2027** : le semi-marathon de fin avril remplace le marathon, et le premier Plan de l'application le prépare dès janvier (PRD §21). Modifiée le 01/01/2027.
 - AR65 : **Epic 4 ordonné en deux temps** : d'abord les stories indispensables au lancement, puis celles de confort (graphes, tendances), livrables après.
 - AR66 : **Rejeu dans l'ordre chronologique (précise AR49)** : Badr note aussi la répétition d'un avis à l'autre.
 - AR67 : **Suivi de SM-2 pendant le premier Plan** : chaque recours à une IA externe ou à Strava est noté, puis examiné pendant la pause (AR52).
@@ -229,7 +229,7 @@ NFR10 : **Hiérarchie des données.** Seules l'allure GPS, la FC en effort stabl
 - AR69 : **Séance de test unique, republiée pour trois cas (OQ-4, epic 1)** : seuil d'allure d'intervals.icu renseigné, vide, puis périmé. Badr change ce seuil à la main, un jour sans séance prévue à la montre, puis remet sa valeur d'origine. La Séance est ensuite supprimée. Précise AR42.
 - AR70 : **Essai de génération avant tout écran (début de l'epic 3)** : un script, un profil synthétique et les vrais garde-fous mesurent le taux de réussite en 3 tentatives, la durée et le coût.
 - AR71 : **OQ-2 mesuré sur le VPS (epic 1)**, pas seulement sur le Mac, dont la durée d'une synchro.
-- AR72 : **Inventaire des Courses structurées pendant OQ-5 (epic 1)** : nombre et correspondance entre laps et Blocs. S'il en manque pour le rejeu (AR49), les séances de préparation au marathon complètent.
+- AR72 : **Inventaire des Courses structurées pendant OQ-5 (epic 1)** : nombre et correspondance entre laps et Blocs. S'il en manque pour le rejeu (AR49), les Séances courues du premier Plan complètent.
 
 **Décisions du contrôle de préparation (14/12, validées par Badr)**
 
@@ -2014,7 +2014,7 @@ So that je coure enfin un Plan créé par mon application.
 
 **Acceptance Criteria:**
 
-**Given** mon marathon et ma récupération passés
+**Given** mon vrai compte sur le VPS et le semi-marathon de fin avril 2027 comme Objectif
 **When** je lance la procédure
 **Then** l'état d'essai, Ressentis et Feedbacks compris, est effacé par l'outil de la story 4.1, l'historique et les coûts conservés, le seuil réestimé, le Profil validé, puis la publication activée (AR51, AR60, AR64, AR73).
 
@@ -2022,7 +2022,7 @@ So that je coure enfin un Plan créé par mon application.
 **When** je veux lancer
 **Then** l'app donne la date à partir de laquelle la génération redevient possible (AR54).
 
-**Given** le premier Plan de 4 semaines accepté
+**Given** le premier Plan accepté
 **When** il est publié
 **Then** sa première Séance arrive sur ma montre
 **And** la règle d'usage est affichée (AR61) : « malade : annuler, blessé : arrêter » au lancement, puis, depuis les epics 6 et 7, « Malade ou blessé : passe par « Empêchement », ton plan s'adapte ».
@@ -2300,7 +2300,7 @@ So that je sache si l'application remplace ma routine.
 
 **Acceptance Criteria:**
 
-**Given** mon plan de marathon d'avril 2027
+**Given** mon ancien plan de semi-marathon, fait avec l'ancienne méthode
 **When** le test est préparé
 **Then** la grille est fixée avant de lire les deux plans (SM-5).
 
@@ -2325,7 +2325,7 @@ So that la suite réponde à mes vrais besoins.
 
 **Acceptance Criteria:**
 
-**Given** le premier Plan terminé ou arrêté après au moins 2 semaines courues
+**Given** le premier Plan suivi depuis environ 3 semaines, ou arrêté après au moins 2 semaines courues
 **When** la pause commence
 **Then** j'écris ce qui a servi, agacé et manqué ; sinon, un autre Plan est d'abord lancé (AR52, AR62).
 

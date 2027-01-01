@@ -24,7 +24,7 @@ alias inspect='dc --profile trial run --rm intervals-trial tools/inspect_run.py'
 | Température | | |
 | Source de la charge | | |
 | Zones de FC | | moins de 5 : zones recalculées depuis la FC max |
-| Courses structurées passées (AR72) | | trop peu : les séances de préparation au marathon complètent le rejeu (AR49) |
+| Courses structurées passées (AR72) | | trop peu : les Séances courues du premier Plan complètent le rejeu (AR49) |
 
 Le repli retenu pour chaque manque **se choisit avec Badr**. Il est ensuite noté dans l'architecture. L'outil termine avec le code 1 tant qu'un repli reste à choisir.
 

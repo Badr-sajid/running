@@ -16,12 +16,14 @@ demandes à une IA externe ou que tu ouvres Strava pour ton entraînement, une l
 
 ## 1. Vérifier la condition (AR62)
 
-Le premier Plan est fini ou arrêté, et tu as couru au moins 2 semaines dedans. Sinon,
-lance d'abord un autre Plan : la pause attend.
+Tu suis le premier Plan depuis environ 3 semaines (jalon 1 du PRD §10, vers le
+24 janvier 2027). Le Plan continue pendant la pause. S'il s'arrête avant 2 semaines
+courues, lance d'abord un autre Plan : la pause attend.
 
 ## 2. Répondre aux trois questions, par écrit
 
-`/opt/running/pause/point.md`, en t'aidant du Bilan (Plan › Historique) :
+`/opt/running/pause/point.md`, en t'aidant de la grille de suivi du jalon 1
+(le Bilan n'arrive qu'après le semi-marathon) :
 
 1. Qu'est-ce qui m'a servi ?
 2. Qu'est-ce qui m'a agacé ?
