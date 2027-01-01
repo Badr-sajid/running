@@ -85,18 +85,7 @@ INTERVALS_API_KEY=...
 INTERVALS_ATHLETE_ID=0
 ```
 
-L'outil d'essai, depuis `backend/` :
-
-```bash
-uv run python tools/trial_workout.py account                                    # le compte de la clé : id, zones FC, seuil, modèle GAP
-uv run python tools/trial_workout.py scenario --athlete i… --day 2027-01-05     # publier, republier, modifier, déplacer, supprimer
-uv run python tools/trial_workout.py publish --athlete i… --day 2027-01-05      # la laisser dans le calendrier (--edited : version modifiée)
-uv run python tools/trial_workout.py show                                       # la relire telle qu'intervals.icu l'a comprise
-uv run python tools/trial_workout.py fit                                        # le fichier FIT que la montre recevra
-uv run python tools/trial_workout.py delete --athlete i…
-```
-
-Chaque commande qui écrit exige `--athlete` et refuse une clé d'un autre compte.
+L'outil d'essai direct de l'epic 1 (`tools/trial_workout.py`) a été retiré le 01/01/2027 (story 3.12, AD-5) : seule la publication par l'outbox écrit dans intervals.icu.
 
 Relire une Course, sans rien écrire (story 1.6) :
 

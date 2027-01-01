@@ -57,7 +57,6 @@ Garde `PUBLICATION_ENABLED=false` jusqu'au premier Plan accepté.
 ```bash
 dc up -d --wait
 dc ps                            # api, worker, web : Up (healthy) ; migrate et db-init : Exited (0)
-dc --profile trial run --rm intervals-trial tools/trial_workout.py account   # doit afficher ton vrai identifiant, pas i868657
 ```
 
 **6. Supprimer les sauvegardes du compte de test,** une fois le vrai import terminé et vérifié.

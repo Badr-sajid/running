@@ -119,8 +119,7 @@ services:
       db-init:
         condition: service_completed_successfully
 
-  # Trial tools of epic 1 (stories 1.5 and 1.6), on demand only:
-  #   docker compose --profile trial run --rm intervals-trial tools/trial_workout.py account
+  # Trial tool of story 1.6, on demand only (the 1.5 writer was removed, AD-5):
   #   docker compose --profile trial run --rm intervals-trial tools/inspect_run.py run
   intervals-trial:
     profiles: [trial]
