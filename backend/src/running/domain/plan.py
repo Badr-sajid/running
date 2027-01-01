@@ -14,7 +14,7 @@ from uuid import UUID
 from running.domain.intensity import IntensityRef, PaceBand
 from running.domain.plan_generation import Goal
 from running.domain.recovery import Marks
-from running.domain.session import PlannedBlock, SessionType, Volume
+from running.domain.session import PlannedBlock, SessionFormat, SessionType, Volume
 
 
 class PlanStatus(StrEnum):
@@ -89,6 +89,11 @@ class StoredWorkout:
     status: WorkoutStatus
     blocks: tuple[PlannedBlock, ...]
     snapshot: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def format(self) -> SessionFormat:
+        """The format the AI gave it, kept in the snapshot; « classic » before."""
+        return SessionFormat(str(self.snapshot.get("format", "classic")))
 
 
 @dataclass(frozen=True)

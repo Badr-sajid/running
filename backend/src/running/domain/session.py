@@ -32,7 +32,26 @@ class SessionType(StrEnum):
     THRESHOLD = "threshold"
     INTERVAL = "interval"  # fractionné
     RACE_PACE = "race_pace"  # allure de course
+    HILLS = "hills"  # côtes, guidées à la FC
+    STRIDES = "strides"  # footing avec lignes droites
+    TEST = "test"  # séance test, pour recaler le seuil à la main
     RACE = "race"  # l'Épreuve, posée par le code seul (AD-9)
+
+
+class SessionFormat(StrEnum):
+    """The shape the LLM gives a Séance inside its type (Badr, 2027-01-01): a name
+    and a few kinds it fits; the structure itself stays the LLM's."""
+
+    CLASSIC = "classic"
+    SHORT_INTERVALS = "short_intervals"  # VMA courte : 30/30, 10 × 400 m
+    LONG_INTERVALS = "long_intervals"  # VMA longue : 5 × 1000 m
+    CRUISE_INTERVALS = "cruise_intervals"  # seuil fractionné : 3 × 10 min
+    PYRAMID = "pyramid"
+    FARTLEK = "fartlek"
+    PROGRESSION = "progression"
+    FAST_FINISH = "fast_finish"  # sortie longue avec fin rapide
+    LONG_RACE_PACE = "long_race_pace"  # sortie longue avec blocs à allure course
+    REPETITIONS = "repetitions"  # R de Daniels
 
 
 class VolumeUnit(StrEnum):
@@ -62,10 +81,81 @@ ALLOWED_REFS: dict[SessionType, frozenset[IntensityRef]] = {
     SessionType.THRESHOLD: frozenset({IntensityRef.T, IntensityRef.Z4}),
     SessionType.INTERVAL: frozenset({IntensityRef.I, IntensityRef.R, IntensityRef.Z5}),
     SessionType.RACE_PACE: frozenset({IntensityRef.GOAL}),
+    SessionType.HILLS: frozenset({IntensityRef.Z4, IntensityRef.Z5}),
+    SessionType.STRIDES: frozenset({IntensityRef.Z2, IntensityRef.E}),
+    SessionType.TEST: frozenset({IntensityRef.T, IntensityRef.I}),
     SessionType.RACE: frozenset({IntensityRef.GOAL}),
 }
 
-HR_TYPES = frozenset({SessionType.EASY, SessionType.LONG, SessionType.RECOVERY})
+# Work a type may hold besides its own reference and the easy ones: the slower steps
+# of a progression or a pyramid, the fast finish of a long run, the strides.
+EXTRA_REFS: dict[SessionType, frozenset[IntensityRef]] = {
+    SessionType.THRESHOLD: frozenset({IntensityRef.M, IntensityRef.Z3}),
+    SessionType.INTERVAL: frozenset(
+        {IntensityRef.M, IntensityRef.Z3, IntensityRef.T, IntensityRef.Z4}
+    ),
+    SessionType.LONG: frozenset({IntensityRef.M, IntensityRef.Z3, IntensityRef.GOAL}),
+    SessionType.STRIDES: frozenset({IntensityRef.R}),
+}
+
+# Zone work in these types targets heart rate, never an approximate pace.
+HR_TYPES = frozenset(
+    {
+        SessionType.EASY,
+        SessionType.LONG,
+        SessionType.RECOVERY,
+        SessionType.HILLS,
+        SessionType.STRIDES,
+    }
+)
+# Types whose whole active part is their work (their volume).
+WHOLE_TYPES = frozenset(
+    {SessionType.EASY, SessionType.LONG, SessionType.RECOVERY, SessionType.RACE}
+)
+
+FORMAT_KINDS: dict[SessionFormat, frozenset[SessionType]] = {
+    SessionFormat.SHORT_INTERVALS: frozenset({SessionType.INTERVAL}),
+    SessionFormat.LONG_INTERVALS: frozenset({SessionType.INTERVAL}),
+    SessionFormat.REPETITIONS: frozenset({SessionType.INTERVAL}),
+    SessionFormat.CRUISE_INTERVALS: frozenset({SessionType.THRESHOLD}),
+    SessionFormat.PYRAMID: frozenset({SessionType.INTERVAL, SessionType.THRESHOLD}),
+    SessionFormat.FARTLEK: frozenset(
+        {SessionType.TEMPO, SessionType.THRESHOLD, SessionType.INTERVAL}
+    ),
+    SessionFormat.PROGRESSION: frozenset(
+        {SessionType.TEMPO, SessionType.THRESHOLD, SessionType.RACE_PACE}
+    ),
+    SessionFormat.FAST_FINISH: frozenset({SessionType.LONG}),
+    SessionFormat.LONG_RACE_PACE: frozenset({SessionType.LONG}),
+}
+
+FORMAT_TITLES: dict[SessionFormat, str] = {
+    SessionFormat.SHORT_INTERVALS: "VMA courte",
+    SessionFormat.LONG_INTERVALS: "VMA longue",
+    SessionFormat.CRUISE_INTERVALS: "Seuil fractionné",
+    SessionFormat.PYRAMID: "Pyramide",
+    SessionFormat.FARTLEK: "Fartlek",
+    SessionFormat.PROGRESSION: "Sortie progressive",
+    SessionFormat.FAST_FINISH: "Sortie longue, fin rapide",
+    SessionFormat.LONG_RACE_PACE: "Sortie longue, allure course",
+    SessionFormat.REPETITIONS: "Répétitions",
+}
+
+# Strides: short, relaxed, out of the intensity bands (Badr, 2027-01-01).
+STRIDE_MAX_S = 30
+STRIDE_MAX_M = 200
+STRIDES_MAX = 12
+# Hills: efforts timed, never measured by pace on a slope.
+HILL_S = (10, 180)
+# A test: one effort, from a 5-minute VMA test to a 30-minute or 5 km trial.
+TEST_S = (300, 1800)
+TEST_M = (1000, 5000)
+
+
+def fits(fmt: SessionFormat | None, kind: SessionType) -> bool:
+    """Whether a format goes with a type; no format or « classic » fits any."""
+    return fmt in (None, SessionFormat.CLASSIC) or kind in FORMAT_KINDS[fmt]
+
 
 WARMUP_S = 900
 COOLDOWN_S = 600
@@ -98,6 +188,21 @@ SENSATIONS: dict[IntensityRef, str] = {
     IntensityRef.GOAL: "Ton allure de course : concentrée et régulière.",
 }
 
+# Where a type asks for its own words, whatever its reference.
+KIND_SENSATIONS: dict[SessionType, str] = {
+    SessionType.HILLS: "Dur en montée, le cardio monte : pousse sur l'avant-pied, "
+    "lève les genoux, et redescends en trottinant.",
+    SessionType.TEST: "À fond mais régulier : pars un peu en dessous, finis vidé. "
+    "Tu recaleras ton seuil avec le résultat.",
+    SessionType.STRIDES: "Facile, avec des accélérations courtes et relâchées : "
+    "vite, jamais à fond.",
+}
+
+
+def sensations(kind: SessionType, ref: IntensityRef) -> str:
+    return KIND_SENSATIONS.get(kind) or SENSATIONS[ref]
+
+
 # The purpose of a Séance built or edited by the code, which has no justification.
 PURPOSES: dict[SessionType, str] = {
     SessionType.EASY: "Entretenir l'endurance sans ajouter de fatigue.",
@@ -107,6 +212,9 @@ PURPOSES: dict[SessionType, str] = {
     SessionType.THRESHOLD: "Faire reculer le seuil : tenir plus vite plus longtemps.",
     SessionType.INTERVAL: "Développer la vitesse et la VO2max.",
     SessionType.RACE_PACE: "Ancrer l'allure de ton chrono visé.",
+    SessionType.HILLS: "Gagner en force et en foulée, avec peu de chocs.",
+    SessionType.STRIDES: "Garder de la vélocité sans ajouter de fatigue.",
+    SessionType.TEST: "Mesurer ta forme pour recaler ton seuil.",
     SessionType.RACE: "Le jour J : courir ton Épreuve à ton allure de course.",
 }
 
@@ -187,12 +295,25 @@ def standard(
     if ref not in ALLOWED_REFS[kind]:
         raise InvalidSkeleton(f"{kind} ne prend pas la référence {ref}")
     main = DraftStep(StepKind.ACTIVE, ref, volume.amount, volume.unit)
-    if kind in HR_TYPES or kind is SessionType.RACE:
+    jog = DraftStep(StepKind.RECOVERY, IntensityRef.Z1, 60, VolumeUnit.SECONDS)
+    if kind is SessionType.STRIDES:
+        stride = DraftStep(StepKind.ACTIVE, IntensityRef.R, 20, VolumeUnit.SECONDS)
+        return (DraftBlock(1, (main,)), DraftBlock(6, (stride, jog)))
+    if kind in WHOLE_TYPES or kind in HR_TYPES - {SessionType.HILLS}:
         return (DraftBlock(1, (main,)),)
     warmup = DraftStep(StepKind.WARMUP, IntensityRef.Z2, WARMUP_S, VolumeUnit.SECONDS)
     cooldown = DraftStep(
         StepKind.COOLDOWN, IntensityRef.Z1, COOLDOWN_S, VolumeUnit.SECONDS
     )
+    if kind is SessionType.HILLS:
+        one = 60 if volume.unit is VolumeUnit.SECONDS else 250
+        hill = DraftStep(StepKind.ACTIVE, ref, one, volume.unit)
+        down = DraftStep(StepKind.RECOVERY, IntensityRef.Z1, 90, VolumeUnit.SECONDS)
+        return (
+            DraftBlock(1, (warmup,)),
+            DraftBlock(max(2, round(volume.amount / one)), (hill, down)),
+            DraftBlock(1, (cooldown,)),
+        )
     if kind is SessionType.INTERVAL:
         metres, seconds, recovery_s = FRACTIONS[ref]
         one = metres if volume.unit is VolumeUnit.METRES else seconds
@@ -229,7 +350,7 @@ def check_structure(kind: SessionType, drafts: tuple[DraftBlock, ...]) -> None:
                 f"{kind} : une répétition va de 1 à {MAX_REPEAT} fois, avec au "
                 "moins un bloc"
             )
-    allowed = ALLOWED_REFS[kind] | EASY_REFS
+    allowed = ALLOWED_REFS[kind] | EXTRA_REFS.get(kind, frozenset()) | EASY_REFS
     for s in steps:
         low, high = STEP_S if s.unit is VolumeUnit.SECONDS else STEP_M
         if not low <= s.amount <= high:
@@ -255,6 +376,53 @@ def check_structure(kind: SessionType, drafts: tuple[DraftBlock, ...]) -> None:
     ):
         refs = ", ".join(sorted(r.value for r in ALLOWED_REFS[kind]))
         raise InvalidSkeleton(f"{kind} sans bloc de travail en {refs}")
+    _check_kind(kind, drafts)
+
+
+def check_format(kind: SessionType, fmt: SessionFormat) -> None:
+    if not fits(fmt, kind):
+        kinds = ", ".join(sorted(k.value for k in FORMAT_KINDS[fmt]))
+        raise InvalidSkeleton(f"le format {fmt} va avec {kinds}, pas {kind}")
+
+
+def _check_kind(kind: SessionType, drafts: tuple[DraftBlock, ...]) -> None:
+    """What hills, strides and a test add to the common checks."""
+    work = [
+        (b.count, s)
+        for b in drafts
+        for s in b.steps
+        if s.kind is StepKind.ACTIVE and s.ref not in EASY_REFS
+    ]
+    if kind is SessionType.HILLS:
+        for _, s in work:
+            if (
+                s.unit is not VolumeUnit.SECONDS
+                or not HILL_S[0] <= s.amount <= HILL_S[1]
+            ):
+                raise InvalidSkeleton(
+                    f"côtes : chaque côte se court en {HILL_S[0]} à {HILL_S[1]} s "
+                    "(en secondes, jamais en mètres)"
+                )
+    if kind is SessionType.STRIDES:
+        for _, s in work:
+            most = STRIDE_MAX_S if s.unit is VolumeUnit.SECONDS else STRIDE_MAX_M
+            if s.amount > most:
+                raise InvalidSkeleton(
+                    f"lignes droites : {STRIDE_MAX_S} s ou {STRIDE_MAX_M} m au plus "
+                    "chacune"
+                )
+        if sum(n for n, _ in work) > STRIDES_MAX:
+            raise InvalidSkeleton(f"lignes droites : {STRIDES_MAX} au plus")
+    if kind is SessionType.TEST:
+        if len(work) != 1 or work[0][0] != 1:
+            raise InvalidSkeleton("test : un seul effort, sans répétition")
+        s = work[0][1]
+        low, high = TEST_S if s.unit is VolumeUnit.SECONDS else TEST_M
+        if not low <= s.amount <= high:
+            raise InvalidSkeleton(
+                f"test : un effort de {TEST_S[0] // 60} à {TEST_S[1] // 60} min "
+                f"ou de {TEST_M[0] // 1000} à {TEST_M[1] // 1000} km"
+            )
 
 
 def resolve(
@@ -275,7 +443,8 @@ def resolve(
 
 def _resolved(kind: SessionType, s: DraftStep, settings: Settings) -> PlannedStep:
     volume = Volume(s.amount, s.unit)
-    if s.kind is StepKind.ACTIVE and kind not in HR_TYPES and s.ref not in EASY_REFS:
+    hr_zone = s.ref.zone is not None and kind in HR_TYPES
+    if s.kind is StepKind.ACTIVE and s.ref not in EASY_REFS and not hr_zone:
         return _pace_step(s.kind, s.ref, volume, settings)
     zone = 2 if s.ref is IntensityRef.E else s.ref.zone
     assert zone is not None
@@ -321,15 +490,19 @@ def main_ref(kind: SessionType, blocks: tuple[PlannedBlock, ...]) -> IntensityRe
     for _, s in _steps(blocks):
         if s.kind is StepKind.ACTIVE and s.ref in ALLOWED_REFS[kind]:
             return s.ref
-    if kind in HR_TYPES:
+    if kind in WHOLE_TYPES or kind is SessionType.STRIDES:
         return min(ALLOWED_REFS[kind], key=lambda r: r.value)
     raise InvalidSkeleton(f"{kind} sans bloc de travail")
 
 
 def _is_main(kind: SessionType, s: PlannedStep, ref: IntensityRef) -> bool:
-    if kind in HR_TYPES or kind is SessionType.RACE:
-        return s.kind is StepKind.ACTIVE
-    return s.kind is StepKind.ACTIVE and s.ref is ref
+    if s.kind is not StepKind.ACTIVE:
+        return False
+    if kind in WHOLE_TYPES:
+        return True
+    if kind is SessionType.STRIDES:
+        return s.ref in EASY_REFS
+    return s.ref is ref
 
 
 def main_volume(
@@ -415,7 +588,14 @@ def with_ref(
             b,
             steps=tuple(
                 replace(s, ref=ref)
-                if s.kind is StepKind.ACTIVE and (s.ref is old or kind in HR_TYPES)
+                if s.kind is StepKind.ACTIVE
+                and (
+                    s.ref is old
+                    or (
+                        kind in WHOLE_TYPES | {SessionType.STRIDES}
+                        and s.ref in EASY_REFS
+                    )
+                )
                 else s
                 for s in b.steps
             ),
@@ -513,6 +693,25 @@ def time_by_ref(
     return out
 
 
+def band_time(
+    kind: SessionType, blocks: tuple[PlannedBlock, ...], settings: Settings
+) -> dict[IntensityRef, int]:
+    """`time_by_ref` as the intensity bands count it: strides run as easy time, and a
+    test is left out, being a measure rather than training (Badr, 2027-01-01)."""
+    if kind is SessionType.TEST:
+        ref = main_ref(kind, blocks)
+        kept = tuple(
+            b
+            for b in blocks
+            if not (isinstance(b, PlannedStep) and _is_main(kind, b, ref))
+        )
+        return time_by_ref(kept, settings) if kept else {}
+    out = time_by_ref(blocks, settings)
+    if kind is SessionType.STRIDES and IntensityRef.R in out:
+        out[IntensityRef.E] = out.get(IntensityRef.E, 0) + out.pop(IntensityRef.R)
+    return out
+
+
 # --- to the calendar --------------------------------------------------------------
 
 
@@ -524,6 +723,9 @@ TITLES: dict[SessionType, str] = {
     SessionType.THRESHOLD: "Seuil",
     SessionType.INTERVAL: "Fractionné",
     SessionType.RACE_PACE: "Allure de course",
+    SessionType.HILLS: "Côtes",
+    SessionType.STRIDES: "Footing + lignes droites",
+    SessionType.TEST: "Test",
     SessionType.RACE: "Épreuve",
 }
 
@@ -534,21 +736,42 @@ def _amount_text(metres: int | None, seconds: int | None) -> str:
             return f"{metres} m"
         return f"{metres / 1000:.1f}".removesuffix(".0").replace(".", ",") + " km"
     assert seconds is not None
+    if seconds < 90:  # a hill, a stride, a 30/30
+        return f"{seconds} s"
     return f"{round(seconds / 60)} min"
 
 
-def title(kind: SessionType, volume: Volume, blocks: tuple[PlannedBlock, ...]) -> str:
-    """The Séance name the watch and the app show: « Fractionné 5 × 1000 m »."""
+def title(
+    kind: SessionType,
+    volume: Volume,
+    blocks: tuple[PlannedBlock, ...],
+    fmt: SessionFormat | None = None,
+) -> str:
+    """The Séance name the watch and the app show: « Fractionné 5 × 1000 m », or its
+    format's name when it has one: « Pyramide 3,2 km »."""
+    name = (
+        FORMAT_TITLES[fmt]
+        if fmt is not None and fmt is not SessionFormat.CLASSIC
+        else TITLES[kind]
+    )
+    if kind is SessionType.STRIDES:
+        metres = volume.amount if volume.unit is VolumeUnit.METRES else None
+        seconds = volume.amount if volume.unit is VolumeUnit.SECONDS else None
+        return f"{name} {_amount_text(metres, seconds)}"
+    if fmt in (SessionFormat.PYRAMID, SessionFormat.FARTLEK, SessionFormat.PROGRESSION):
+        metres = volume.amount if volume.unit is VolumeUnit.METRES else None
+        seconds = volume.amount if volume.unit is VolumeUnit.SECONDS else None
+        return f"{name} {_amount_text(metres, seconds)}"
     repeat = next((b for b in blocks if isinstance(b, PlannedRepeat)), None)
     if repeat is not None:
         fast = next(
             (s for s in repeat.steps if s.kind is StepKind.ACTIVE), repeat.steps[0]
         )
         part = _amount_text(fast.distance_m, fast.duration_s)
-        return f"{TITLES[kind]} {repeat.count} × {part}"
+        return f"{name} {repeat.count} × {part}"
     metres = volume.amount if volume.unit is VolumeUnit.METRES else None
     seconds = volume.amount if volume.unit is VolumeUnit.SECONDS else None
-    return f"{TITLES[kind]} {_amount_text(metres, seconds)}"
+    return f"{name} {_amount_text(metres, seconds)}"
 
 
 def to_published(blocks: tuple[PlannedBlock, ...]) -> tuple[Step | Repeat, ...]:

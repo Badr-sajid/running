@@ -302,3 +302,19 @@ def test_the_prompt_no_longer_says_the_app_adds_a_warm_up() -> None:
 
 def _step(kind: str, ref: str, amount: int, unit: str = "s") -> dict:
     return {"kind": kind, "intensity_ref": ref, "amount": amount, "unit": unit}
+
+
+def test_the_format_names_the_seance_and_the_prompt_offers_them_all() -> None:
+    plan = json.loads(good_plan())
+    threshold = next(s for s in plan["sessions"] if s["type"] == "threshold")
+    threshold["format"] = "cruise_intervals"
+    llm = FakeLlm(json.dumps(plan))
+    outcome, _ = run(llm)
+    assert isinstance(outcome, Generated), outcome
+    built = next(
+        s for s in outcome.candidate.sessions if s.day.isoformat() == threshold["date"]
+    )
+    assert built.format.value == "cruise_intervals"
+    prompt = llm.requests[0].prompt
+    for word in ("hills", "strides", "test", "pyramid", "fartlek", "fast_finish"):
+        assert word in prompt

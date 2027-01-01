@@ -51,6 +51,7 @@ def footing(
         snapshot={
             **w.snapshot,
             "name": title(SessionType.EASY, volume, blocks),
+            "format": "classic",
             "adjusted": why,
         },
     )
@@ -80,7 +81,7 @@ def shrunk(tx: Tx, athlete_id: UUID, w: StoredWorkout, cap_m: int) -> StoredWork
         duration_s=planned_duration_s(blocks, settings),
         snapshot={
             **w.snapshot,
-            "name": title(w.kind, volume, blocks),
+            "name": title(w.kind, volume, blocks, w.format),
             "adjusted": "cap_breach",
         },
     )

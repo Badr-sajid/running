@@ -26,6 +26,7 @@ class Guard(StrEnum):
     LIGHT_WEEK = "light_week"  # story 3.3
     INTENSITY_BAND = "intensity_band"  # story 3.3
     TAPER = "taper"  # story 5.2
+    TEST = "test"  # a test at most every 4 weeks, none just before the Épreuve
 
 
 SAFETY = frozenset({Guard.RUN_CAP, Guard.WEEKLY_VOLUME})
@@ -83,6 +84,9 @@ NAMES = {
     SessionType.THRESHOLD: "Seuil",
     SessionType.INTERVAL: "Fractionné",
     SessionType.RACE_PACE: "Allure de course",
+    SessionType.HILLS: "Côtes",
+    SessionType.STRIDES: "Footing + lignes droites",
+    SessionType.TEST: "Test",
     SessionType.RACE: "Épreuve",
 }
 
@@ -338,4 +342,40 @@ def check(
         if p.history_guards
         else []
     )
-    return safety + preferences(planned, prefs, race_day)
+    return (
+        safety
+        + preferences(planned, prefs, race_day)
+        + spaced_tests(planned, p, race_day)
+    )
+
+
+def spaced_tests(
+    planned: Sequence[PlannedSession], p: Parameters, race_day: date | None = None
+) -> list[Violation]:
+    """A séance test is a measure, not training (Badr, 2027-01-01): spaced out, and
+    never in the last weeks before the Épreuve."""
+    out = []
+    last: date | None = None
+    for s in sorted(planned, key=lambda s: s.day):
+        if s.kind is not SessionType.TEST:
+            continue
+        label = f"Test du {s.day:%d/%m}"
+        if last is not None and (s.day - last).days < p.test_min_gap_days:
+            out.append(
+                Violation(
+                    Guard.TEST,
+                    f"{label} : un test au plus tous les {p.test_min_gap_days} jours.",
+                    s.day,
+                )
+            )
+        if race_day is not None and 0 <= (race_day - s.day).days < p.test_race_gap_days:
+            out.append(
+                Violation(
+                    Guard.TEST,
+                    f"{label} : aucun test dans les {p.test_race_gap_days} jours "
+                    "avant l'Épreuve.",
+                    s.day,
+                )
+            )
+        last = s.day
+    return out

@@ -8,6 +8,9 @@ export const KIND_NAMES: Record<SessionType, string> = {
   threshold: 'Seuil',
   interval: 'Fractionné',
   race_pace: 'Allure de course',
+  hills: 'Côtes',
+  strides: 'Footing + lignes droites',
+  test: 'Test',
   race: 'Épreuve',
 }
 

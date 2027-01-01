@@ -58,6 +58,9 @@ class Parameters:
     weekly_cap_pct: int = 110  # of the last week that was not light
     light_week_pct: int = 75  # a light week is at most this of the last normal one
     light_week_every: tuple[int, int] = (3, 4)  # a light week every 3 or 4 weeks
+    # séance test (Badr, 2027-01-01): spaced out, never just before the Épreuve
+    test_min_gap_days: int = 28
+    test_race_gap_days: int = 14
     # Méthode (FR-5, story 3.3)
     method_weeks: int = 8  # mean of the last 8 weeks that were not light
     method_lookback_weeks: int = 12

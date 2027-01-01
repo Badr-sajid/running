@@ -37,6 +37,7 @@ def reply(**overrides) -> str:
     session = {
         "date": "2027-01-07",
         "type": "interval",
+        "format": "classic",
         "blocks": SIX_800,
         "justification": "Six fois 800 m pour la VO2max.",
     }
@@ -148,3 +149,15 @@ def test_a_session_may_cite_the_numbers_of_its_own_blocs() -> None:
     )
     with pytest.raises(RejectedOutput):
         check_numbers(["8 × 400 m."], allowed)
+
+
+def test_the_llm_names_a_format_that_fits_the_type() -> None:
+    """Badr, 2027-01-01: varied Séances, each format inside the types it fits."""
+    (s,) = parse_skeleton(reply(format="long_intervals"), FIRST, LAST).sessions
+    assert s.format.value == "long_intervals"
+    with pytest.raises(RejectedOutput) as wrong:
+        parse_skeleton(reply(format="fast_finish"), FIRST, LAST)
+    assert wrong.value.code == "BAD_STRUCTURE"
+    with pytest.raises(RejectedOutput) as unknown:
+        parse_skeleton(reply(format="marche"), FIRST, LAST)
+    assert unknown.value.code == "MALFORMED"

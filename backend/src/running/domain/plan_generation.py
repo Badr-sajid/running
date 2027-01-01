@@ -32,17 +32,18 @@ from running.domain.session import (
     PURPOSES,
     InvalidSkeleton,
     PlannedBlock,
+    SessionFormat,
     SessionType,
     Settings,
     Volume,
     VolumeUnit,
+    band_time,
     build,
     main_ref,
     main_volume,
     planned_distance_m,
     planned_duration_s,
     resolve,
-    time_by_ref,
 )
 from running.domain.taper import check_taper, taper_from
 
@@ -123,6 +124,7 @@ class BuiltSession:
     duration_s: int
     purpose: str
     justification: str | None
+    format: SessionFormat = SessionFormat.CLASSIC
 
 
 @dataclass(frozen=True)
@@ -156,6 +158,7 @@ def build_candidate(skeleton: Skeleton, inp: GenerationInput) -> Candidate:
                 duration_s=planned_duration_s(blocks, inp.settings),
                 purpose=s.justification or PURPOSES[s.kind],
                 justification=s.justification,
+                format=s.format,
             )
         )
     if inp.goal.race:
@@ -192,7 +195,8 @@ def as_planned(sessions: Sequence[BuiltSession], settings: Settings):
             distance_m=s.distance_m,
             duration_s=s.duration_s,
             intensity_s={
-                ref.value: secs for ref, secs in time_by_ref(s.blocks, settings).items()
+                ref.value: secs
+                for ref, secs in band_time(s.kind, s.blocks, settings).items()
             },
         )
         for s in sessions
