@@ -1,5 +1,7 @@
 # Story 1.5 — Recevoir la Séance de test sur la montre
 
+> **Archivé.** Story validée le 01/01/2027 avec le vrai Plan publié par l'outbox. L'outil `tools/trial_workout.py` a été retiré (story 3.12, AD-5) : cette procédure ne peut plus être rejouée.
+
 Ce qu'il faut faire à la main, sur **ton vrai compte** intervals.icu, depuis la version déployée sur le VPS (AD-19 amendé). L'outil n'écrit qu'**une** Séance, toujours la même, et refuse d'écrire si la clé n'est pas celle du compte nommé par `--athlete`.
 
 ## Avant
