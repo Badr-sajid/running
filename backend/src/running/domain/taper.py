@@ -28,6 +28,7 @@ QUALITY = frozenset(
         SessionType.THRESHOLD,
         SessionType.INTERVAL,
         SessionType.RACE_PACE,
+        SessionType.HILLS,
     }
 )
 

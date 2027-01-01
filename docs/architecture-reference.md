@@ -89,6 +89,7 @@ Chaque décision indique l'AD du spine qui la porte.
 
 **Ce qui a été décidé.**
 - Claude produit chaque Séance : date, type, **structure complète en Blocs** (échauffement, travail, récupérations, retour au calme, répétitions), chacun avec une référence d'intensité, et une justification. Le code vérifie la structure, puis résout seulement les références en allures ou en FC ([ADR 0007](decisions/0007-seances-structurees-par-le-llm.md), depuis le 31/12/2026). Il ne construit lui-même qu'une structure simple : l'Épreuve, un type changé à la main sans l'IA, un Ajustement en footing.
+- Claude donne aussi un **format** à chaque Séance (pyramide, fartlek, VMA courte, fin rapide…). Les côtes, les lignes droites et la séance test sont des types avec leurs propres règles ([ADR 0008](decisions/0008-seances-variees.md), depuis le 01/01/2027).
 - Tout texte produit par le LLM passe par un **extracteur de nombres** unique : un nombre absent des faits fournis fait rejeter la sortie, avec 3 tentatives au plus.
 - La Méthode d'entraînement est choisie par une règle fixe, jamais par le LLM.
 

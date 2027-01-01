@@ -20,7 +20,7 @@ from uuid import UUID
 
 from running.application import edit_workout
 from running.application.calendar_day import today
-from running.application.plan_generation import CallLog, call_log
+from running.application.plan_generation import KINDS_TEXT, CallLog, call_log
 from running.application.plans import (
     MAX_INSTRUCTION_LENGTH,
     PlanError,
@@ -37,7 +37,12 @@ from running.application.ports.store import Store, Tx
 from running.application.proposals import Handler, replace_open
 from running.domain.guards import Guard, PlannedSession, check, monday
 from running.domain.intensity import IntensityRef
-from running.domain.llm_output import BLOCKS_SCHEMA, blocks_json, parse_blocks
+from running.domain.llm_output import (
+    BLOCKS_SCHEMA,
+    FORMAT_SCHEMA,
+    blocks_json,
+    parse_blocks,
+)
 from running.domain.plan import LlmCallRecord, PlanStatus, StoredWorkout, WorkoutStatus
 from running.domain.proposal import (
     Change,
@@ -48,13 +53,14 @@ from running.domain.proposal import (
 )
 from running.domain.recovery import unreferenced
 from running.domain.session import (
-    ALLOWED_REFS,
     PURPOSES,
     DraftBlock,
     InvalidSkeleton,
+    SessionFormat,
     SessionType,
     Volume,
     VolumeUnit,
+    check_format,
     check_structure,
     drafts_of,
     main_ref,
@@ -102,10 +108,11 @@ SCHEMA: dict[str, Any] = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["date", "type", "blocks"],
+                "required": ["date", "type", "format", "blocks"],
                 "properties": {
                     "date": {"type": "string"},
                     "type": {"type": "string"},
+                    "format": FORMAT_SCHEMA,
                     "blocks": BLOCKS_SCHEMA,
                 },
             },
@@ -121,6 +128,7 @@ def fingerprint(w: StoredWorkout) -> str:
             w.day.isoformat(),
             w.status.value,
             w.kind.value,
+            w.format.value,
             w.ref.value,
             f"{w.volume.amount}{w.volume.unit.value}",
             json.dumps(blocks_json(drafts_of(w.blocks)), sort_keys=True),
@@ -171,24 +179,15 @@ def prompt_text(scene: Scene, instruction: str, errors: list[str]) -> str:
             blocks = json.dumps(blocks_json(drafts_of(w.blocks)), ensure_ascii=False)
             lines.append(
                 f"- {w.day.isoformat()} ({DAY_NAMES[w.day.weekday()]}) : type "
-                f"{w.kind.value}, blocs {blocks}."
+                f"{w.kind.value}, format {w.format.value}, blocs {blocks}."
             )
     lines += [
         "",
-        "Types : easy, long, recovery, tempo, threshold, interval, race_pace. "
-        "Le travail (active) prend la référence de son type : "
-        + "; ".join(
-            f"{k.value} → {', '.join(sorted(r.value for r in refs))}"
-            for k, refs in ALLOWED_REFS.items()
-            if k is not SessionType.RACE
-        )
-        + " ; il peut aussi avoir des parties en Z1, Z2 ou E. Échauffement, "
-        "récupérations et retour au calme sont en Z1, Z2 ou E, un échauffement ou "
-        "un retour au calme dure au plus 30 min ou 6 km, un bloc se répète au plus "
-        "30 fois. Les blocs ont le même format que ci-dessus : « repeat » et ses "
-        'étapes (kind, intensity_ref, amount, unit "m" ou "s").',
-        "Pour chaque séance changée, donne-la entière (date, type, tous ses "
-        "blocs) ; n'inclus pas celles qui ne changent pas. « why » explique le "
+        KINDS_TEXT,
+        "Les blocs ont la même forme que ci-dessus : « repeat » et ses étapes "
+        '(kind, intensity_ref, amount, unit "m" ou "s").',
+        "Pour chaque séance changée, donne-la entière (date, type, format, tous "
+        "ses blocs) ; n'inclus pas celles qui ne changent pas. « why » explique le "
         "changement en une ou deux phrases, sans chiffre inventé.",
         "",
         f"Demande du coureur : {instruction}",
@@ -203,6 +202,7 @@ class Edit:
     workout: StoredWorkout
     kind: SessionType
     drafts: tuple[DraftBlock, ...]
+    format: SessionFormat = SessionFormat.CLASSIC
 
 
 def _parse(scene: Scene, raw: dict[str, Any]) -> tuple[Week, list[Edit]]:
@@ -218,14 +218,16 @@ def _parse(scene: Scene, raw: dict[str, Any]) -> tuple[Week, list[Edit]]:
             raise ValueError(f"{s['date']} : pas une séance modifiable de la semaine.")
         try:
             kind = SessionType(s["type"])
+            fmt = SessionFormat(s["format"])
             drafts = parse_blocks(s["blocks"])
         except (ValueError, KeyError, TypeError) as bad:
             raise ValueError(f"{s['date']} : valeur inconnue ({bad}).") from bad
         try:
+            check_format(kind, fmt)
             check_structure(kind, drafts)
         except InvalidSkeleton as bad:
             raise ValueError(f"{s['date']} : {bad}.") from bad
-        edits.append(Edit(w, kind, drafts))
+        edits.append(Edit(w, kind, drafts, fmt))
     if not edits or len({e.workout.id for e in edits}) != len(edits):
         raise ValueError("Aucune séance changée, ou une séance deux fois.")
     return week, edits
@@ -251,7 +253,8 @@ def _rebuilt(tx: Tx, athlete_id: UUID, e: Edit) -> StoredWorkout:
         justification=None if kind_changed else w.justification,
         snapshot={
             **w.snapshot,
-            "name": title(e.kind, volume, blocks),
+            "name": title(e.kind, volume, blocks, e.format),
+            "format": e.format.value,
             "adjusted": KIND,
         },
     )
@@ -426,6 +429,7 @@ def run_ai_edit(
                         {
                             "workout_id": str(e.workout.id),
                             "kind": e.kind.value,
+                            "format": e.format.value,
                             "blocks": blocks_json(e.drafts),
                             "fingerprint": fingerprint(e.workout),
                         }
@@ -459,7 +463,8 @@ def _edits(tx: Tx, clock: Clock, athlete_id: UUID, p: Proposal) -> list[Edit] | 
         else:  # a proposal made before the LLM wrote the Blocs (2026-12-31)
             volume = Volume(raw["amount"], VolumeUnit(raw["unit"]))
             drafts = standard(kind, volume, IntensityRef(raw["ref"]))
-        out.append(Edit(w, kind, drafts))
+        fmt = SessionFormat(raw.get("format", "classic"))
+        out.append(Edit(w, kind, drafts, fmt))
     return out
 
 

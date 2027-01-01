@@ -17,14 +17,18 @@ from running.domain.session import (
     DraftBlock,
     DraftStep,
     InvalidSkeleton,
+    SessionFormat,
     SessionType,
     VolumeUnit,
+    check_format,
     check_structure,
 )
 from running.domain.workout import StepKind
 
 # Types the LLM may place: the Épreuve is placed by the code alone (AD-9).
 LLM_TYPES = tuple(t for t in SessionType if t is not SessionType.RACE)
+
+FORMAT_SCHEMA = {"type": "string", "enum": [f.value for f in SessionFormat]}
 
 # A Séance's Blocs: a list of blocks, each its steps repeated `repeat` times (1 for a
 # single Bloc). The same for a generation and a request to the AI.
@@ -68,10 +72,11 @@ SKELETON_SCHEMA = {
                 "properties": {
                     "date": {"type": "string", "format": "date"},
                     "type": {"type": "string", "enum": [t.value for t in LLM_TYPES]},
+                    "format": FORMAT_SCHEMA,
                     "blocks": BLOCKS_SCHEMA,
                     "justification": {"type": "string"},
                 },
-                "required": ["date", "type", "blocks", "justification"],
+                "required": ["date", "type", "format", "blocks", "justification"],
                 "additionalProperties": False,
             },
         },
@@ -87,6 +92,7 @@ class SkeletonSession:
     kind: SessionType
     blocks: tuple[DraftBlock, ...]
     justification: str
+    format: SessionFormat = SessionFormat.CLASSIC
 
 
 @dataclass(frozen=True)
@@ -119,6 +125,7 @@ def parse_skeleton(text: str, first_day: date, last_day: date) -> Skeleton:
         if not first_day <= s.day <= last_day:
             raise RejectedOutput("OUT_OF_PLAN", f"séance du {s.day} hors du plan")
         try:
+            check_format(s.kind, s.format)
             check_structure(s.kind, s.blocks)
         except InvalidSkeleton as error:
             raise RejectedOutput("BAD_STRUCTURE", f"{s.day} : {error}") from error
@@ -126,7 +133,7 @@ def parse_skeleton(text: str, first_day: date, last_day: date) -> Skeleton:
 
 
 def _session(raw: dict) -> SkeletonSession:
-    expected = {"date", "type", "blocks", "justification"}
+    expected = {"date", "type", "format", "blocks", "justification"}
     if set(raw) != expected:
         raise ValueError(f"champs d'une séance : {sorted(raw)}")
     kind = SessionType(raw["type"])
@@ -137,6 +144,7 @@ def _session(raw: dict) -> SkeletonSession:
         kind=kind,
         blocks=parse_blocks(raw["blocks"]),
         justification=str(raw["justification"]),
+        format=SessionFormat(raw["format"]),
     )
 
 

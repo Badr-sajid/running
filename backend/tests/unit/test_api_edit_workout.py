@@ -76,6 +76,7 @@ def test_a_new_type_rebuilds_the_blocs_and_the_purpose_follows() -> None:
     assert [b["repeat"] for b in workout["blocks"]] == [None, 5, None]
     stored = api.store.memory.workouts[w.id]
     assert stored.snapshot["athlete_edits"] == 1  # apart from the Ajustements
+    assert stored.format.value == "classic"  # built by the code: no format
     assert api.store.memory.outbox[-1]["operation"] == "upsert"
     assert api.jobs.publications == sent + 1
 
@@ -135,9 +136,12 @@ def test_without_the_ai_the_same_type_keeps_the_structure_the_ai_wrote() -> None
         ref=IntensityRef.I,
         volume=Volume(4800, VolumeUnit.METRES),
         blocks=blocks,
+        snapshot={**memory.workouts[w.id].snapshot, "format": "short_intervals"},
     )
     saved = api.http.post(f"/workouts/{w.id}/edit", json=edit("interval", "I", 3200))
     assert saved.status_code == 200, saved.json()
-    assert saved.json()["workout"]["name"] == "Fractionné 4 × 800 m"
+    # The format the AI chose stays with its structure (Badr, 2027-01-01).
+    assert saved.json()["workout"]["name"] == "VMA courte 4 × 800 m"
+    assert memory.workouts[w.id].format.value == "short_intervals"
     after = memory.workouts[w.id].blocks
     assert after[0] == blocks[0] and after[2] == blocks[2]

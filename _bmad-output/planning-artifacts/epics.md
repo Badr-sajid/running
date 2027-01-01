@@ -276,7 +276,7 @@ NFR10 : **Hiérarchie des données.** Seules l'allure GPS, la FC en effort stabl
 
 - AR32 : Port `Llm` : sortie structurée, extracteur de nombres unique, 3 tentatives et délai total par cycle, journal `llm_call`, notes personnelles jamais transmises, modèle et effort réglables par usage (AD-7).
 - AR33 : Cibles stockées en références, résolues par le code en plages absolues, avec instantané des réglages utilisés ; `GOAL` figée à la génération ; `approx_pace` unique (AD-8).
-- AR34 : Le LLM produit les Séances structurées en Blocs, en références d'intensité, jamais en allures. Le code vérifie la structure et ne fait que la traduction : résolution des références et traduction unique vers `description`, avec test aller-retour (AD-9, révisé par l'ADR 0007 du 2026-12-31).
+- AR34 : Le LLM produit les Séances structurées en Blocs, en références d'intensité, jamais en allures. Le code vérifie la structure et ne fait que la traduction : résolution des références et traduction unique vers `description`, avec test aller-retour (AD-9, révisé par l'ADR 0007 du 2026-12-31). Chaque Séance a aussi un format choisi par le LLM, et les côtes, les lignes droites et la séance test sont des types à part (ADR 0008 du 2027-01-01).
 - AR35 : Aucune branche liée à une distance ou à un Objectif particulier (AD-10).
 - AR36 : Une seule fonction `check(before, after, moment)` sur `unified_calendar`, selon la matrice des moments ; `dry_run` pour le front ; messages produits par le backend (AD-12).
 - AR37 : Chrono irréaliste : VDOT requise supérieure à VDOT actuelle + min(semaines ÷ 5 ; 4), par `POST /goals:check`, sans rien enregistrer (AD-13).

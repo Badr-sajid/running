@@ -53,6 +53,7 @@ def _s(day: date, kind: str, volume: dict, ref: str, why: str) -> dict:
     return {
         "date": day.isoformat(),
         "type": kind,
+        "format": "classic",
         "blocks": blocks(kind, volume, ref),
         "justification": why,
     }

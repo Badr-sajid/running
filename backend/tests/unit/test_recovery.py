@@ -230,6 +230,7 @@ def gentle_plan() -> str:
         {
             "date": (MONDAY + timedelta(weeks=w, days=d)).isoformat(),
             "type": "long" if d == 6 else "easy",
+            "format": "classic",
             "blocks": blocks(
                 "long" if d == 6 else "easy",
                 {"amount": round(km * 1000), "unit": "m"},

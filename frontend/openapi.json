@@ -6567,6 +6567,9 @@
           "threshold",
           "interval",
           "race_pace",
+          "hills",
+          "strides",
+          "test",
           "race"
         ],
         "title": "SessionType"

@@ -563,7 +563,8 @@ def _workout(plan_id: UUID, s: BuiltSession, settings: Settings) -> StoredWorkou
         status=WorkoutStatus.PLANNED,
         blocks=s.blocks,
         snapshot={
-            "name": title(s.kind, s.volume, s.blocks),
+            "name": title(s.kind, s.volume, s.blocks, s.format),
+            "format": s.format.value,
             "threshold_s_per_km": settings.threshold_s_per_km,
         },
     )

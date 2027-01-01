@@ -307,25 +307,63 @@ def _hms(seconds: int) -> str:
     return f"{m} min {s:02d}"
 
 
-FORMAT = """Format de chaque séance :
-- type : easy (footing), long (sortie longue), recovery (récupération), tempo, \
-threshold (seuil), interval (fractionné), race_pace (allure de course) ;
+KINDS_TEXT = """Types (« type ») et le travail (active) qu'ils prennent :
+- easy (footing) : Z1, Z2 ou E ; long (sortie longue) : Z2 ou E, avec si besoin \
+des blocs en M, Z3 ou GOAL ; recovery (récupération) : Z1 ;
+- tempo : M ou Z3 ; threshold (seuil) : T ou Z4, avec si besoin des paliers en M \
+ou Z3 ; interval (fractionné) : I, R ou Z5, avec si besoin des blocs en T, Z4, M \
+ou Z3 ; race_pace (allure de course) : GOAL ;
+- hills (côtes) : Z4 ou Z5, guidées au cardio ; chaque côte dure 10 à 180 s, \
+toujours en secondes ; la récupération se fait en redescendant, en Z1 ;
+- strides (footing avec lignes droites) : un footing en Z2 ou E, plus au plus 12 \
+lignes droites en R de 30 s ou 200 m au plus chacune ; elles ne comptent pas \
+dans la répartition de l'intensité ;
+- test (séance test) : un seul effort à fond, T pour un test de 20 à 30 min ou \
+de 3 à 5 km, I pour un test de 5 à 6 min ; le coureur recale son seuil lui-même \
+avec le résultat ; un test ne compte pas dans la répartition de l'intensité.
+Chaque séance peut aussi avoir des parties faciles en Z1, Z2 ou E. \
+Échauffement, récupérations et retour au calme sont en Z1, Z2 ou E ; un \
+échauffement ou un retour au calme dure au plus 30 min ou 6 km, et un bloc se \
+répète au plus 30 fois.
+
+Formats (« format ») : la forme de la séance dans son type ; « classic » si \
+aucun ne convient :
+- short_intervals (VMA courte, interval) : efforts courts, 30/30, 10 × 400 m ;
+- long_intervals (VMA longue, interval) : 5 × 1000 m, 4 × 1600 m ;
+- repetitions (répétitions, interval) : efforts très courts en R, récupération \
+complète ;
+- cruise_intervals (seuil fractionné, threshold) : 3 × 10 min au seuil, 1 à \
+2 min de récupération ;
+- pyramid (pyramide, interval ou threshold) : des efforts qui s'allongent puis \
+diminuent, comme 200-400-800-400-200 ;
+- fartlek (tempo, threshold ou interval) : des changements d'allure dans un \
+footing, comme 6 × (2 min vite, 2 min facile) ;
+- progression (sortie progressive, tempo, threshold ou race_pace) : des paliers \
+de plus en plus rapides, de Z2 jusqu'à la référence du type ;
+- fast_finish (sortie longue, fin rapide, long) : la fin de la sortie longue en M \
+ou GOAL ;
+- long_race_pace (sortie longue, allure course, long) : des blocs à GOAL dans la \
+sortie longue.
+Varie les séances de qualité d'une semaine à l'autre selon la période du plan et \
+l'objectif ; un test au plus toutes les 4 semaines, jamais pendant l'affûtage, et \
+seulement s'il sert."""
+
+FORMAT = (
+    """Format de chaque séance :
+- date, type, format, blocks et justification ;
 - blocks : la séance entière, dans l'ordre. Chaque bloc a « repeat » (1 pour un bloc \
 simple, plus pour répéter ses étapes, comme 6 fois fraction puis récupération) et \
 ses étapes. Chaque étape a un « kind » (warmup, active, recovery, cooldown), une \
 référence « intensity_ref », et une durée en secondes (unit "s") ou une distance en \
 mètres (unit "m") dans « amount » ;
-- le travail (active) d'une séance prend la référence de son type : recovery → Z1 ; \
-easy → Z1, Z2 ou E ; long → Z2 ou E ; tempo → M ou Z3 ; threshold → T ou Z4 ; \
-interval → I, R ou Z5 ; race_pace → GOAL. Il peut aussi avoir des parties faciles \
-en Z1, Z2 ou E, comme un footing entre deux blocs au seuil ;
-- échauffement, récupérations et retour au calme sont en Z1, Z2 ou E ; un \
-échauffement ou un retour au calme dure au plus 30 min ou 6 km, et un bloc se \
-répète au plus 30 fois ;
 - un footing, une sortie longue ou une récupération peut tenir en un seul bloc de \
 travail ; une séance de qualité a d'habitude un échauffement et un retour au calme, \
 dont tu choisis la durée selon la séance ;
-- le plan couvre toutes les semaines jusqu'à la date cible."""
+- le plan couvre toutes les semaines jusqu'à la date cible.
+
+"""
+    + KINDS_TEXT
+)
 
 
 def prompt_text(inp: GenerationInput, previous_errors: list[str]) -> str:

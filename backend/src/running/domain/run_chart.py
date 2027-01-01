@@ -71,6 +71,7 @@ PACE_TYPES = (
     SessionType.TEMPO,
     SessionType.THRESHOLD,
     SessionType.RACE_PACE,
+    SessionType.TEST,
 )
 
 

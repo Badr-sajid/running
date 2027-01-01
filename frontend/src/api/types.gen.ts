@@ -1922,7 +1922,7 @@ export type RunsOut = {
 /**
  * SessionType
  */
-export type SessionType = 'easy' | 'long' | 'recovery' | 'tempo' | 'threshold' | 'interval' | 'race_pace' | 'race';
+export type SessionType = 'easy' | 'long' | 'recovery' | 'tempo' | 'threshold' | 'interval' | 'race_pace' | 'hills' | 'strides' | 'test' | 'race';
 
 /**
  * SickIn

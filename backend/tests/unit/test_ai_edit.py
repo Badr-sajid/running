@@ -30,6 +30,7 @@ def long_run(metres: int, day: date = SUNDAY) -> dict:
     return {
         "date": day.isoformat(),
         "type": "long",
+        "format": "classic",
         "blocks": blocks("long", {"amount": metres, "unit": "m"}, "E"),
     }
 
@@ -181,6 +182,7 @@ def test_no_race_pace_from_the_ai_in_mode_reprise() -> None:
     race_pace = {
         **long_run(5000),
         "type": "race_pace",
+        "format": "classic",
         "blocks": blocks("race_pace", {"amount": 5000, "unit": "m"}, "GOAL"),
     }
     out, _, _ = ask(api, *(reply(sessions=[race_pace]) for _ in range(3)))
@@ -194,6 +196,7 @@ def test_the_ai_may_restructure_a_seance_and_its_blocs_are_kept() -> None:
     structured = {
         "date": SUNDAY.isoformat(),
         "type": "long",
+        "format": "classic",
         "blocks": [
             {
                 "repeat": 1,

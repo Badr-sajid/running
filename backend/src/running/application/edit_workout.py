@@ -44,6 +44,7 @@ from running.domain.session import (
     InvalidSkeleton,
     PlannedRepeat,
     PlannedStep,
+    SessionFormat,
     SessionType,
     Settings,
     Volume,
@@ -347,6 +348,8 @@ def _rebuilt(c: Context, edit: Edit) -> StoredWorkout:
             "EDIT_INVALID", "Choisis une intensité de la liste pour ce type."
         ) from refused
     kind_changed = edit.kind is not w.kind
+    # A type built by the code has the plain structure: no format any more.
+    fmt = SessionFormat.CLASSIC if kind_changed else w.format
     volume = main_volume(edit.kind, blocks, c.settings)
     return replace(
         w,
@@ -359,7 +362,11 @@ def _rebuilt(c: Context, edit: Edit) -> StoredWorkout:
         # The purpose follows the new type; the LLM's reason no longer holds.
         purpose=PURPOSES[edit.kind] if kind_changed else w.purpose,
         justification=None if kind_changed else w.justification,
-        snapshot={**w.snapshot, "name": title(edit.kind, volume, blocks)},
+        snapshot={
+            **w.snapshot,
+            "name": title(edit.kind, volume, blocks, fmt),
+            "format": fmt.value,
+        },
     )
 
 

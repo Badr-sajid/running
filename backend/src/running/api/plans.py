@@ -27,12 +27,12 @@ from running.domain.intensity import IntensityRef, approx_pace
 from running.domain.parameters import Parameters
 from running.domain.plan import CANCEL_REASONS, PlanRecord, PlanStatus, StoredWorkout
 from running.domain.session import (
-    SENSATIONS,
     PlannedRepeat,
     PlannedStep,
     SessionType,
     Volume,
     VolumeUnit,
+    sensations,
 )
 from running.domain.vdot import LIMITS
 from running.domain.workout import StepKind
@@ -769,7 +769,7 @@ def get_workout(workout_id: UUID, s: S) -> WorkoutOut:
             plan_cap_warnings(s.store, s.decision_facts, s.clock, athlete_id),
         ).model_dump(),
         plan_id=plan.id,
-        sensations=SENSATIONS[workout.ref],
+        sensations=sensations(workout.kind, workout.ref),
         justification=workout.justification,
         blocks=blocks,
         is_today=workout.day == today,
