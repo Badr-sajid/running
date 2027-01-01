@@ -97,7 +97,7 @@ Chaque entrée suit le même schéma : règle ou valeur, sources, puis statut.
 - **Hors liste** : la valeur de VFC envoyée par HealthFit n'est pas à vérifier tant que la VFC reste exclue (NFR-10).
 
 ## 6. Protocole du test de qualité (SM-5)
-Le plan de référence sera la préparation marathon (avril 2027, objectif sous 3 h 30) construite avec l'ancienne méthode ; il sera comparé au plan produit par l'application. C'est une comparaison honnête, pas un test à l'aveugle : Badr reconnaîtra son propre plan. La grille de critères est donc fixée avant de lire les deux plans (progressivité, sortie longue, place de l'intensité, récupération, réalisme).
+Le plan de référence est l'ancien plan de semi-marathon de Badr, construit avec l'ancienne méthode (il remplace la préparation marathon d'avril 2027, abandonnée : PRD §21) ; il sera comparé au plan produit par l'application. C'est une comparaison honnête, pas un test à l'aveugle : Badr reconnaîtra son propre plan. La grille de critères est donc fixée avant de lire les deux plans (progressivité, sortie longue, place de l'intensité, récupération, réalisme).
 
 ## 7. Paysage
 intervals.icu Supporter (4 $/mois) propose déjà un connecteur MCP pour brancher son propre LLM, et des coachs LLM tiers existent autour d'intervals.icu. Ces offres ne menacent pas un usage personnel, mais c'est à garder en tête si l'application est un jour partagée.

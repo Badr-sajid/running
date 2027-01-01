@@ -1,7 +1,7 @@
 # Story 4.16 — Lancer mon premier Plan
 
-Passer de l'essai à l'usage réel, une fois le marathon d'avril 2027 couru et la
-récupération finie (AR64). Ordre imposé par AR60 : effacer l'essai, seuil réestimé,
+Passer de l'essai à l'usage réel, avec le semi-marathon de fin avril 2027 comme
+Objectif, sans attendre (AR64). Ordre imposé par AR60 : effacer l'essai, seuil réestimé,
 Profil validé, **puis seulement** publication activée.
 
 ## Avant
@@ -13,6 +13,9 @@ Profil validé, **puis seulement** publication activée.
   `dc exec worker /app/.venv/bin/python tools/backup_now.py`, puis ✅ sur Synchro.
 
 ## Étapes, sur le VPS
+
+**Ne lance pas `reset_trial` si ton vrai Plan existe déjà** : il l'effacerait, avec ton
+Profil validé et tes Ressentis. L'outil ne sert qu'à retirer un état d'essai.
 
 ```
 dc exec worker printenv PUBLICATION_ENABLED          # false : rien ne part encore
@@ -40,7 +43,7 @@ dc exec worker printenv PUBLICATION_ENABLED          # true
 
 ## Le premier Plan
 
-1. Plan → nouvel Objectif, puis « Créer mon plan » (4 semaines).
+1. Plan → nouvel Objectif, puis « Créer mon plan ».
 2. Si tu reprends après un arrêt d'au moins 14 jours, l'app refuse et donne la date
    à partir de laquelle la génération redevient possible (AR54) : attends ce jour.
 3. Relis le Plan proposé, puis « Valider le plan ». La règle d'usage s'affiche

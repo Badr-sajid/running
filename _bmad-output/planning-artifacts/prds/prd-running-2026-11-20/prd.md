@@ -2,7 +2,7 @@
 title: "PRD : application de course à pied personnelle"
 status: final
 created: 2026-11-20
-updated: 2026-12-14
+updated: 2027-01-01
 ---
 
 # PRD : application de course à pied personnelle
@@ -10,7 +10,7 @@ updated: 2026-12-14
 
 ## 0. Objet du document
 
-Ce PRD sert d'entrée à `bmad-ux`, puis à `bmad-architecture` et `bmad-create-epics-and-stories`. L'UX passe avant l'architecture, parce que le rituel après la Course pèse sur le modèle de données. Ce PRD s'appuie sur le [Product Brief du 18/11](../../briefs/brief-running-2026-11-18/brief.md), sur sa revue en party mode du 20/11, sur le brainstorming du 17/11 et, depuis le 25/11, sur la [recherche domaine « données Apple Watch et science de l'entraînement »](../../research/domain-donnees-apple-watch-entrainement-course-2026-11-25/research.md) (références entre crochets, ex. [65]), sans les répéter. Les termes du §2 (Glossaire) sont employés tels quels partout. Les exigences fonctionnelles (FR) sont numérotées globalement. Les arbitrages validés par Badr figurent aux §13 à §19 ; les points encore déduits sans confirmation portent un tag. Le « comment » technique (API, pipelines, hébergement, bandes chiffrées des Méthodes, vérifications en attente) se trouve dans [addendum.md](addendum.md).
+Ce PRD sert d'entrée à `bmad-ux`, puis à `bmad-architecture` et `bmad-create-epics-and-stories`. L'UX passe avant l'architecture, parce que le rituel après la Course pèse sur le modèle de données. Ce PRD s'appuie sur le [Product Brief du 18/11](../../briefs/brief-running-2026-11-18/brief.md), sur sa revue en party mode du 20/11, sur le brainstorming du 17/11 et, depuis le 25/11, sur la [recherche domaine « données Apple Watch et science de l'entraînement »](../../research/domain-donnees-apple-watch-entrainement-course-2026-11-25/research.md) (références entre crochets, ex. [65]), sans les répéter. Les termes du §2 (Glossaire) sont employés tels quels partout. Les exigences fonctionnelles (FR) sont numérotées globalement. Les arbitrages validés par Badr figurent aux §13 à §21 ; les points encore déduits sans confirmation portent un tag. Le « comment » technique (API, pipelines, hébergement, bandes chiffrées des Méthodes, vérifications en attente) se trouve dans [addendum.md](addendum.md).
 
 ## 1. Vision
 
@@ -72,7 +72,7 @@ Ces principes arbitrent les choix de l'UX, de l'architecture et des stories quan
 - Les coureurs sans Apple Watch, HealthFit ou intervals.icu.
 
 ### 4.3 Parcours utilisateur clés
-*Badr : coureur et développeur, 3 à 4 sorties par semaine, Apple Watch Series 10. Son prochain objectif (marathon début avril 2027 en moins de 3 h 30) peut changer et ne fixe pas le périmètre du produit.*
+*Badr : coureur et développeur, 3 à 4 sorties par semaine, Apple Watch Series 10. Son prochain objectif (semi-marathon fin avril 2027, à la place du marathon prévu début avril) peut changer et ne fixe pas le périmètre du produit.*
 
 - **UJ-1. Badr configure son Profil coureur une seule fois.** À la première ouverture, l'application importe l'historique depuis intervals.icu et préremplit records, charge et CTL. Badr complète un formulaire (blessures, disponibilités, jour de la sortie longue, périodes d'indisponibilité), puis valide. Le Profil est complet ; la synchronisation initiale peut prendre du temps.
 - **UJ-2. Badr crée un Plan pour son Objectif.** Il saisit son Objectif : un chrono sur une distance à une date (« semi en 1 h 40 le 12 avril »). L'application propose un Plan avec la Méthode retenue et sa raison en une ligne. Badr refuse une première fois avec une Consigne (« moins de volume en semaine 3 »), accepte la version régénérée, et les Séances apparaissent dans intervals.icu puis sur la montre. **Climax** : il n'a rien saisi.
@@ -367,7 +367,25 @@ Les epics suivent trois tranches de valeur, jamais des couches techniques :
 
 ## 10. Critères de succès
 
-La v1 est **finie** quand SM-1 à SM-6 passent en conditions réelles.
+La v1 se valide en deux jalons (§21). Elle est **finie** quand SM-1 à SM-6 passent en conditions réelles, donc au second.
+
+**Jalon 1 : v1 utilisable (version 1.0).** Après environ 3 semaines d'usage du Plan en cours, vers le 24 janvier 2027 :
+- 8 à 10 Séances courues, arrivées sur la montre sans saisie manuelle dans intervals.icu, puis analysées (SM-1, hors fin de Plan) ;
+- aucun chiffre faux dans les Feedbacks, et au moins 8 avis sur 10 jugés utiles (SM-5) ;
+- le Plan jugé au moins aussi crédible qu'un ancien plan de Badr (SM-5) ;
+- aucun recours à une IA externe ou à Strava, ou chaque recours noté et examiné (SM-2) ;
+- un coût de l'IA qui, ramené au mois, reste sous 10 € (SM-4) ;
+- le contrôle technique avant lancement réussi : temps de réponse, restauration, CI et garde-fous allumés.
+
+**Jalon 2 : v1 confirmée.** Après le semi-marathon de fin avril 2027 : affûtage et Épreuve courus, Bilan de fin de Plan, puis Plan 2 généré à partir de ce Bilan (SM-1 et SM-2 sur un Plan complet, SM-3, SM-6).
+
+Le développement de la v1.1 peut commencer dès le jalon 1, sans attendre le jalon 2. La fin de Plan (Bilan, puis Plan 2) s'essaie avant sur le compte de test, avec un Plan court et des Courses synthétiques : cet essai vérifie le mécanisme et ne remplace pas le jalon 2.
+
+**Suivi du jalon 1**, une ligne par Séance. Le tableau rempli reste hors du dépôt, car il contient des données réelles.
+
+| Date | Arrivée sur la montre | Saisie manuelle | Chiffre faux | Avis utile | Recours à une IA externe ou à Strava | Gêne ou manque |
+|---|---|---|---|---|---|---|
+| | oui / non | oui / non | oui / non | oui / non | non, ou lequel et pourquoi | |
 
 - **SM-1 Boucle fermée** : un Plan complet est généré, publié, couru et commenté sans aucune saisie manuelle dans intervals.icu. Valide FR-5 à FR-14.
 - **SM-2 Fin de l'ancienne routine** : sur la durée d'un Plan complet, aucun recours à une IA externe ni à Strava pour planifier ou analyser. Valide FR-5, FR-14.
@@ -548,3 +566,10 @@ Décisions prises dans les [epics](../../epics.md) et reportées dans le [spine 
 2. La Séance de test unique peut être republiée sur le compte réel pour trois cas (seuil d'allure d'intervals.icu renseigné, vide, puis périmé), puis elle est supprimée. Précise §18.6. → §9.1
 3. L'application lit l'historique du compte réel dès l'epic 2, depuis le serveur et sans rien y écrire. Précise §18.6. → FR-1
 4. La publication reste désactivée sur le serveur jusqu'au lancement du premier Plan couru, hors Séance de test. → FR-9, FR-10
+
+## 21. Arbitrages validés (01/01/2027, après la mise en usage)
+
+1. Le semi-marathon de fin avril 2027 remplace le marathon de début avril. Le Plan de l'application le prépare dès maintenant : le lancement n'attend plus la fin du marathon. → §4, §10
+2. La v1 se valide en deux jalons : utilisable après environ 3 semaines d'usage, confirmée après le semi-marathon et le Plan 2. → §10
+3. Le développement de la v1.1 peut commencer dès le premier jalon. → §9.2, §10
+4. Sans préparation marathon, le plan de référence du test de qualité devient l'ancien plan de semi-marathon de Badr. → SM-5, addendum §6

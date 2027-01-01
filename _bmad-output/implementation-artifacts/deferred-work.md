@@ -114,7 +114,7 @@ Stories 4.1 et 4.2 faites pendant l'essai 1.6, avant la porte AR3, à la demande
   Séances 37, Courses rattachées 0, Ressentis 0, Courses dans le lac 83 ; l'API lit
   le Profil validé. Instance effacée ensuite. Pour la porte de lancement :
   `--restored-on 2026-12-30`, valable 30 jours (`WINDOW_DAYS`) : à refaire
-  avant le lancement, prévu après le marathon d'avril 2027.
+  sur le vrai compte avant le jalon 1 de la v1 (vers le 24 janvier 2027, PRD §10).
 
 ## Story 5.1 — Épreuve
 
@@ -291,7 +291,7 @@ il en reste 10.
 
 - **1.5** : essais sur la montre avec les trois cas de seuil. **2.2** : import du vrai compte depuis le VPS.
 - **4.13** : rejeu des avis et notes de Badr. **4.14** : restauration réelle faite le 2026-12-30. **4.15** : mesures, restauration et CI notées dans `tools/launch_check.py`. **4.16** : lancement du premier Plan.
-- **5.7** : comparaison au plan de marathon d'avril 2027. **5.8** : point après le premier Plan (la story le voulait avant les epics 6 à 8, déjà codés).
+- **5.7** : comparaison à l'ancien plan de semi-marathon de Badr (le semi remplace le marathon, PRD §21). **5.8** : point après environ 3 semaines du premier Plan (la story le voulait avant les epics 6 à 8, déjà codés).
 - **Validés par Badr le 2026-12-30** : 5.1 (Épreuve), 6.1 (flèches de semaine, avec les sept jours remis sur une ligne), 6.6 (« plafond dépassé »), 7.3 (« Revoir le plan »), 7.9 (conseil) et la table de désentraînement de 7.6 (95 % à 14 jours, 90 % à 28 jours).
 - **8.1** : vérifier que le sommeil arrive sur le vrai compte (AR10). **8.3** : périodes de fatigue et calibrage.
 

@@ -1,7 +1,7 @@
 # Story 5.7 — Comparer l'application à mon ancienne méthode
 
 But : savoir honnêtement si le Plan de l'app vaut ton ancienne routine, sur ton
-plan de marathon d'avril 2027 (SM-5).
+ancien plan de semi-marathon (SM-5).
 
 L'outil `tools/compare_plan.py` refait le Plan comme au jour de départ de l'ancien
 plan : ce jour devient « aujourd'hui », les Courses suivantes sont ignorées, et le
@@ -17,7 +17,7 @@ sa date et son empreinte en tête du rapport. Une base, à adapter avant de lire
 
 1. Le volume de pointe est-il crédible pour moi ?
 2. La progression semaine après semaine est-elle raisonnable ?
-3. La sortie longue la plus longue est-elle adaptée au marathon ?
+3. La sortie longue la plus longue est-elle adaptée au semi-marathon ?
 4. Les séances de qualité ont-elles un but clair et des allures justes ?
 5. L'affûtage arrive-t-il au bon moment, avec la bonne baisse ?
 6. Les semaines allégées tombent-elles bien ?
