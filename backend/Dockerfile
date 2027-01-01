@@ -1,8 +1,10 @@
 FROM python:3.14-slim
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /bin/uv
+# restic encrypts the nightly backup before sending it (AR41, NFR2). Pinned (AD-25).
+COPY --from=restic/restic:0.20.0 /usr/bin/restic /usr/local/bin/restic
 
 # The nightly backup (story 4.14): pg_dump of the server's major version, from the
-# PostgreSQL apt repository, and restic, which encrypts before sending (AR41, NFR2).
+# PostgreSQL apt repository.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
     && install -d /usr/share/postgresql-common/pgdg \
@@ -12,7 +14,7 @@ RUN apt-get update \
     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client-18 restic \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
     && apt-get purge -y curl gnupg && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
